@@ -18,17 +18,54 @@ export interface SettingsSectionEntry {
   desktopOnly?: boolean;
   /** Only rendered while this module is installed. */
   module?: TabId;
+  /** Also rendered while this module is installed, when `module` is not. */
+  orModule?: TabId;
+  children?: readonly SettingsChildEntry[];
 }
+
+export interface SettingsChildEntry {
+  id: string;
+  title: string;
+  desktopOnly?: boolean;
+  module?: TabId;
+}
+
+export interface SettingsNavEntry {
+  id: string;
+  title: string;
+  children: SettingsChildEntry[];
+}
+
+const KEYMAP_GROUP_MODULE: Record<KeymapCategory, TabId | undefined> = {
+  general: undefined,
+  engine: "tasks",
+  horizon: "calendar",
+  archive: "archive",
+  observatory: "observatory",
+  nebula: "nebula",
+  terminal: "terminal",
+  orbit: "orbit",
+};
+
+const KEYMAP_CATEGORIES = (Object.keys(KEYMAP_CATEGORY_LABELS) as KeymapCategory[]).filter((category) =>
+  KEYMAP.some((a) => a.category === category),
+);
+
+const KEYMAP_CHILDREN: SettingsChildEntry[] = KEYMAP_CATEGORIES.map((category) => ({
+  id: `keymap#${category}`,
+  title: KEYMAP_CATEGORY_LABELS[category],
+  module: KEYMAP_GROUP_MODULE[category],
+}));
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
   { id: "shortcuts", title: "Keyboard shortcuts", hint: "Global hotkeys, search bar", keywords: ["hotkey", "keybinding", "show hide", "open search bar", "go to home", "do not disturb", "dnd", "ctrl k"] },
   { id: "modules", title: "Packages", hint: "Install or uninstall sections", keywords: ["packages", "modules", "install", "uninstall", "add-ons", "addons", "sections", "pages"] },
   { id: "navbar", title: "Navigation", hint: "Sidebar order, hidden pages, top or bottom", keywords: ["navbar", "sidebar", "navigation", "reorder", "hide pages", "pin to bottom", "menu"] },
-  { id: "keymap", title: "In-app shortcuts", hint: "Single-key shortcuts, rebind keys", keywords: ["keyboard shortcuts", "keybinding", "rebind", "hotkey", "keymap", "reset shortcuts"] },
+  { id: "keymap", title: "In-app shortcuts", hint: "Single-key shortcuts, rebind keys", keywords: ["keyboard shortcuts", "keybinding", "rebind", "hotkey", "keymap", "reset shortcuts"], children: KEYMAP_CHILDREN },
   { id: "startup", title: "Startup", hint: "Launch at login, local API keys", keywords: ["launch at login", "autostart", "boot", "api keys", "google client", "env.local", "setup"], desktopOnly: true },
   { id: "island", title: "Dynamic island", hint: "Pill items, tabs, warnings, stocks, Claude hooks", keywords: ["island", "pill", "notch", "cpu ring", "ram ring", "gpu", "focus timer", "claude orb", "ticker", "live moments", "tabs", "warnings", "microphone", "camera", "battery", "temperature", "disk", "memory", "watchlist", "stocks", "range", "claude code hooks", "session tracking", "overlay"], desktopOnly: true },
   { id: "ai", title: "AI", hint: "Claude, NVIDIA NIM and OmniRoute keys and models", keywords: ["claude", "anthropic", "nvidia", "nim", "omniroute", "api key", "model", "base url", "endpoint", "llm", "ai", "provider"] },
-  { id: "vault", title: "Vault", hint: "Obsidian vault folder", keywords: ["obsidian", "vault folder", "notes", "archive"], desktopOnly: true, module: "archive" },
+  { id: "vault", title: "Vault", hint: "Obsidian vault folder", keywords: ["obsidian", "vault folder", "notes", "archive"], desktopOnly: true, module: "archive", orModule: "observatory" },
   { id: "nebula", title: "The Nebula", hint: "API keys, models, projects folder", keywords: ["nvidia", "nim", "omniroute", "api key", "model", "claude", "projects folder", "coding agent", "mcp"], desktopOnly: true, module: "nebula" },
   { id: "engine", title: "The Engine", hint: "Work day hours", keywords: ["tasks", "work day starts", "work day ends", "capacity", "fits today", "focus sounds", "ambient", "noise", "rain", "pomodoro"], module: "tasks" },
   { id: "notifications", title: "Notifications", hint: "Do Not Disturb, reminders", keywords: ["do not disturb", "dnd", "scheduled do not disturb", "quiet hours", "quiet from", "quiet until", "task due times", "task reminders", "deadline", "calendar reminders", "remind before events", "pulse", "leave by", "travel time", "pomodoro", "portal messages", "orbit reviews", "budget alerts", "bill reminders", "habit reminders","startup", "test", "what's new", "changelog", "release notes"] },
@@ -44,31 +81,29 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
   { id: "diagnostics", title: "Diagnostics", hint: "Error report", keywords: ["error report", "copy diagnostics", "debug", "bug"] },
 ];
 
-const KEYMAP_GROUP_MODULE: Record<KeymapCategory, TabId | undefined> = {
-  general: undefined,
-  engine: "tasks",
-  horizon: "calendar",
-  archive: "archive",
-  observatory: "observatory",
-  nebula: "nebula",
-  terminal: "terminal",
-  orbit: "orbit",
-};
-
 const KEYMAP_GROUP_WORDS = ["hotkeys", "shortcuts", "keybinds", "keybindings", "keymap", "keys"];
 
 const groupName = (category: KeymapCategory) =>
   `${category} ${KEYMAP_GROUP_MODULE[category] ?? ""} ${KEYMAP_CATEGORY_LABELS[category].replace(/^The /, "")}`;
 
-export const KEYMAP_GROUP_SECTIONS: readonly SettingsSectionEntry[] = (Object.keys(KEYMAP_CATEGORY_LABELS) as KeymapCategory[])
-  .filter((category) => KEYMAP.some((a) => a.category === category))
-  .map((category) => ({
-    id: `keymap#${category}`,
-    title: `In-app shortcuts → ${KEYMAP_CATEGORY_LABELS[category]}`,
-    hint: `${KEYMAP_CATEGORY_LABELS[category]} single-key shortcuts`,
-    keywords: [groupName(category), ...KEYMAP_GROUP_WORDS],
-    module: KEYMAP_GROUP_MODULE[category],
+export const KEYMAP_GROUP_SECTIONS: readonly SettingsSectionEntry[] = KEYMAP_CATEGORIES.map((category) => ({
+  id: `keymap#${category}`,
+  title: `In-app shortcuts → ${KEYMAP_CATEGORY_LABELS[category]}`,
+  hint: `${KEYMAP_CATEGORY_LABELS[category]} single-key shortcuts`,
+  keywords: [groupName(category), ...KEYMAP_GROUP_WORDS],
+  module: KEYMAP_GROUP_MODULE[category],
+}));
+
+export function buildSettingsNav(gates: { desktop: boolean; has: (module: TabId) => boolean }): SettingsNavEntry[] {
+  const visible = (e: { desktopOnly?: boolean; module?: TabId; orModule?: TabId }) =>
+    (!e.desktopOnly || gates.desktop) &&
+    (!e.module || gates.has(e.module) || (e.orModule !== undefined && gates.has(e.orModule)));
+  return SETTINGS_SECTIONS.filter(visible).map((e) => ({
+    id: e.id,
+    title: e.title,
+    children: (e.children ?? []).filter(visible),
   }));
+}
 
 export function matchKeymapGroupSections(query: string): SettingsSectionEntry[] {
   const tokens = query.split(/\s+/).filter(Boolean);
