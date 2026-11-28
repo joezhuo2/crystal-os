@@ -16,6 +16,8 @@ export const STILL_BACKDROPS_KEY = "crystal-os-perf-still-backdrops";
 export const REDUCE_BLUR_KEY = "crystal-os-perf-reduce-blur";
 export const BACKGROUND_REFRESH_KEY = "crystal-os-perf-background-refresh";
 export const BACKDROP_FRAME_SCALE_KEY = "crystal-os-perf-backdrop-frame-scale";
+export const STILL_BUTTONS_KEY = "crystal-os-perf-still-buttons";
+export const UNLOAD_COMMAND_BOX_KEY = "crystal-os-perf-unload-command-box";
 
 /** Seconds a Portal app with "Keep loaded" off may stay hidden before it is unloaded. */
 export const DEFAULT_UNLOAD_DELAY = 60;
@@ -42,11 +44,21 @@ export interface PerfSettings {
   reduceBlur: boolean;
   backgroundRefresh: boolean;
   backdropFrameScale: number;
+  stillButtons: boolean;
+  unloadCommandBox: boolean;
   /** Seconds, 0 to MAX_UNLOAD_DELAY. */
   unloadDelay: number;
 }
 
-type Switch = "lazyViews" | "freeCache" | "reduceTransitions" | "stillBackdrops" | "reduceBlur" | "backgroundRefresh";
+type Switch =
+  | "lazyViews"
+  | "freeCache"
+  | "reduceTransitions"
+  | "stillBackdrops"
+  | "reduceBlur"
+  | "backgroundRefresh"
+  | "stillButtons"
+  | "unloadCommandBox";
 
 const SWITCH_KEYS: Record<Switch, string> = {
   lazyViews: LAZY_VIEWS_KEY,
@@ -55,6 +67,8 @@ const SWITCH_KEYS: Record<Switch, string> = {
   stillBackdrops: STILL_BACKDROPS_KEY,
   reduceBlur: REDUCE_BLUR_KEY,
   backgroundRefresh: BACKGROUND_REFRESH_KEY,
+  stillButtons: STILL_BUTTONS_KEY,
+  unloadCommandBox: UNLOAD_COMMAND_BOX_KEY,
 };
 
 const SWITCHES: Switch[] = ["lazyViews", "freeCache", "reduceTransitions", "stillBackdrops", "reduceBlur"];
@@ -99,6 +113,10 @@ function write(key: string, value: string) {
   }
 }
 
+export function readUnloadCommandBox(): boolean {
+  return read(UNLOAD_COMMAND_BOX_KEY) === "1";
+}
+
 function withMode(s: Omit<PerfSettings, "performanceMode">): PerfSettings {
   return { ...s, performanceMode: SWITCHES.every((k) => s[k]) };
 }
@@ -122,6 +140,8 @@ function load(): PerfSettings {
     reduceBlur: read(REDUCE_BLUR_KEY) === "1",
     backgroundRefresh: read(BACKGROUND_REFRESH_KEY) !== "0",
     backdropFrameScale: frameScale === null ? 1 : clampBackdropFrameScale(frameScale),
+    stillButtons: read(STILL_BUTTONS_KEY) === "1",
+    unloadCommandBox: readUnloadCommandBox(),
     unloadDelay: delay === null ? DEFAULT_UNLOAD_DELAY : clampUnloadDelay(delay),
   });
 }

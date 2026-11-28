@@ -1523,6 +1523,20 @@ export default function SettingsPage() {
           >
             <Switch checked={perf.backgroundRefresh} onCheckedChange={(on) => perfSettings.setSwitch("backgroundRefresh", on)} />
           </Row>
+          <Row
+            title="Still button borders"
+            description="The light circling the border of buttons in the default theme holds still, so buttons on screen stop asking the GPU for a new frame. Still backdrops stops it too."
+          >
+            <Switch checked={perf.stillButtons} onCheckedChange={(on) => perfSettings.setSwitch("stillButtons", on)} />
+          </Row>
+          {desktop && (
+            <Row
+              title="Unload the command box when closed"
+              description="The command box window is closed each time you dismiss it instead of staying loaded out of sight, which frees its memory. It takes a moment longer to open."
+            >
+              <Switch checked={perf.unloadCommandBox} onCheckedChange={(on) => perfSettings.setSwitch("unloadCommandBox", on)} />
+            </Row>
+          )}
           {desktop && (
             <Row
               title="Portal unload delay"

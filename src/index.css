@@ -4902,8 +4902,8 @@ html.perf-still .horizon-dot-cascade {
     display: none;
   }
 
-  html[data-theme="default"].perf-backdrop-still .star-border::after,
-  html[data-theme="default"].perf-backdrop-still .star-border-ring::before {
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border::after,
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border-ring::before {
     animation: none;
   }
 
