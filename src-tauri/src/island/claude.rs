@@ -313,7 +313,7 @@ impl Activity {
     }
     match name {
       "UserPromptSubmit" => {
-        if t.session.title == "New conversation" {
+        if t.session.title == "New conversation" && !event.prompt.trim_start().starts_with('<') {
           let title = short(&event.prompt, 90);
           if !title.is_empty() {
             t.session.title = title;
