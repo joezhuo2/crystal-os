@@ -31,6 +31,8 @@ const allOff = {
   reduceBlur: false,
   backgroundRefresh: true,
   backdropFrameScale: 1,
+  stillButtons: false,
+  unloadCommandBox: false,
   unloadDelay: DEFAULT_UNLOAD_DELAY,
 };
 
@@ -60,8 +62,20 @@ describe("perf settings", () => {
       reduceBlur: true,
       backgroundRefresh: true,
       backdropFrameScale: 1,
+      stillButtons: false,
+      unloadCommandBox: false,
       unloadDelay: 300,
     });
+  });
+
+  it("keeps still buttons and command box unloading across a reload, outside the master", () => {
+    perfSettings.setSwitch("stillButtons", true);
+    perfSettings.setSwitch("unloadCommandBox", true);
+    perfSettings._reset();
+    expect(perfSettings.getState()).toEqual({ ...allOff, stillButtons: true, unloadCommandBox: true });
+    perfSettings.setPerformanceMode(true);
+    perfSettings.setPerformanceMode(false);
+    expect(perfSettings.getState()).toMatchObject({ stillButtons: true, unloadCommandBox: true });
   });
 
   it("the master reads on only while every switch is on", () => {

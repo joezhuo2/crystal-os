@@ -26,6 +26,7 @@ import { auroraStrength, pineRidge } from "@/lib/atmosphereScene";
 import { useVaultNotes } from "@/hooks/useVault";
 import { usesSidecar } from "@/lib/platform";
 import { useImageBackdrop } from "@/lib/imageBackdrop";
+import { useAppActivity } from "@/lib/appActivity";
 import {
   useCalendarEvents,
   calendarWasConnected,
@@ -63,8 +64,10 @@ const ObservatoryWidget = lazy(() => import("@/modules/observatory/ObservatoryWi
 /** The greeting and clock, on the Orbit's black hole, with this week so far. */
 function Clock({ onClick }: { onClick?: () => void }) {
   const [time, setTime] = useState(new Date());
-  // The clock shows minutes, so wake once at the start of each minute.
+  const { visible } = useAppActivity();
+  // The clock shows minutes, so wake once at the start of each minute while it can be seen.
   useEffect(() => {
+    if (!visible) return;
     let timeout: ReturnType<typeof setTimeout>;
     const schedule = () => {
       const now = new Date();
@@ -73,7 +76,7 @@ function Clock({ onClick }: { onClick?: () => void }) {
     };
     schedule();
     return () => clearTimeout(timeout);
-  }, []);
+  }, [visible]);
 
   const hours = time.getHours();
   const greeting = hours < 12 ? "Good Morning" : hours < 17 ? "Good Afternoon" : "Good Evening";

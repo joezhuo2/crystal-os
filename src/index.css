@@ -1827,7 +1827,8 @@
   }
 
   /* A page backdrop kept mounted after its tab was left (BackdropSlot.tsx):
-     hidden, and its CSS animations held where they are. Every descendant is
+     hidden, its CSS animations held where they are and its will-change
+     layers let go. Every descendant is
      hidden too, because a child that sets `visibility: visible` (the lit
      parts of a crystal under the cursor) would otherwise show through. */
   .backdrop-slot[data-inactive] *,
@@ -1835,6 +1836,7 @@
   .backdrop-slot[data-inactive] *::after {
     visibility: hidden !important;
     animation-play-state: paused !important;
+    will-change: auto !important;
   }
 
   /* No `to`: the fade ends at the image's own opacity (backdropSettings.ts). */
@@ -4900,8 +4902,8 @@ html.perf-still .horizon-dot-cascade {
     display: none;
   }
 
-  html[data-theme="default"].perf-backdrop-still .star-border::after,
-  html[data-theme="default"].perf-backdrop-still .star-border-ring::before {
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border::after,
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border-ring::before {
     animation: none;
   }
 

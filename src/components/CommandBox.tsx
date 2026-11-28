@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { COMMAND_DONE_EVENT, COMMAND_RUN_EVENT, parseQuickCommand, type QuickCommandResult } from "@/lib/quickCommand";
+import { readUnloadCommandBox } from "@/lib/perfSettings";
 
 const HINT = "task buy milk  ·  focus 25  ·  or just type an idea";
 const ANSWER_TIMEOUT_MS = 5000;
@@ -7,7 +8,8 @@ const DONE_HOLD_MS = 900;
 
 async function hideWindow() {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  await getCurrentWindow().hide();
+  const win = getCurrentWindow();
+  await (readUnloadCommandBox() ? win.destroy() : win.hide());
 }
 
 /** The whole page of the desktop command box window (src-tauri/src/command_box.rs). */
@@ -42,11 +44,16 @@ export default function CommandBox() {
       inputRef.current?.focus();
     };
     window.addEventListener("focus", onFocus);
+    const onBlur = () => {
+      if (readUnloadCommandBox()) void hideWindow();
+    };
+    window.addEventListener("blur", onBlur);
 
     return () => {
       cancelled = true;
       unlisten?.();
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("blur", onBlur);
       window.clearTimeout(timer.current);
     };
   }, []);

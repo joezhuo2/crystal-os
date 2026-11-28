@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.20.2] - 2026-11-28 - Less work while the window is hidden, lighter terminal output, and two new Performance switches.
+
+### Added
+
+- **Still button borders.** **Settings → Performance → Still button borders** stops the light circling the border of buttons in the default theme. It is not part of **Performance mode**.
+- **Unload the command box when closed.** On desktop, a new Performance switch closes the command box window each time you dismiss it, which frees its memory. It then takes a moment longer to open. Off by default.
+
+### Changed
+
+- **Less work while the window is hidden.** The Home clock, the Now card and the **Fits today?** bar stop updating every minute while the window is hidden, and catch up when you return.
+- **Fewer background wake-ups.** The reminder scheduler checks the hour once an hour instead of every 30 seconds. Reminders still arrive on time.
+- **Terminal output costs less.** A burst of output reaches the page as one update instead of many. Typing is as fast as before.
+- **Lower memory use.** A blurred backdrop image is freed when you change its blur, and backdrops kept in the background release their GPU layers.
+- **The Nebula backdrop does less work per frame.**
+
 ## [v0.20.1] - 2026-11-27 - Ask the AI about your courses in The Observatory, Word documents as resources, and search that finds shortcut groups.
 
 ### Added
