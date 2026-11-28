@@ -71,7 +71,8 @@ function Island() {
   }, [show]);
 
   const collapse = useCallback(() => {
-    if (!openRef.current || !shownRef.current) return;
+    if (!openRef.current) return void islandApi.setExpanded(false).catch(() => undefined);
+    if (!shownRef.current) return;
     show(false);
     islandApi.setExpanded(false).catch(() => undefined);
     closeTimer.current = window.setTimeout(
@@ -84,6 +85,7 @@ function Island() {
   }, [show]);
 
   useEffect(() => {
+    islandApi.setExpanded(false).catch(() => undefined);
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     import("@tauri-apps/api/event").then(async ({ listen }) => {

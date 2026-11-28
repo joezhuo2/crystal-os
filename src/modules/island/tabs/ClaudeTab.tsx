@@ -49,9 +49,9 @@ function SessionCard({ session: s }: { session: IslandSession }) {
     <div className={cn("min-w-0 space-y-1.5 rounded-xl p-3 text-xs", s.status === "approval" ? "bg-amber-400/15" : "bg-white/5")}>
       <div className="flex min-w-0 items-center gap-2">
         <Orb status={s.status} subagents={s.agents.length} />
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={heading}>
-          {heading}
-        </div>
+        <GlassTip label={heading} side="bottom">
+          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{heading}</div>
+        </GlassTip>
       </div>
       {s.status === "approval" && <p className="font-medium text-amber-300">Claude needs you</p>}
       {s.status === "error" && s.error && <p className="line-clamp-2 break-words text-red-300">{s.error}</p>}
@@ -77,9 +77,9 @@ function SessionCard({ session: s }: { session: IslandSession }) {
           {s.agents.map((a) => (
             <li key={a.id} className="flex min-w-0 gap-2">
               <span className="shrink-0 text-white/90">{a.name}</span>
-              <span className="min-w-0 flex-1 truncate text-white/60" title={a.task}>
-                {a.task}
-              </span>
+              <GlassTip label={a.task || a.name}>
+                <span className="min-w-0 flex-1 truncate text-white/60">{a.task}</span>
+              </GlassTip>
               <span className="shrink-0 text-white/50">{a.state}</span>
             </li>
           ))}
