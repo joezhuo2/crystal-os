@@ -47,6 +47,15 @@ describe("pomodoro store", () => {
     expect(pomodoro.getState()).toMatchObject({ running: false, remaining: DEFAULT_WORK });
   });
 
+  it("skip ends the phase early and waits in the other one", () => {
+    pomodoro.start();
+    vi.advanceTimersByTime(90_000);
+    pomodoro.skip();
+    expect(pomodoro.getState()).toMatchObject({ phase: "break", running: false, remaining: DEFAULT_BREAK });
+    pomodoro.skip();
+    expect(pomodoro.getState()).toMatchObject({ phase: "focus", running: false, remaining: DEFAULT_WORK });
+  });
+
   it("reset during a break skips it back to a fresh focus", () => {
     pomodoro.start();
     vi.advanceTimersByTime(DEFAULT_WORK * 1000);
