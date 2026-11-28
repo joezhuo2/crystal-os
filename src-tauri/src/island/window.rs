@@ -49,6 +49,7 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
     let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
       .title("Crystal OS island")
       .initialization_script(MARKER)
+      .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)
       .inner_size(COLLAPSED.0, COLLAPSED.1)
       .resizable(false)
       .decorations(false)

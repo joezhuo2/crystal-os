@@ -10,6 +10,9 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Window};
 /// animation and polling while hidden (src/lib/appActivity.ts).
 const VISIBILITY_EVENT: &str = "app://visibility";
 
+pub const MAIN_BROWSER_ARGS: &str =
+  "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,BackForwardCache";
+
 pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<Window<R>> {
   app.get_window("main")
 }
@@ -67,5 +70,16 @@ pub fn hide<R: Runtime>(app: &AppHandle<R>) {
     // drops its caches at once rather than waiting out the idle delay. This is
     // where the Portal spends most of its time.
     crate::portal::set_all_memory_saving(app, true);
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::MAIN_BROWSER_ARGS;
+
+  #[test]
+  fn extra_windows_share_the_main_window_browser_args() {
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(conf["app"]["windows"][0]["additionalBrowserArgs"], MAIN_BROWSER_ARGS);
   }
 }
