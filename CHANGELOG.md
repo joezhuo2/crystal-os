@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.0] - 2026-11-28 - A dynamic island for system stats, Claude Code, stocks and the focus timer, and a side navbar in Settings.
+
+### Added
+
+- **Dynamic island.** On desktop, **Settings → Dynamic island** adds a small pill at the top of the screen that stays above other apps. It shows CPU, RAM and GPU rings, the focus timer, Claude Code status and a pinned stock. Hover it to open the panel. Off by default.
+- **Home tab.** The next event or task, Claude sessions, the running timer, the pinned stock and recent messages. A row of icons at the top opens any installed page in Crystal OS.
+- **Claude tab.** A card per Claude Code session with its status, current tool, subagents, time working and waiting, tools used, files edited and context use. It needs Claude Code hooks, installed from the tab's **Install hooks** button.
+- **Claude sounds.** A chime plays when a session finishes, needs approval or hits an error. The speaker button on the Claude tab mutes them, and each sound has its own switch in Settings. They may stay silent until you have clicked the island once after Crystal OS starts.
+- **System tab.** Usage rings, temperatures, clock speed, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search.
+- **Stocks tab.** A watchlist with price, change and a graph from 1 day to all time. Pin one ticker to the pill.
+- **Focus tab.** Click the time while paused to type minutes, search for the task the focus counts toward, and start, reset or skip with icon buttons.
+- **Notes tab.** Append a tagged note to a vault file, with tag suggestions.
+- **Warnings.** The island flags the microphone or camera in use, low battery, high temperature, a nearly full disk and low memory. Each has its own switch.
+- **Hide the island.** `Alt+Shift+I` hides the island or brings it back without taking focus from the app you are in. **Show / Hide dynamic island** in the tray menu does the same. The island does not hide for fullscreen apps on its own, so use this there. The combo can be changed in **Settings → Keyboard shortcuts**.
+- **Settings in the tray menu.** The tray menu opens Crystal OS on the Settings page.
+- **Skip the Pomodoro phase.** The timer can skip straight to the next focus or break.
+- **A side navbar in Settings.** Settings shows one section at a time, picked from a navbar with expandable sub sections.
+
+### Changed
+
+- **The tray menu is shorter.** The focus timer items and **Quick Add…** are gone from the tray menu. The tray tooltip still shows the countdown, and the timer is on the island's Focus tab.
+- **The search bar lists Settings above recent items.**
+
 ## [v0.20.2] - 2026-11-28 - Less work while the window is hidden, lighter terminal output, and two new Performance switches.
 
 ### Added

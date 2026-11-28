@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Activity, Bot, Home, NotebookPen, Timer, TrendingUp, type LucideIcon } from "lucide-react";
+import { GlideEffect } from "@/components/crystal/GlideEffect";
+import { GlassTip } from "@/components/ui/glass-tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { IslandDataProvider } from "./IslandDataProvider";
+import { islandApi } from "./api";
+import { ISLAND_TAB_KEY, useStored } from "./hooks";
+import { Pill } from "./Pill";
+import { useIslandSettings, visibleTabs } from "./settings";
+import { ClaudeTab } from "./tabs/ClaudeTab";
+import { FocusTab } from "./tabs/FocusTab";
+import { HomeTab } from "./tabs/HomeTab";
+import { NotesTab } from "./tabs/NotesTab";
+import { StocksTab } from "./tabs/StocksTab";
+import { SystemTab } from "./tabs/SystemTab";
+import type { IslandTab } from "./types";
+import "./island.css";
+
+const POINTER_IN_EVENT = "island://pointer-in";
+const POINTER_OUT_EVENT = "island://pointer-out";
+const COLLAPSE_MS = 220;
+const PILL_CLIP = "inset(0 70px 364px 70px round 18px)";
+const PANEL_CLIP = "inset(0 round 20px)";
+
+const TABS: { id: IslandTab; label: string; Icon: LucideIcon; Panel: () => React.ReactNode }[] = [
+  { id: "home", label: "Home", Icon: Home, Panel: HomeTab },
+  { id: "claude", label: "Claude", Icon: Bot, Panel: ClaudeTab },
+  { id: "system", label: "System", Icon: Activity, Panel: SystemTab },
+  { id: "stocks", label: "Stocks", Icon: TrendingUp, Panel: StocksTab },
+  { id: "focus", label: "Focus", Icon: Timer, Panel: FocusTab },
+  { id: "notes", label: "Notes", Icon: NotebookPen, Panel: NotesTab },
+];
+
+function typingInField(): boolean {
+  const el = document.activeElement;
+  return (
+    document.hasFocus() &&
+    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable === true)
+  );
+}
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function Island() {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [tab, setTab] = useStored<IslandTab>(ISLAND_TAB_KEY, "home");
+  const [settings] = useIslandSettings();
+  const tabs = useMemo(() => {
+    const ids = visibleTabs(settings);
+    return TABS.filter((t) => ids.includes(t.id));
+  }, [settings]);
+  const openRef = useRef(false);
+  const shownRef = useRef(false);
+  const closeTimer = useRef<number>();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const show = useCallback((next: boolean) => {
+    shownRef.current = next;
+    setShown(next);
+  }, []);
+
+  const expand = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    if (openRef.current) return show(true);
+    openRef.current = true;
+    setOpen(true);
+    islandApi.setExpanded(true).catch(() => undefined);
+    requestAnimationFrame(() => openRef.current && show(true));
+  }, [show]);
+
+  const collapse = useCallback(() => {
+    if (!openRef.current) return void islandApi.setExpanded(false).catch(() => undefined);
+    if (!shownRef.current) return;
+    show(false);
+    islandApi.setExpanded(false).catch(() => undefined);
+    closeTimer.current = window.setTimeout(
+      () => {
+        openRef.current = false;
+        setOpen(false);
+      },
+      reducedMotion() ? 0 : COLLAPSE_MS,
+    );
+  }, [show]);
+
+  useEffect(() => {
+    islandApi.setExpanded(false).catch(() => undefined);
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    import("@tauri-apps/api/event").then(async ({ listen }) => {
+      const stops = await Promise.all([
+        listen(POINTER_IN_EVENT, expand),
+        listen(POINTER_OUT_EVENT, () => {
+          if (!typingInField()) collapse();
+        }),
+      ]);
+      const stop = () => stops.forEach((fn) => fn());
+      if (cancelled) return stop();
+      unlisten = stop;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+      window.clearTimeout(closeTimer.current);
+    };
+  }, [expand, collapse]);
+
+  const active = tabs.find((t) => t.id === tab) ?? tabs[0];
+
+  const onTabKey = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(active) + step + tabs.length) % tabs.length];
+    setTab(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
+
+  return (
+    <div
+      className="relative h-screen w-screen overflow-hidden"
+      onPointerEnter={expand}
+      onFocus={expand}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") collapse();
+      }}
+    >
+      <div
+        className="island-shell absolute inset-0 flex flex-col bg-[rgba(12,12,18,0.92)] text-white"
+        style={{ clipPath: shown ? PANEL_CLIP : PILL_CLIP }}
+      >
+        <div className="mx-auto w-[300px] shrink-0 p-0.5">
+          <Pill />
+        </div>
+        {open && (
+          <div
+            className="island-panel flex min-h-0 flex-1 flex-col px-2 pb-2"
+            style={{ opacity: shown ? 1 : 0, transform: shown ? "none" : "translateY(-6px)" }}
+          >
+            <GlideEffect role="tablist" aria-label="Island sections" className="island-glide mb-2 flex gap-1" onKeyDown={onTabKey}>
+              {tabs.map(({ id, label, Icon }) => (
+                <GlassTip key={id} label={label} side="bottom">
+                <button
+                  ref={(el) => {
+                    tabRefs.current[id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`island-tab-${id}`}
+                  aria-label={label}
+                  aria-selected={active.id === id}
+                  aria-controls="island-panel"
+                  tabIndex={active.id === id ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  className={`flex h-7 flex-1 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    active.id === id ? "text-white" : "text-white/55 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                </button>
+                </GlassTip>
+              ))}
+            </GlideEffect>
+            <div
+              role="tabpanel"
+              id="island-panel"
+              aria-labelledby={`island-tab-${active.id}`}
+              tabIndex={0}
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <div key={active.id} className="island-enter h-full min-w-0">
+                <active.Panel />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function IslandApp() {
+  return (
+    <TooltipProvider>
+      <IslandDataProvider>
+        <Island />
+      </IslandDataProvider>
+    </TooltipProvider>
+  );
+}

@@ -4312,39 +4312,6 @@
     right 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Collapsible Settings sections: the grid row eases between 0fr and 1fr, so
-   the height animates without measuring the content. The clip is lifted once
-   the section has finished opening, so focus rings are not cut off. */
-.settings-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 360ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 260ms ease-out;
-}
-
-.settings-collapse[data-open] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.settings-collapse > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* Once folded away, the body leaves the tab order (visibility flips after the
-   close finishes, and back at once on open). */
-.settings-collapse:not([data-open]) > * {
-  visibility: hidden;
-  transition: visibility 0s linear 360ms;
-}
-
-.settings-collapse[data-settled] > * {
-  overflow: visible;
-}
-
 /* A section jumped to from the command palette: a primary ring that holds,
    then fades out (FLASH_MS in SettingsPage.tsx). */
 [data-settings-section][data-flash] {
@@ -4365,8 +4332,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .smooth-slider > span:has(> [role="slider"]),
-  .smooth-slider-range,
-  .settings-collapse {
+  .smooth-slider-range {
     transition: none;
   }
 }

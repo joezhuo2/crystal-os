@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
+import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -59,151 +60,99 @@ import { appUi, useAppUi } from "@/lib/appUi";
 import { TAB_INFO, tabAvailable } from "@/components/layout/Navigation";
 import { ALWAYS_SHOWN, navSettings, useNavSettings } from "@/lib/navSettings";
 import { installedModules, useInstalledModules } from "@/lib/installedModules";
+import { buildSettingsNav } from "@/lib/settingsSections";
 import { MODULE_IDS, moduleById, type TabId } from "@/modules/registry";
 
-const COLLAPSED_KEY = "crystal-os-settings-collapsed";
-
-/** Section ids the user has collapsed. Storage may be unavailable; then nothing is remembered. */
-function readCollapsed(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSED_KEY);
-    const ids: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function writeCollapsed(id: string, collapsed: boolean) {
-  try {
-    const ids = readCollapsed();
-    if (collapsed) ids.add(id);
-    else ids.delete(id);
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...ids]));
-  } catch {
-    // Not remembered; the section still toggles.
-  }
-}
-
-/** Matches the grid-row transition on .settings-collapse (index.css). */
-const COLLAPSE_MS = 360;
-/** How long a section jumped to from the command palette stays highlighted. */
+const SECTION_KEY = "crystal-os-settings-section";
+const NAV_OPEN_KEY = "crystal-os-settings-nav-open";
 const FLASH_MS = 1600;
 
-/**
- * A Settings panel whose header folds it open and closed. The body eases
- * between heights in CSS; `settled` lifts its clip once fully open so focus
- * rings and shadows at the edges show. Collapsed sections are remembered on
- * this device.
- */
-/**
- * The Settings search box's text, lowercased and trimmed, plus a way for each
- * section to say whether it matched, so the page can say when nothing did.
- */
-const SearchContext = createContext<{ query: string; report: (id: string, match: boolean) => void }>({
+const SECTION_ICONS: Record<string, React.ElementType> = {
+  shortcuts: Keyboard,
+  keymap: Keyboard,
+  modules: Package,
+  navbar: PanelLeft,
+  startup: Power,
+  island: PanelTop,
+  ai: Bot,
+  vault: FolderOpen,
+  nebula: Sparkles,
+  engine: ListTodo,
+  notifications: Bell,
+  orbit: Orbit,
+  observatory: Telescope,
+  mail: Mail,
+  atmosphere: CloudSun,
+  theme: Palette,
+  backgrounds: Images,
+  privacy: EyeOff,
+  performance: Gauge,
+  install: Download,
+  diagnostics: Bug,
+};
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered; the choice still applies.
+  }
+}
+
+function readNavOpen(): string[] {
+  try {
+    const ids: unknown = JSON.parse(readStored(NAV_OPEN_KEY) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+const SearchContext = createContext<{ query: string; report: (id: string, match: boolean) => void; active: string; flash: string | null }>({
   query: "",
   report: () => {},
+  active: "",
+  flash: null,
 });
 
-/** Whether `query` appears in any of `texts`; an empty query matches everything. */
 function matchesQuery(query: string, ...texts: (string | null | undefined)[]): boolean {
   if (!query) return true;
   return texts.some((t) => t?.toLowerCase().includes(query));
 }
 
 function Section({ id, icon: Icon, title, children }: { id: string; icon: React.ElementType; title: string; children: React.ReactNode }) {
-  const { query, report } = useContext(SearchContext);
-  const [open, setOpen] = useState(() => !readCollapsed().has(id));
+  const { query, report, active, flash } = useContext(SearchContext);
   const sectionRef = useRef<HTMLElement>(null);
   const [match, setMatch] = useState(true);
-  // While searching, a section opens because it matched, not because the user
-  // opened it: that is not saved, and a click toggles it for this search only.
-  const [override, setOverride] = useState<boolean | null>(null);
   const searching = query.length > 0;
-  const shown = searching ? (override ?? match) : open;
-  const [settled, setSettled] = useState(shown);
-  const bodyId = useId();
 
-  // Bodies stay mounted while collapsed, so their text can be searched too.
   useLayoutEffect(() => {
     const next = matchesQuery(query, title, sectionRef.current?.textContent);
     setMatch(next);
-    setOverride(null);
     report(id, next);
   }, [query, title, id, report]);
 
-  useEffect(() => {
-    if (!shown) {
-      setSettled(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setSettled(true), COLLAPSE_MS);
-    return () => window.clearTimeout(timer);
-  }, [shown]);
-
-  // The command palette's "jump to section": unfold it (saved, like a click),
-  // scroll to it and flash it. Waits for the page to clear its search first,
-  // since a filtered-out section is hidden and cannot be scrolled to.
-  const [jumpId, jumpAnchor] = (useAppUi((s) => s.settingsSection) ?? "").split("#");
-  const [flash, setFlash] = useState(false);
-  const [anchor, setAnchor] = useState<string>();
-  useEffect(() => {
-    if (jumpId !== id || searching) return;
-    appUi.setSettingsSection(null);
-    writeCollapsed(id, false);
-    setOpen(true);
-    setAnchor(jumpAnchor);
-    setFlash(true);
-  }, [jumpId, jumpAnchor, searching, id]);
-
-  // Apart from the jump, which re-runs as soon as it clears the request.
-  useEffect(() => {
-    if (!flash) return;
-    const section = sectionRef.current;
-    const target = (anchor && section?.querySelector<HTMLElement>(`[data-settings-anchor="${anchor}"]`)) || section;
-    const frame = requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    const timer = window.setTimeout(() => setFlash(false), FLASH_MS);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [flash, anchor]);
-
-  const toggle = () => {
-    if (searching) return setOverride(!shown);
-    writeCollapsed(id, open);
-    setOpen(!open);
-  };
-
   return (
-    <section ref={sectionRef} hidden={searching && !match} data-settings-section={id} data-flash={flash || undefined} className="glass-card p-6 scroll-mt-4">
-      <h3>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={shown}
-          aria-controls={bodyId}
-          className="group flex w-full items-center gap-2 rounded-md text-left text-sm font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          <Icon className="w-4 h-4 text-primary" />
-          {title}
-          <ChevronDown
-            aria-hidden="true"
-            className={`ml-auto h-4 w-4 transition-transform duration-300 ease-out ${shown ? "" : "-rotate-90"}`}
-          />
-        </button>
+    <section
+      ref={sectionRef}
+      hidden={searching ? !match : active.split("#")[0] !== id}
+      data-settings-section={id}
+      data-flash={flash === id || undefined}
+      className="glass-card p-6 scroll-mt-4"
+    >
+      <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <Icon className="w-4 h-4 text-primary" />
+        {title}
       </h3>
-      <div
-        id={bodyId}
-        data-smooth=""
-        data-open={shown || undefined}
-        data-settled={(shown && settled) || undefined}
-        className="settings-collapse"
-      >
-        <div>
-          <div className="divide-y divide-white/[0.06] pt-4">{children}</div>
-        </div>
-      </div>
+      <div className="divide-y divide-white/[0.06] pt-4">{children}</div>
     </section>
   );
 }
@@ -667,6 +616,8 @@ function SearchCombo() {
 function KeymapSettings() {
   const overrides = useKeymapOverrides();
   const [recording, setRecording] = useState<string | null>(null);
+  const { query, active } = useContext(SearchContext);
+  const only = !query && active.startsWith("keymap#") ? active.split("#")[1] : null;
 
   useEffect(() => {
     if (!recording) return;
@@ -687,7 +638,7 @@ function KeymapSettings() {
   const keymap = isDesktop() ? KEYMAP.filter((a) => a.id !== SEARCH_ACTION_ID) : KEYMAP;
   const groups = (Object.keys(KEYMAP_CATEGORY_LABELS) as KeymapCategory[])
     .map((category) => ({ category, actions: keymap.filter((a) => a.category === category) }))
-    .filter((g) => g.actions.length > 0);
+    .filter((g) => g.actions.length > 0 && (!only || g.category === only));
 
   if (groups.length === 0) return <p className="text-sm text-muted-foreground">No in-app shortcuts yet.</p>;
 
@@ -715,7 +666,7 @@ function KeymapSettings() {
           })}
         </div>
       ))}
-      {Object.keys(overrides).length > 0 && (
+      {!only && Object.keys(overrides).length > 0 && (
         <div className="pt-3">
           <Button variant="outline" size="sm" onClick={() => Object.keys(overrides).forEach((id) => setBinding(id, null))}>
             Reset all
@@ -922,7 +873,28 @@ export default function SettingsPage() {
   const report = useCallback((id: string, match: boolean) => {
     setSectionMatches((m) => (m[id] === match ? m : { ...m, [id]: match }));
   }, []);
-  const searchContext = useMemo(() => ({ query, report }), [query, report]);
+  const nav = useMemo(() => buildSettingsNav({ desktop, has: (id) => !uninstalled.includes(id) }), [desktop, uninstalled]);
+  const known = useCallback((id: string) => nav.some((e) => e.id === id || e.children.some((c) => c.id === id)), [nav]);
+  const [stored, setStored] = useState(() => readStored(SECTION_KEY));
+  const active = stored && known(stored) ? stored : (nav[0]?.id ?? "");
+  const [navOpen, setNavOpen] = useState(readNavOpen);
+  const [flash, setFlash] = useState<string | null>(null);
+  const searchContext = useMemo(() => ({ query, report, active, flash }), [query, report, active, flash]);
+  const expandNav = useCallback((id: string, open: boolean) =>
+    setNavOpen((ids) => {
+      if (ids.includes(id) === open) return ids;
+      const next = open ? [...ids, id] : ids.filter((x) => x !== id);
+      writeStored(NAV_OPEN_KEY, JSON.stringify(next));
+      return next;
+    }),
+    [],
+  );
+  const choose = useCallback((id: string) => {
+    setStored(id);
+    writeStored(SECTION_KEY, id);
+    const parent = id.split("#")[0];
+    if (parent !== id) expandNav(parent, true);
+  }, [expandNav]);
   const noMatches = query.length > 0 && !Object.values(sectionMatches).some(Boolean);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -939,11 +911,22 @@ export default function SettingsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // A palette jump to a section needs every section visible.
   const jumpTarget = useAppUi((s) => s.settingsSection);
   useEffect(() => {
-    if (jumpTarget) setSearch("");
-  }, [jumpTarget]);
+    if (!jumpTarget) return;
+    appUi.setSettingsSection(null);
+    setSearch("");
+    const id = known(jumpTarget) ? jumpTarget : jumpTarget.split("#")[0];
+    if (!known(id)) return;
+    choose(id);
+    setFlash(id.split("#")[0]);
+  }, [jumpTarget, choose, known]);
+
+  useEffect(() => {
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(null), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
 
   const jumpToFirstMatch = () => {
     document
@@ -953,7 +936,7 @@ export default function SettingsPage() {
 
   return (
     <SearchContext.Provider value={searchContext}>
-      <div className="max-w-3xl space-y-4">
+      <div className="max-w-5xl space-y-4">
         <header className="flex items-center gap-3 px-1">
           <Settings className="w-6 h-6 text-primary" />
           <div>
@@ -1002,8 +985,64 @@ export default function SettingsPage() {
           </p>
         )}
 
+        <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <nav aria-label="Settings sections" className="md:sticky md:top-4 md:max-h-[calc(100vh-2rem)] md:w-52 md:shrink-0 md:overflow-y-auto">
+          <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-x-visible md:pb-0">
+            {nav.map((entry) => {
+              const Icon = SECTION_ICONS[entry.id] ?? Settings;
+              const open = navOpen.includes(entry.id) || active.startsWith(`${entry.id}#`);
+              const dim = query.length > 0 && sectionMatches[entry.id] === false;
+              const childrenId = `settings-nav-${entry.id}`;
+              return (
+                <li key={entry.id} className={`flex shrink-0 items-center gap-1 md:block ${dim ? "opacity-40" : ""}`}>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => choose(entry.id)}
+                      aria-current={active === entry.id ? "page" : undefined}
+                      className={`flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${active === entry.id ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-primary" />
+                      {entry.title}
+                    </button>
+                    {entry.children.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => expandNav(entry.id, !open)}
+                        aria-expanded={open}
+                        aria-controls={childrenId}
+                        aria-label={`${entry.title} sub sections`}
+                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      >
+                        <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+                      </button>
+                    )}
+                  </div>
+                  {open && entry.children.length > 0 && (
+                    <ul id={childrenId} className="flex gap-1 md:mt-0.5 md:ml-6 md:flex-col">
+                      {entry.children.map((child) => (
+                        <li key={child.id}>
+                          <button
+                            type="button"
+                            onClick={() => choose(child.id)}
+                            aria-current={active === child.id ? "page" : undefined}
+                            className={`w-full whitespace-nowrap rounded-md px-2.5 py-1 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${active === child.id ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                          >
+                            {child.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="min-w-0 flex-1 space-y-4">
         <Section id="shortcuts" icon={Keyboard} title="Keyboard shortcuts">
-          {(["toggle", "palette", "home", "dnd", "command"] as const).map((action) => {
+          {(["toggle", "palette", "home", "dnd", "command", "island"] as const).map((action) => {
             const status = hotkeys.statuses?.[action];
             if (!status) return null;
             return (
@@ -1045,6 +1084,12 @@ export default function SettingsPage() {
               <Switch checked={hotkeys.launchAtLogin} onCheckedChange={hotkeys.setLaunchAtLogin} />
             </Row>
             <SetupKeysRow />
+          </Section>
+        )}
+
+        {desktop && (
+          <Section id="island" icon={PanelTop} title="Dynamic island">
+            <IslandSettingsSection Row={Row} />
           </Section>
         )}
 
@@ -1574,6 +1619,8 @@ export default function SettingsPage() {
             <CopyDiagnosticsButton />
           </Row>
         </Section>
+        </div>
+        </div>
 
         {hotkeys.statuses && (
           <HotkeySettingsDialog

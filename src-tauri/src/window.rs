@@ -9,6 +9,10 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Window};
 /// Tells the main webview whether the window is on screen, so it can pause
 /// animation and polling while hidden (src/lib/appActivity.ts).
 const VISIBILITY_EVENT: &str = "app://visibility";
+const OPEN_TAB_EVENT: &str = "tab://open";
+
+pub const MAIN_BROWSER_ARGS: &str =
+  "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,BackForwardCache";
 
 pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<Window<R>> {
   app.get_window("main")
@@ -59,6 +63,11 @@ pub fn is_foreground<R: Runtime>(window: &Window<R>) -> bool {
   window.is_focused().unwrap_or(false)
 }
 
+pub fn open_tab<R: Runtime>(app: &AppHandle<R>, tab: &str) {
+  show(app);
+  let _ = app.emit(OPEN_TAB_EVENT, tab);
+}
+
 pub fn hide<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = main_window(app) {
     let _ = window.hide();
@@ -67,5 +76,16 @@ pub fn hide<R: Runtime>(app: &AppHandle<R>) {
     // drops its caches at once rather than waiting out the idle delay. This is
     // where the Portal spends most of its time.
     crate::portal::set_all_memory_saving(app, true);
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::MAIN_BROWSER_ARGS;
+
+  #[test]
+  fn extra_windows_share_the_main_window_browser_args() {
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(conf["app"]["windows"][0]["additionalBrowserArgs"], MAIN_BROWSER_ARGS);
   }
 }

@@ -23,7 +23,7 @@ import QuickAddDialog from "@/components/QuickAddDialog";
 import { useTrayQuickAdd } from "@/hooks/useTrayQuickAdd";
 import { usePrivacyHotkey } from "@/hooks/usePrivacyHotkey";
 import { NoteNavigateContext } from "@/modules/tasks/TaskNoteLink";
-import { useDndHotkey, useHomeHotkey, usePaletteHotkey } from "@/hooks/useGlobalHotkey";
+import { useDndHotkey, useHomeHotkey, useOpenTab, usePaletteHotkey } from "@/hooks/useGlobalHotkey";
 import { useQuickCommands } from "@/hooks/useQuickCommands";
 import { inTerminal } from "@/lib/hotkey";
 import { isSearchShortcut } from "@/lib/keymap";
@@ -35,9 +35,11 @@ import OrbitDailyAutoSave from "@/modules/orbit/OrbitDailyAutoSave";
 import VaultAutomation from "@/modules/financials/VaultAutomation";
 import OrbitReadyNotifier from "@/modules/orbit/OrbitReadyNotifier";
 import NotificationScheduler from "@/components/NotificationScheduler";
+import { IslandBridge } from "@/modules/island/bridge";
 import { useShortcut } from "@/hooks/useShortcut";
 import { stepTab } from "@/lib/stepTab";
 import { installedModules, useInstalledModules } from "@/lib/installedModules";
+import { isModuleId } from "@/modules/registry";
 import { LazyTaskForm, LazyTransactionDrawer, lazyViews as views, preloadViews, recordVisit } from "@/lib/viewLoader";
 import { markFadeUnits } from "@/lib/viewFade";
 
@@ -176,6 +178,7 @@ const GlobalOverlays = memo(function GlobalOverlays() {
       {autoSaveDaily && has("orbit") && <OrbitDailyAutoSave />}
       {has("financials") && <VaultAutomation />}
       <NotificationScheduler />
+      <IslandBridge />
       <Suspense fallback={null}>
         <TaskFormOverlay />
         <TransactionFormOverlay />
@@ -204,6 +207,9 @@ const Index = () => {
   const viewTab = useDeferredValue(activeTab);
   const View = views[viewTab];
   useHomeHotkey(() => setActiveTab("home"));
+  useOpenTab((tab) => {
+    if (isModuleId(tab)) setActiveTab(tab);
+  });
   useDndHotkey();
   usePrivacyHotkey();
   useShortcut("general.nextPage", () => setActiveTab((t) => stepTab(visibleTabIds(), t, 1)));

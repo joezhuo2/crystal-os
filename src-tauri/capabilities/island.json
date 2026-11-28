@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "island",
+  "description": "The dynamic island window (src-tauri/src/island/). It reads system stats, warnings, Claude Code session activity and stock quotes through the island commands, resizes itself, and talks to the main webview by events; it has no access to the vault, terminal, harness or any other app command.",
+  "windows": ["island"],
+  "permissions": [
+    "core:event:default",
+    "allow-island-stats",
+    "allow-island-processes",
+    "allow-island-warnings",
+    "allow-island-claude",
+    "allow-island-claude-hooks",
+    "allow-island-quote",
+    "allow-island-set-expanded",
+    "allow-island-open-tab"
+  ]
+}

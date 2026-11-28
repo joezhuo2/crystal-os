@@ -5,7 +5,7 @@
  */
 
 /** Mirrors `HotkeyAction` in src-tauri/src/hotkey.rs. */
-export type HotkeyAction = "toggle" | "palette" | "home" | "dnd" | "command";
+export type HotkeyAction = "toggle" | "palette" | "home" | "dnd" | "command" | "island";
 
 export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
   toggle: "Alt+Space",
@@ -13,6 +13,7 @@ export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
   home: "Alt+Shift+KeyH",
   dnd: "Alt+Shift+KeyD",
   command: "Alt+Shift+KeyC",
+  island: "Alt+Shift+KeyI",
 };
 
 export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: string }> = {
@@ -35,6 +36,10 @@ export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: str
   command: {
     title: "Command box",
     description: "Opens a one-line box over any app, without showing Crystal OS. Type \"task buy milk\", \"focus 25\" or just an idea, then Enter.",
+  },
+  island: {
+    title: "Show / hide dynamic island",
+    description: "Hides the dynamic island from any app, or brings it back. Does nothing while the island is turned off.",
   },
 };
 

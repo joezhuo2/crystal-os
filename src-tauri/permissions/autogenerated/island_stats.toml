@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-stats"
+description = "Enables the island_stats command without any pre-configured scope."
+commands.allow = ["island_stats"]
+
+[[permission]]
+identifier = "deny-island-stats"
+description = "Denies the island_stats command without any pre-configured scope."
+commands.deny = ["island_stats"]

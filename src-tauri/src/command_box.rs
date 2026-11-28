@@ -29,6 +29,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
       .title("Crystal OS command")
       .initialization_script(MARKER)
+      .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)
       .inner_size(640.0, 84.0)
       .resizable(false)
       .decorations(false)

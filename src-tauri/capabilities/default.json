@@ -81,6 +81,10 @@
     "allow-update-install",
     "allow-sidecar-ensure",
     "allow-setup-env-status",
-    "allow-setup-write-env"
+    "allow-setup-write-env",
+    "allow-island-enabled",
+    "allow-island-set-enabled",
+    "allow-island-claude",
+    "allow-island-claude-hooks"
   ]
 }

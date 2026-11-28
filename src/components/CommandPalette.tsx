@@ -798,6 +798,182 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                   </CommandGroup>
                 )}
 
+                {/* ── Settings shortcut (matched by cmdk's filter on `value`) ── */}
+                {!addPrefix && !logPrefix && !filters.active && (
+                  <>
+                    <CommandSeparator className="my-1" />
+                    <CommandGroup heading="Settings">
+                      <CommandItem
+                        value="settings-preferences-hotkey-shortcut-vault-folder-launch-login"
+                        onSelect={() => handleNavigate("settings")}
+                        className={ITEM}
+                      >
+                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                          <Settings className="w-4 h-4" />
+                        </div>
+                        <span className="text-sm font-medium">Open Settings</span>
+                        <span className="ml-auto text-xs text-muted-foreground/50">hotkeys, startup, vault</span>
+                      </CommandItem>
+                      {search &&
+                        toggles.map(({ value, label, hint, Icon, run }) => (
+                          <CommandItem
+                            key={value}
+                            value={value}
+                            onSelect={() => {
+                              run();
+                              close();
+                            }}
+                            className={ITEM}
+                          >
+                            <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <span className="text-sm font-medium">{label}</span>
+                            <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
+                          </CommandItem>
+                        ))}
+                      {/* Individual sections only once something is typed, or the list would crowd the empty bar. */}
+                      {search &&
+                        [...SETTINGS_SECTIONS, ...matchKeymapGroupSections(text)].filter((section) => (!section.desktopOnly || isDesktop()) && (!section.module || on(section.module))).map((section) => {
+                          const Icon = SECTION_ICONS[section.id.split("#")[0]] ?? Settings;
+                          return (
+                            <CommandItem
+                              key={section.id}
+                              value={settingsSectionValue(section)}
+                              onSelect={() => handleOpenSettingsSection(section.id)}
+                              className={ITEM}
+                            >
+                              <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg shrink-0">
+                                <Icon className="w-4 h-4" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">Settings → {section.title}</p>
+                                <p className="text-xs text-muted-foreground truncate">{section.hint}</p>
+                              </div>
+                              <ArrowRight className="w-4 h-4 text-muted-foreground/40 shrink-0" />
+                            </CommandItem>
+                          );
+                        })}
+                      {matchedShortcuts.map((a) => (
+                        <CommandItem key={a.id} value={`shortcut ${a.id} ${shortcutLabel(a)}`} onSelect={() => handleOpenSettingsSection("keymap")} className={ITEM}>
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg shrink-0">
+                            <Keyboard className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{a.title}</p>
+                            <p className="text-xs text-muted-foreground truncate">{KEYMAP_CATEGORY_LABELS[a.category]} shortcut</p>
+                          </div>
+                          <kbd className="rounded-md border px-2 py-0.5 text-[10px] text-muted-foreground font-medium tracking-wider">{formatBinding(bindingFor(a.id) ?? a.defaultKey)}</kbd>
+                        </CommandItem>
+                      ))}
+                      {search &&
+                        MORE_MODULES.filter((entry) => on(entry.id)).map(({ id, keywords, hint }) => {
+                          const Icon = moduleById[id].icon;
+                          return (
+                            <CommandItem key={id} value={`open ${moduleById[id].label} ${keywords}`} onSelect={() => handleNavigate(id)} className={ITEM}>
+                              <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                                <Icon className="w-4 h-4" />
+                              </div>
+                              <span className="text-sm font-medium">Open {moduleById[id].label}</span>
+                              <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
+                            </CommandItem>
+                          );
+                        })}
+                      {on("portal") && (
+                      <CommandItem
+                        value="portal-web-apps-discord-instagram-linkedin-spotify-gmail-outlook-x-reddit"
+                        onSelect={() => handleNavigate("portal")}
+                        className={ITEM}
+                      >
+                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                          <Orbit className="w-4 h-4" />
+                        </div>
+                        <span className="text-sm font-medium">Open The Portal</span>
+                        <span className="ml-auto text-xs text-muted-foreground/50">Discord, Instagram, web apps</span>
+                      </CommandItem>
+                      )}
+                      {on("fun") && (
+                      <CommandItem
+                        value="arcade-fun-daily-games-wordle-connections-contexto-krillion-streak-scores"
+                        onSelect={() => handleNavigate("fun")}
+                        className={ITEM}
+                      >
+                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                          <Gamepad2 className="w-4 h-4" />
+                        </div>
+                        <span className="text-sm font-medium">Open The Arcade</span>
+                        <span className="ml-auto text-xs text-muted-foreground/50">Daily games, streaks</span>
+                      </CommandItem>
+                      )}
+                      {nebulaOn && isDesktop() && (
+                        <CommandItem
+                          value="nebula-coding-agent-ai-chat-deepseek-claude-code-kimi-model"
+                          onSelect={() => handleNavigate("nebula")}
+                          className={ITEM}
+                        >
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                            <Sparkles className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-medium">Open The Nebula</span>
+                          <span className="ml-auto text-xs text-muted-foreground/50">coding agent</span>
+                        </CommandItem>
+                      )}
+                      {on("mail") && (
+                        <CommandItem
+                          value="mail-courier-email-gmail-inbox-bills-payments-job-applications-orders-deliveries-security-alerts"
+                          onSelect={() => handleNavigate("mail")}
+                          className={ITEM}
+                        >
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                            <Mail className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-medium">Open The Courier</span>
+                          <span className="ml-auto text-xs text-muted-foreground/50">bills, jobs, orders</span>
+                        </CommandItem>
+                      )}
+                      {on("trades") && (
+                        <CommandItem
+                          value="trades-ledger-wealthsimple-stocks-options-profit-loss-pnl-journal"
+                          onSelect={() => handleNavigate("trades")}
+                          className={ITEM}
+                        >
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                            <CandlestickChart className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-medium">Open The Ledger</span>
+                          <span className="ml-auto text-xs text-muted-foreground/50">trades, profit/loss</span>
+                        </CommandItem>
+                      )}
+                      {on("observatory") && (
+                        <CommandItem
+                          value="observatory-study-courses-flashcards-spaced-repetition-fsrs"
+                          onSelect={() => handleNavigate("observatory")}
+                          className={ITEM}
+                        >
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                            <Telescope className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-medium">Open The Observatory</span>
+                          <span className="ml-auto text-xs text-muted-foreground/50">courses, study</span>
+                        </CommandItem>
+                      )}
+                      {isDesktop() && on("terminal") && (
+                        <CommandItem
+                          value="terminal-powershell-shell-command-line-console"
+                          onSelect={() => handleNavigate("terminal")}
+                          className={ITEM}
+                        >
+                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
+                            <SquareTerminal className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-medium">Open Terminal</span>
+                          <span className="ml-auto text-xs text-muted-foreground/50">PowerShell</span>
+                        </CommandItem>
+                      )}
+                    </CommandGroup>
+                  </>
+                )}
+
                 {!search && recentCommands.length > 0 && (
                   <CommandGroup heading="Recent commands">
                     {recentCommands.map((text) => (
@@ -1281,182 +1457,6 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           </CommandItem>
                         );
                       })}
-                    </CommandGroup>
-                  </>
-                )}
-
-                {/* ── Settings shortcut (matched by cmdk's filter on `value`) ── */}
-                {!addPrefix && !logPrefix && !filters.active && (
-                  <>
-                    <CommandSeparator className="my-1" />
-                    <CommandGroup heading="Settings">
-                      <CommandItem
-                        value="settings-preferences-hotkey-shortcut-vault-folder-launch-login"
-                        onSelect={() => handleNavigate("settings")}
-                        className={ITEM}
-                      >
-                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                          <Settings className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium">Open Settings</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">hotkeys, startup, vault</span>
-                      </CommandItem>
-                      {search &&
-                        toggles.map(({ value, label, hint, Icon, run }) => (
-                          <CommandItem
-                            key={value}
-                            value={value}
-                            onSelect={() => {
-                              run();
-                              close();
-                            }}
-                            className={ITEM}
-                          >
-                            <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <span className="text-sm font-medium">{label}</span>
-                            <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
-                          </CommandItem>
-                        ))}
-                      {/* Individual sections only once something is typed, or the list would crowd the empty bar. */}
-                      {search &&
-                        [...SETTINGS_SECTIONS, ...matchKeymapGroupSections(text)].filter((section) => (!section.desktopOnly || isDesktop()) && (!section.module || on(section.module))).map((section) => {
-                          const Icon = SECTION_ICONS[section.id.split("#")[0]] ?? Settings;
-                          return (
-                            <CommandItem
-                              key={section.id}
-                              value={settingsSectionValue(section)}
-                              onSelect={() => handleOpenSettingsSection(section.id)}
-                              className={ITEM}
-                            >
-                              <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg shrink-0">
-                                <Icon className="w-4 h-4" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">Settings → {section.title}</p>
-                                <p className="text-xs text-muted-foreground truncate">{section.hint}</p>
-                              </div>
-                              <ArrowRight className="w-4 h-4 text-muted-foreground/40 shrink-0" />
-                            </CommandItem>
-                          );
-                        })}
-                      {matchedShortcuts.map((a) => (
-                        <CommandItem key={a.id} value={`shortcut ${a.id} ${shortcutLabel(a)}`} onSelect={() => handleOpenSettingsSection("keymap")} className={ITEM}>
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg shrink-0">
-                            <Keyboard className="w-4 h-4" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{a.title}</p>
-                            <p className="text-xs text-muted-foreground truncate">{KEYMAP_CATEGORY_LABELS[a.category]} shortcut</p>
-                          </div>
-                          <kbd className="rounded-md border px-2 py-0.5 text-[10px] text-muted-foreground font-medium tracking-wider">{formatBinding(bindingFor(a.id) ?? a.defaultKey)}</kbd>
-                        </CommandItem>
-                      ))}
-                      {search &&
-                        MORE_MODULES.filter((entry) => on(entry.id)).map(({ id, keywords, hint }) => {
-                          const Icon = moduleById[id].icon;
-                          return (
-                            <CommandItem key={id} value={`open ${moduleById[id].label} ${keywords}`} onSelect={() => handleNavigate(id)} className={ITEM}>
-                              <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                                <Icon className="w-4 h-4" />
-                              </div>
-                              <span className="text-sm font-medium">Open {moduleById[id].label}</span>
-                              <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
-                            </CommandItem>
-                          );
-                        })}
-                      {on("portal") && (
-                      <CommandItem
-                        value="portal-web-apps-discord-instagram-linkedin-spotify-gmail-outlook-x-reddit"
-                        onSelect={() => handleNavigate("portal")}
-                        className={ITEM}
-                      >
-                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                          <Orbit className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium">Open The Portal</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">Discord, Instagram, web apps</span>
-                      </CommandItem>
-                      )}
-                      {on("fun") && (
-                      <CommandItem
-                        value="arcade-fun-daily-games-wordle-connections-contexto-krillion-streak-scores"
-                        onSelect={() => handleNavigate("fun")}
-                        className={ITEM}
-                      >
-                        <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                          <Gamepad2 className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium">Open The Arcade</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">Daily games, streaks</span>
-                      </CommandItem>
-                      )}
-                      {nebulaOn && isDesktop() && (
-                        <CommandItem
-                          value="nebula-coding-agent-ai-chat-deepseek-claude-code-kimi-model"
-                          onSelect={() => handleNavigate("nebula")}
-                          className={ITEM}
-                        >
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                            <Sparkles className="w-4 h-4" />
-                          </div>
-                          <span className="text-sm font-medium">Open The Nebula</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">coding agent</span>
-                        </CommandItem>
-                      )}
-                      {on("mail") && (
-                        <CommandItem
-                          value="mail-courier-email-gmail-inbox-bills-payments-job-applications-orders-deliveries-security-alerts"
-                          onSelect={() => handleNavigate("mail")}
-                          className={ITEM}
-                        >
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                            <Mail className="w-4 h-4" />
-                          </div>
-                          <span className="text-sm font-medium">Open The Courier</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">bills, jobs, orders</span>
-                        </CommandItem>
-                      )}
-                      {on("trades") && (
-                        <CommandItem
-                          value="trades-ledger-wealthsimple-stocks-options-profit-loss-pnl-journal"
-                          onSelect={() => handleNavigate("trades")}
-                          className={ITEM}
-                        >
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                            <CandlestickChart className="w-4 h-4" />
-                          </div>
-                          <span className="text-sm font-medium">Open The Ledger</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">trades, profit/loss</span>
-                        </CommandItem>
-                      )}
-                      {on("observatory") && (
-                        <CommandItem
-                          value="observatory-study-courses-flashcards-spaced-repetition-fsrs"
-                          onSelect={() => handleNavigate("observatory")}
-                          className={ITEM}
-                        >
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                            <Telescope className="w-4 h-4" />
-                          </div>
-                          <span className="text-sm font-medium">Open The Observatory</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">courses, study</span>
-                        </CommandItem>
-                      )}
-                      {isDesktop() && on("terminal") && (
-                        <CommandItem
-                          value="terminal-powershell-shell-command-line-console"
-                          onSelect={() => handleNavigate("terminal")}
-                          className={ITEM}
-                        >
-                          <div className="search-overlay-icon flex items-center justify-center w-8 h-8 rounded-lg">
-                            <SquareTerminal className="w-4 h-4" />
-                          </div>
-                          <span className="text-sm font-medium">Open Terminal</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">PowerShell</span>
-                        </CommandItem>
-                      )}
                     </CommandGroup>
                   </>
                 )}

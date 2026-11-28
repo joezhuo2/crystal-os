@@ -173,6 +173,14 @@ export const pomodoro = {
     set({ ...state, running: false, phase: "focus", remaining: state.workDuration });
   },
 
+  skip() {
+    const remaining = secondsLeft();
+    stopTimer();
+    logFocus(remaining);
+    const phase = state.phase === "focus" ? "break" : "focus";
+    set({ ...state, running: false, phase, remaining: durationOf(phase) });
+  },
+
   /** Change the current phase's length. Ignored while running. */
   setDuration(seconds: number) {
     if (state.running || seconds <= 0) return;

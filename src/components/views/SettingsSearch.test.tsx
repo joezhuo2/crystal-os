@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { appUi } from "@/lib/appUi";
 import { KEYMAP_GROUP_SECTIONS, SETTINGS_SECTIONS } from "@/lib/settingsSections";
 
@@ -23,25 +23,27 @@ vi.mock("@/lib/ai", async (orig) => ({
 const { default: SettingsPage } = await import("./SettingsPage");
 
 const section = (id: string) => document.querySelector(`[data-settings-section="${id}"]`) as HTMLElement;
-const expanded = (id: string) => section(id).querySelector("h3 button")!.getAttribute("aria-expanded");
+const category = (name: string) => within(document.getElementById("settings-nav-keymap")!).getByRole("button", { name });
+const anchors = (id: string) => section(id).querySelectorAll("[data-settings-anchor]");
+const navButton = (options: { name: string }) =>
+  within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", options);
+
+beforeEach(() => localStorage.clear());
 
 describe("Settings search", () => {
-  it("hides sections that don't match and unfolds the ones that do", () => {
-    localStorage.setItem("crystal-os-settings-collapsed", JSON.stringify(["performance"]));
+  it("shows every matching section while searching and returns to the active one", () => {
     render(<SettingsPage />);
-    expect(expanded("performance")).toBe("false");
+    expect(section("performance").hidden).toBe(true);
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "performance mode" } });
     expect(section("performance").hidden).toBe(false);
-    expect(expanded("performance")).toBe("true");
     expect(section("atmosphere").hidden).toBe(true);
     // The Portal's only setting was its theme, which is gone.
     expect(section("portal")).toBeNull();
 
-    // Unfolding for a search is not saved as the user's choice.
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
-    expect(expanded("performance")).toBe("false");
-    expect(section("atmosphere").hidden).toBe(false);
+    expect(section("performance").hidden).toBe(true);
+    expect(section("shortcuts").hidden).toBe(false);
   });
 
   it("matches text inside a section, not just its title", () => {
@@ -72,11 +74,9 @@ describe("Jumping to a section from the command palette", () => {
     }
   });
 
-  it("clears the search, unfolds the section, saves it open and flashes it", () => {
+  it("clears the search, activates the section and flashes it", () => {
     vi.useFakeTimers();
     try {
-      localStorage.setItem("crystal-os-settings-collapsed", JSON.stringify(["performance"]));
-      Element.prototype.scrollIntoView = vi.fn();
       render(<SettingsPage />);
       fireEvent.change(screen.getByRole("searchbox"), { target: { value: "weather effects" } });
       expect(section("performance").hidden).toBe(true);
@@ -84,9 +84,10 @@ describe("Jumping to a section from the command palette", () => {
       act(() => appUi.setSettingsSection("performance"));
       expect(screen.getByRole("searchbox")).toHaveValue("");
       expect(section("performance").hidden).toBe(false);
-      expect(expanded("performance")).toBe("true");
+      expect(section("shortcuts").hidden).toBe(true);
+      expect(navButton({ name: "Performance" })).toHaveAttribute("aria-current", "page");
       expect(section("performance").hasAttribute("data-flash")).toBe(true);
-      expect(JSON.parse(localStorage.getItem("crystal-os-settings-collapsed")!)).not.toContain("performance");
+      expect(localStorage.getItem("crystal-os-settings-section")).toBe("performance");
       expect(appUi.getState().settingsSection).toBeNull();
 
       act(() => vi.advanceTimersByTime(2000));
@@ -97,13 +98,8 @@ describe("Jumping to a section from the command palette", () => {
     }
   });
 
-  it("scrolls to an in-app shortcut group inside its section", () => {
-    vi.useFakeTimers();
+  it("opens an in-app shortcut category with its parent expanded", () => {
     try {
-      const scrolled: Element[] = [];
-      Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-        scrolled.push(this);
-      });
       render(<SettingsPage />);
       for (const entry of KEYMAP_GROUP_SECTIONS) {
         const [id, anchor] = entry.id.split("#");
@@ -111,13 +107,50 @@ describe("Jumping to a section from the command palette", () => {
       }
 
       act(() => appUi.setSettingsSection("keymap#observatory"));
-      act(() => vi.advanceTimersByTime(50));
-      expect(expanded("keymap")).toBe("true");
-      expect(scrolled.at(-1)?.getAttribute("data-settings-anchor")).toBe("observatory");
+      expect(section("keymap").hidden).toBe(false);
+      expect(navButton({ name: "In-app shortcuts sub sections" })).toHaveAttribute("aria-expanded", "true");
+      expect(category("The Observatory")).toHaveAttribute("aria-current", "page");
+      expect(anchors("keymap")).toHaveLength(1);
       expect(appUi.getState().settingsSection).toBeNull();
     } finally {
-      vi.useRealTimers();
       appUi.reset();
     }
   });
+});
+
+describe("Settings navbar", () => {
+  it("shows only the chosen section", () => {
+    render(<SettingsPage />);
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
+    expect(section("shortcuts").hidden).toBe(false);
+    expect(section("theme").hidden).toBe(true);
+
+    fireEvent.click(navButton({ name: "Theme" }));
+    expect(section("theme").hidden).toBe(false);
+    expect(section("shortcuts").hidden).toBe(true);
+    expect(navButton({ name: "Theme" })).toHaveAttribute("aria-current", "page");
+  }, 40_000);
+
+  it("expands In-app shortcuts into its categories and narrows to the chosen one", () => {
+    render(<SettingsPage />);
+    const toggle = navButton({ name: "In-app shortcuts sub sections" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("settings-nav-keymap")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(section("shortcuts").hidden).toBe(false);
+    for (const entry of KEYMAP_GROUP_SECTIONS) {
+      expect(category(entry.title.split("→ ")[1])).toBeInTheDocument();
+    }
+
+    fireEvent.click(category("The Engine"));
+    expect(section("keymap").hidden).toBe(false);
+    expect(section("shortcuts").hidden).toBe(true);
+    expect(anchors("keymap")).toHaveLength(1);
+    expect(section("keymap").querySelector('[data-settings-anchor="engine"]')).not.toBeNull();
+
+    fireEvent.click(navButton({ name: "In-app shortcuts" }));
+    expect(anchors("keymap").length).toBeGreaterThan(1);
+  }, 40_000);
 });

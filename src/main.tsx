@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import CommandBox from "./components/CommandBox";
+import { IslandApp } from "./modules/island/IslandApp";
 // Self-hosted: the desktop CSP blocks Google Fonts, so a CDN link would
 // silently fall back to the system font in built apps.
 import "@fontsource-variable/inter";
@@ -23,6 +24,9 @@ import { installGlobalErrorHandlers } from "./lib/diagnostics";
 import { installButtonFx } from "./lib/buttonFx";
 import { installSmoothScroll } from "./lib/smoothScrollAll";
 import { installCardGlow } from "./lib/cardGlow";
+import { themeSettings } from "./lib/themeSettings";
+import { navSettings } from "./lib/navSettings";
+import { installedModules } from "./lib/installedModules";
 
 // First, so errors thrown while the rest starts up are logged too.
 installGlobalErrorHandlers();
@@ -32,6 +36,20 @@ installGlobalErrorHandlers();
 // the bridges, which belong to the main window.
 if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
   createRoot(document.getElementById("root")!).render(<CommandBox />);
+} else if ((window as { __CRYSTAL_ISLAND__?: boolean }).__CRYSTAL_ISLAND__) {
+  const style = document.createElement("style");
+  style.textContent = "html,body,#root{background:transparent!important;overflow:hidden}";
+  document.head.appendChild(style);
+  document.documentElement.classList.add("island-window");
+  const applyTheme = () => {
+    themeSettings._reset();
+    navSettings._reset();
+    installedModules._reset();
+    document.documentElement.dataset.theme = themeSettings.getState().theme;
+  };
+  applyTheme();
+  window.addEventListener("storage", applyTheme);
+  createRoot(document.getElementById("root")!).render(<IslandApp />);
 } else {
   // Outside React: the Pomodoro store and tray outlive every view and sign-in.
   initTrayBridge();
