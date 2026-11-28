@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import CommandBox from "./components/CommandBox";
+import { IslandApp } from "./modules/island/IslandApp";
 // Self-hosted: the desktop CSP blocks Google Fonts, so a CDN link would
 // silently fall back to the system font in built apps.
 import "@fontsource-variable/inter";
@@ -32,6 +33,11 @@ installGlobalErrorHandlers();
 // the bridges, which belong to the main window.
 if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
   createRoot(document.getElementById("root")!).render(<CommandBox />);
+} else if ((window as { __CRYSTAL_ISLAND__?: boolean }).__CRYSTAL_ISLAND__) {
+  const style = document.createElement("style");
+  style.textContent = "html,body,#root{background:transparent!important;overflow:hidden}";
+  document.head.appendChild(style);
+  createRoot(document.getElementById("root")!).render(<IslandApp />);
 } else {
   // Outside React: the Pomodoro store and tray outlive every view and sign-in.
   initTrayBridge();

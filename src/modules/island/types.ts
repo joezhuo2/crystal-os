@@ -112,8 +112,7 @@ export interface IslandSnapshot {
 
 export type IslandAction =
   | { type: "pomodoro"; op: "start" | "pause" | "reset" | "skip" }
-  | { type: "note"; requestId: string; file: string; tags: string[]; text: string }
-  | { type: "open"; target: "calendar" | "tasks" | "main" };
+  | { type: "note"; requestId: string; file: string; tags: string[]; text: string };
 
 export interface IslandNoteResult {
   requestId: string;

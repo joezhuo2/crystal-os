@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ISLAND_REQUEST_EVENT, ISLAND_SNAPSHOT_EVENT, islandApi } from "./api";
 import type { IslandQuote, IslandSnapshot, QuoteRange } from "./types";
 
-export function usePolled<T>(load: () => Promise<T>, intervalMs: number, enabled = true): T | null {
+export function usePolled<T>(load: () => Promise<T>, intervalMs: number, enabled = true, key = ""): T | null {
   const [value, setValue] = useState<T | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
 
   useEffect(() => {
+    setValue(null);
     if (!enabled) return;
     let alive = true;
     const tick = () => {
@@ -23,7 +24,7 @@ export function usePolled<T>(load: () => Promise<T>, intervalMs: number, enabled
       alive = false;
       window.clearInterval(timer);
     };
-  }, [intervalMs, enabled]);
+  }, [intervalMs, enabled, key]);
 
   return value;
 }
@@ -97,5 +98,6 @@ export function useQuote(symbol: string | null, range: QuoteRange, enabled = tru
     () => (symbol ? islandApi.quote(symbol, range) : Promise.resolve(null)),
     60_000,
     enabled && symbol !== null,
+    `${symbol}:${range}`,
   ) as IslandQuote | null;
 }
