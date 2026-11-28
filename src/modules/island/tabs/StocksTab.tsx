@@ -1,3 +1,153 @@
+import { useState, type FormEvent } from "react";
+import { Pin, PinOff, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+import { formatSignedPercent, parseTicker } from "../format";
+import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, TICKERS_KEY, useQuote, useStored } from "../hooks";
+import { Sparkline } from "../Sparkline";
+import { QUOTE_RANGES, type QuoteRange } from "../types";
+
+const iconButton =
+  "inline-flex size-6 items-center justify-center rounded text-white/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function formatPrice(price: number, currency: string | null): string {
+  try {
+    return new Intl.NumberFormat(undefined, currency ? { style: "currency", currency } : { maximumFractionDigits: 2 }).format(price);
+  } catch {
+    return `${price.toFixed(2)} ${currency ?? ""}`.trim();
+  }
+}
+
+function TickerRow({
+  symbol,
+  range,
+  pinned,
+  onPin,
+  onRemove,
+}: {
+  symbol: string;
+  range: QuoteRange;
+  pinned: boolean;
+  onPin: () => void;
+  onRemove: () => void;
+}) {
+  const quote = useQuote(symbol, range);
+  const ready = quote !== null && quote.range === range && quote.symbol === symbol;
+  const up = ready && quote.changePct >= 0;
+
+  return (
+    <li className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs">
+      <span className="w-16 shrink-0 truncate font-medium text-white">{symbol}</span>
+      {ready ? (
+        <>
+          <span className="min-w-0 flex-1 truncate text-white/90">{formatPrice(quote.price, quote.currency)}</span>
+          <span className={cn("w-16 shrink-0 text-right tabular-nums", up ? "text-green-300" : "text-red-300")}>
+            {formatSignedPercent(quote.changePct)}
+          </span>
+          <Sparkline values={quote.points} up={up} label={`${symbol} ${range} price graph`} />
+        </>
+      ) : (
+        <span className="flex-1 text-white/50">{quote === null ? "Loading..." : "Unavailable"}</span>
+      )}
+      <button
+        type="button"
+        className={cn(iconButton, pinned && "text-amber-300")}
+        aria-label={pinned ? `Unpin ${symbol}` : `Pin ${symbol}`}
+        aria-pressed={pinned}
+        onClick={onPin}
+      >
+        {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+      </button>
+      <button type="button" className={iconButton} aria-label={`Remove ${symbol}`} onClick={onRemove}>
+        <X className="size-3.5" />
+      </button>
+    </li>
+  );
+}
+
 export function StocksTab() {
-  return null;
+  const [tickers, setTickers] = useStored(TICKERS_KEY, [] as string[]);
+  const [range, setRange] = useStored<QuoteRange>(QUOTE_RANGE_KEY, "1d");
+  const [pinned, setPinned] = useStored(PINNED_TICKER_KEY, null as string | null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const symbol = parseTicker(draft);
+    if (!symbol) return setError("Use 1-12 letters, digits or . ^ = -");
+    if (tickers.includes(symbol)) return setError(`${symbol} is already listed`);
+    setTickers([...tickers, symbol]);
+    setDraft("");
+    setError(null);
+  };
+
+  const remove = (symbol: string) => {
+    setTickers(tickers.filter((t) => t !== symbol));
+    if (pinned === symbol) setPinned(null);
+  };
+
+  return (
+    <ScrollArea className="h-full">
+      <div className="space-y-2 p-2">
+        <form onSubmit={add} className="flex gap-2">
+          <label htmlFor="island-ticker-input" className="sr-only">
+            Add ticker
+          </label>
+          <Input
+            id="island-ticker-input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Add ticker, e.g. AAPL"
+            maxLength={24}
+            aria-invalid={error !== null}
+            aria-describedby={error ? "island-ticker-error" : undefined}
+            className="h-7 bg-white/5 px-2 text-xs md:text-xs"
+          />
+          <Button type="submit" size="sm" className="h-7 px-3 text-xs">
+            Add
+          </Button>
+        </form>
+        {error && (
+          <p id="island-ticker-error" role="alert" className="text-xs text-red-300">
+            {error}
+          </p>
+        )}
+        <div role="group" aria-label="Price range" className="flex gap-1">
+          {QUOTE_RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={r === range}
+              onClick={() => setRange(r)}
+              className={cn(
+                "flex-1 rounded px-1 py-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                r === range ? "bg-white/20 text-white" : "text-white/60 hover:text-white",
+              )}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        {tickers.length === 0 ? (
+          <p className="p-3 text-center text-xs text-white/60">Add a ticker to start a watchlist.</p>
+        ) : (
+          <ul className="space-y-1">
+            {tickers.map((symbol) => (
+              <TickerRow
+                key={`${symbol}:${range}`}
+                symbol={symbol}
+                range={range}
+                pinned={pinned === symbol}
+                onPin={() => setPinned(pinned === symbol ? null : symbol)}
+                onRemove={() => remove(symbol)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </ScrollArea>
+  );
 }
