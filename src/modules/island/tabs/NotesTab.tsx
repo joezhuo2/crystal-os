@@ -94,7 +94,7 @@ export function NotesTab() {
 
   return (
       <div className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
-        {!ready && <p className="text-amber-300">{snapshot ? "Set up a vault in the main window to save notes." : "Waiting for the app..."}</p>}
+        {!ready && <p className="island-enter text-amber-300">{snapshot ? "Set up a vault in the main window to save notes." : "Waiting for the app..."}</p>}
 
         <div className="space-y-1">
           <label htmlFor="island-note-file" className="text-white/70">
@@ -116,7 +116,7 @@ export function NotesTab() {
           </label>
           <div className="flex flex-wrap items-center gap-1 rounded-md border border-input bg-white/5 px-2 py-1">
             {tags.map((tag) => (
-              <span key={tag} className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5">
+              <span key={tag} className="island-enter flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5">
                 #{tag}
                 <button
                   type="button"
@@ -140,7 +140,7 @@ export function NotesTab() {
             />
           </div>
           {suggestions.length > 0 && (
-            <div className="flex flex-wrap gap-1" aria-label="Suggested tags">
+            <div className="island-enter flex flex-wrap gap-1" aria-label="Suggested tags">
               {suggestions.map((tag) => (
                 <button
                   key={tag}
@@ -177,7 +177,7 @@ export function NotesTab() {
             {busy ? "Saving..." : "Save"}
           </Button>
           {status && (
-            <span role="status" className={status.ok ? "min-w-0 truncate text-emerald-400" : "min-w-0 truncate text-red-400"} title={status.text}>
+            <span key={status.text} role="status" className={status.ok ? "island-enter min-w-0 truncate text-emerald-400" : "island-enter min-w-0 truncate text-red-400"} title={status.text}>
               {status.text}
             </span>
           )}

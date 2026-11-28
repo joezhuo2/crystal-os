@@ -169,7 +169,9 @@ function Island() {
               tabIndex={0}
               className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
-              <active.Panel />
+              <div key={active.id} className="island-enter h-full min-w-0">
+                <active.Panel />
+              </div>
             </div>
           </div>
         )}

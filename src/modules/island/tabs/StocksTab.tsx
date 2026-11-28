@@ -39,10 +39,10 @@ function TickerRow({
   const up = quote !== null && quote.changePct >= 0;
 
   return (
-    <li className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1 text-xs">
+    <li className="island-enter flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1 text-xs">
       <span className="w-16 shrink-0 truncate font-medium text-white">{symbol}</span>
       {quote ? (
-        <span className={cn("flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-200 ease-out", stale && "opacity-40")}>
+        <span className={cn("island-enter flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-200 ease-out", stale && "opacity-40")}>
           <AnimatedNumber
             value={quote.price}
             format={(value) => formatPrice(value, quote.currency)}
@@ -53,7 +53,7 @@ function TickerRow({
             format={formatSignedPercent}
             className={cn("w-16 shrink-0 text-right transition-colors duration-200", up ? "text-green-300" : "text-red-300")}
           />
-          <Sparkline values={quote.points} up={up} label={`${symbol} ${quote.range} price graph`} />
+          <Sparkline key={quote.range} values={quote.points} up={up} label={`${symbol} ${quote.range} price graph`} />
         </span>
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2" role="status" aria-label={`Loading ${symbol}`}>
@@ -122,7 +122,7 @@ export function StocksTab() {
           </Button>
         </form>
         {error && (
-          <p id="island-ticker-error" role="alert" className="text-xs text-red-300">
+          <p id="island-ticker-error" role="alert" className="island-enter text-xs text-red-300">
             {error}
           </p>
         )}
@@ -144,7 +144,7 @@ export function StocksTab() {
           ))}
         </GlideEffect>
         {tickers.length === 0 ? (
-          <p className="p-3 text-center text-xs text-white/60">Add a ticker to start a watchlist.</p>
+          <p className="island-enter p-3 text-center text-xs text-white/60">Add a ticker to start a watchlist.</p>
         ) : (
           <ul className="space-y-1">
             {tickers.map((symbol) => (

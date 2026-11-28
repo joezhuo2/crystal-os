@@ -19,6 +19,8 @@ export function Sparkline({
       {points && (
         <polyline
           points={points}
+          pathLength={1}
+          className="island-draw"
           fill="none"
           stroke={up ? "#86efac" : "#fca5a5"}
           strokeWidth={1.5}

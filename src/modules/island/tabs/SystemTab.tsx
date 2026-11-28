@@ -164,7 +164,7 @@ function Processes() {
           Top processes
         </button>
         {open && (
-          <GlideEffect role="group" aria-label="Sort processes by" className="island-glide ml-auto flex">
+          <GlideEffect role="group" aria-label="Sort processes by" className="island-glide island-enter ml-auto flex">
             {PROCESS_CATEGORIES.map((c) => (
               <button
                 key={c}
@@ -187,7 +187,7 @@ function Processes() {
         )}
       </div>
       {open && (
-        <div id="island-processes" className="space-y-1">
+        <div id="island-processes" className="island-enter space-y-1">
           <label className="flex items-center gap-1.5 rounded-lg bg-black/30 px-2 py-1">
             <Search className="h-3 w-3 shrink-0 text-white/50" aria-hidden />
             <input
@@ -213,11 +213,11 @@ function Processes() {
               ))}
             </div>
           ) : list.length === 0 ? (
-            <p className="px-1 text-[11px] text-white/50">No matching processes.</p>
+            <p className="island-enter px-1 text-[11px] text-white/50">No matching processes.</p>
           ) : (
             <ul>
               {list.slice(0, count).map((p) => (
-                <li key={p.name}>
+                <li key={p.name} className="island-enter">
                   <GlassTip label={p.name} detail={<ProcessInfo p={p} />} side="top">
                     <div
                       tabIndex={0}
