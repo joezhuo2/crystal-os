@@ -3,6 +3,7 @@ import { useTasks } from "@/contexts/AppContext";
 import { calendarWasConnected, useCalendarEvents, useCalendarStatus, type CalendarEvent } from "@/hooks/useGoogleCalendar";
 import { todayCapacity, type TodayCapacity } from "@/lib/capacity";
 import { capacityWindow, useCapacitySettings } from "@/lib/capacitySettings";
+import { useAppActivity } from "@/lib/appActivity";
 import { usesSidecar } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
 
@@ -17,20 +18,21 @@ export function pickedCalendarId(): string {
   }
 }
 
-/** The device clock, ticking at the start of each minute. */
+/** The device clock, ticking at the start of each minute while the window can be seen. */
 function useMinuteClock(): Date {
+  const { visible } = useAppActivity();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (!visible) return;
     let timeout: ReturnType<typeof setTimeout>;
     const schedule = () => {
       const next = new Date();
-      setNow(next);
+      setNow((prev) => (Math.floor(prev.getTime() / 60_000) === Math.floor(next.getTime() / 60_000) ? prev : next));
       timeout = setTimeout(schedule, 60_000 - (next.getSeconds() * 1000 + next.getMilliseconds()));
     };
-    timeout = setTimeout(schedule, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
+    schedule();
     return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- starts once; `now` only seeds the first wait
-  }, []);
+  }, [visible]);
   return now;
 }
 

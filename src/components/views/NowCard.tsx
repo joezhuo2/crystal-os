@@ -6,6 +6,7 @@ import { useHabitsData } from "@/hooks/useHabits";
 import { pickedCalendarId } from "@/hooks/useTodayCapacity";
 import { dueToday } from "@/lib/habits";
 import { pickNow, type NowPick } from "@/lib/nowCard";
+import { useAppActivity } from "@/lib/appActivity";
 import { usesSidecar } from "@/lib/platform";
 import { awakeTasks } from "@/lib/snooze";
 import { toLocalDateStr } from "@/lib/utils";
@@ -21,11 +22,14 @@ const ICONS: Record<NowPick["kind"], typeof AlarmClock> = {
 };
 
 export default function NowCard({ installed, onNavigate }: { installed: (tab: string) => boolean; onNavigate?: (tab: string) => void }) {
+  const { visible } = useAppActivity();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (!visible) return;
+    setNow((prev) => (Math.floor(prev.getTime() / 60_000) === Math.floor(Date.now() / 60_000) ? prev : new Date()));
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [visible]);
   const today = toLocalDateStr(now);
 
   const allTasks = useTasks();

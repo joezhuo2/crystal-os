@@ -37,9 +37,12 @@ function selectedCalendar(): string {
 function useHour(): number {
   const [hour, setHour] = useState(() => Math.floor(Date.now() / 3600000));
   useEffect(() => {
-    const id = window.setInterval(() => setHour(Math.floor(Date.now() / 3600000)), CHECK_MS);
-    return () => window.clearInterval(id);
-  }, []);
+    const id = window.setTimeout(
+      () => setHour(Math.max(hour + 1, Math.floor(Date.now() / 3600000))),
+      (hour + 1) * 3600000 - Date.now(),
+    );
+    return () => window.clearTimeout(id);
+  }, [hour]);
   return hour;
 }
 
