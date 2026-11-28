@@ -25,6 +25,8 @@ import { installButtonFx } from "./lib/buttonFx";
 import { installSmoothScroll } from "./lib/smoothScrollAll";
 import { installCardGlow } from "./lib/cardGlow";
 import { themeSettings } from "./lib/themeSettings";
+import { navSettings } from "./lib/navSettings";
+import { installedModules } from "./lib/installedModules";
 
 // First, so errors thrown while the rest starts up are logged too.
 installGlobalErrorHandlers();
@@ -38,8 +40,11 @@ if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
   const style = document.createElement("style");
   style.textContent = "html,body,#root{background:transparent!important;overflow:hidden}";
   document.head.appendChild(style);
+  document.documentElement.classList.add("island-window");
   const applyTheme = () => {
     themeSettings._reset();
+    navSettings._reset();
+    installedModules._reset();
     document.documentElement.dataset.theme = themeSettings.getState().theme;
   };
   applyTheme();

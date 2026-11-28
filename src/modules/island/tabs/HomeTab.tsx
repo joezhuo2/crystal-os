@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, ListChecks, Timer } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
+import { GlassTip } from "@/components/ui/glass-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isInstalled, useInstalledModules } from "@/lib/installedModules";
+import { navLayout, useNavSettings } from "@/lib/navSettings";
 import { formatClock } from "@/lib/pomodoro";
 import { cn } from "@/lib/utils";
+import { moduleById } from "@/modules/registry";
+import { islandApi } from "../api";
 import { useIslandData } from "../data";
 import { formatSignedPercent } from "../format";
 import { ISLAND_TAB_KEY, PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "../hooks";
@@ -35,7 +40,7 @@ function ago(at: number, now: number): string {
 function Next({ item, now }: { item: IslandUpcoming; now: number }) {
   const Icon = item.kind === "event" ? CalendarClock : ListChecks;
   return (
-    <div className="rounded-lg bg-white/5 p-2.5">
+    <div className="island-enter rounded-lg bg-white/5 p-2.5">
       <div className="flex items-center justify-between gap-2 text-[11px] text-white/60">
         <span className="flex items-center gap-1">
           <Icon className="h-3 w-3" aria-hidden />
@@ -66,7 +71,7 @@ function Ticker({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       aria-label={`${symbol}, open Stocks`}
-      className={cn(CARD, "flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5 text-xs")}
+      className={cn(CARD, "island-enter flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5 text-xs")}
     >
       <span className="font-medium text-white">{symbol}</span>
       {quote ? (
@@ -79,6 +84,31 @@ function Ticker({ onOpen }: { onOpen: () => void }) {
         <Skeleton className="h-3 w-12" />
       )}
     </button>
+  );
+}
+
+function Packages() {
+  const nav = useNavSettings();
+  useInstalledModules();
+  const { top, bottom } = navLayout(nav, isInstalled);
+  return (
+    <nav aria-label="Open in Crystal OS" className="flex max-h-[56px] flex-wrap gap-1 overflow-hidden p-0.5">
+      {[...top, ...bottom].map((id) => {
+        const { label, icon: Icon } = moduleById[id];
+        return (
+          <GlassTip key={id} label={label} side="bottom">
+            <button
+              type="button"
+              aria-label={`Open ${label}`}
+              onClick={() => void islandApi.openTab(id).catch(() => undefined)}
+              className="inline-flex h-6 min-w-5 max-w-7 flex-1 items-center justify-center rounded-md bg-white/5 text-white/70 outline-none transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <Icon className="size-3.5" aria-hidden />
+            </button>
+          </GlassTip>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -101,12 +131,13 @@ export function HomeTab() {
 
   return (
       <div className="min-w-0 space-y-2 p-1 text-xs text-white">
+        <Packages />
         <div className="flex justify-end empty:hidden">
           <WarningIcon warnings={warnings} />
         </div>
 
         {next ? (
-          <Next item={next} now={now} />
+          <Next key={`${next.kind}-${next.id}`} item={next} now={now} />
         ) : (
           <div className="rounded-lg bg-white/5 p-3 text-center text-white/60">
             {snapshot ? (
@@ -124,7 +155,7 @@ export function HomeTab() {
         {rest.length > 0 && (
           <ul className="space-y-0.5">
             {rest.map((item) => (
-              <li key={`${item.kind}-${item.id}`} className="flex items-center gap-2 px-1 text-[11px]">
+              <li key={`${item.kind}-${item.id}`} className="island-enter flex items-center gap-2 px-1 text-[11px]">
                 <span className="w-14 shrink-0 text-white/50">{clock(item.at)}</span>
                 <span className="min-w-0 flex-1 truncate">{item.title}</span>
                 <span className="shrink-0 text-white/50">{countdown(item.at, now)}</span>
@@ -136,7 +167,7 @@ export function HomeTab() {
         <button
           type="button"
           onClick={() => setTab("claude")}
-          className={cn(CARD, "flex items-center gap-2 rounded-lg px-2.5 py-1.5")}
+          className={cn(CARD, "flex items-center gap-2 rounded-lg px-2.5 py-1.5 duration-200")}
           style={
             needing > 0
               ? { backgroundColor: `${STATUS_COLOR.approval}1f`, color: STATUS_COLOR.approval }
@@ -151,7 +182,7 @@ export function HomeTab() {
         </button>
 
         {pomodoro && (pomodoro.running || pomodoro.remaining < (pomodoro.phase === "focus" ? pomodoro.workDuration : pomodoro.breakDuration)) && (
-          <button type="button" onClick={() => setTab("focus")} className={cn(CARD, "flex items-center gap-2 rounded px-1 text-[11px]")}>
+          <button type="button" onClick={() => setTab("focus")} className={cn(CARD, "island-enter flex items-center gap-2 rounded px-1 text-[11px]")}>
             <Timer className="h-3 w-3 text-white/80" aria-hidden />
             <span>{pomodoro.phase === "focus" ? "Focus" : "Break"}</span>
             <span className="tabular-nums text-white/80">{formatClock(pomodoro.remaining)}</span>
@@ -164,7 +195,7 @@ export function HomeTab() {
         {moments.length > 0 && (
           <ul className="space-y-0.5">
             {moments.slice(0, 4).map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-2 px-1 text-[11px]">
+              <li key={m.id} className="island-enter flex items-center justify-between gap-2 px-1 text-[11px]">
                 <span className="min-w-0 truncate">{m.text}</span>
                 <span className="shrink-0 text-white/50">{ago(m.at, now)}</span>
               </li>
