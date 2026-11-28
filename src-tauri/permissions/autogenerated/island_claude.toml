@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-claude"
+description = "Enables the island_claude command without any pre-configured scope."
+commands.allow = ["island_claude"]
+
+[[permission]]
+identifier = "deny-island-claude"
+description = "Denies the island_claude command without any pre-configured scope."
+commands.deny = ["island_claude"]

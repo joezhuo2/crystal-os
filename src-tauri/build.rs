@@ -74,6 +74,15 @@ fn main() {
     "sidecar_ensure",
     "setup_env_status",
     "setup_write_env",
+    "island_stats",
+    "island_processes",
+    "island_warnings",
+    "island_claude",
+    "island_claude_hooks",
+    "island_quote",
+    "island_enabled",
+    "island_set_enabled",
+    "island_set_expanded",
   ]);
   tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
     .expect("failed to run tauri-build");

@@ -8,6 +8,7 @@ mod diagnostics;
 mod harness;
 mod hotkey;
 mod installer;
+mod island;
 mod portal;
 mod settings;
 mod setup;
@@ -153,12 +154,22 @@ pub fn run() {
       sidecar::sidecar_ensure,
       setup::setup_env_status,
       setup::setup_write_env,
+      island::stats::island_stats,
+      island::stats::island_processes,
+      island::warnings::island_warnings,
+      island::claude::island_claude,
+      island::claude::island_claude_hooks,
+      island::quotes::island_quote,
+      island::window::island_enabled,
+      island::window::island_set_enabled,
+      island::window::island_set_expanded,
     ])
     .setup(|_app| {
       hotkey::init(_app.handle());
       vault::init(_app.handle());
       autostart::init(_app.handle());
       portal::allow_main_geolocation(_app.handle());
+      island::window::init(_app.handle());
 
       // The window starts hidden (tauri.conf.json). The login entry keeps it
       // in the tray; any other launch shows it.
