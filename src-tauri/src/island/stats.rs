@@ -1,9 +1,11 @@
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sysinfo::{
   CpuRefreshKind, DiskRefreshKind, Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System,
+  UpdateKind,
 };
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -51,10 +53,15 @@ pub struct IslandStats {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IslandProcess {
-  pub pid: u32,
   pub name: String,
+  pub count: u32,
+  pub pid: u32,
   pub cpu: f32,
   pub memory: u64,
+  pub gpu: f32,
+  pub disk: u64,
+  pub network: u64,
+  pub path: Option<String>,
 }
 
 const CACHE_TTL: Duration = Duration::from_millis(1000);
@@ -183,38 +190,121 @@ pub fn sample() -> IslandStats {
   sampler().lock().map(|mut s| s.sample()).unwrap_or_default()
 }
 
-fn procs() -> &'static Mutex<System> {
-  static P: OnceLock<Mutex<System>> = OnceLock::new();
+struct Procs {
+  sys: System,
+  last: Instant,
+}
+
+fn procs() -> &'static Mutex<Procs> {
+  static P: OnceLock<Mutex<Procs>> = OnceLock::new();
   P.get_or_init(|| {
     let mut sys = System::new();
     sys.refresh_cpu_list(CpuRefreshKind::nothing());
-    Mutex::new(sys)
+    Mutex::new(Procs {
+      sys,
+      last: Instant::now(),
+    })
   })
 }
 
+struct ProcRow {
+  pid: u32,
+  name: String,
+  cpu: f32,
+  memory: u64,
+  gpu: f32,
+  disk: u64,
+  path: Option<String>,
+}
+
+fn group(rows: Vec<ProcRow>) -> Vec<IslandProcess> {
+  let mut groups: HashMap<String, IslandProcess> = HashMap::new();
+  let mut heaviest: HashMap<String, (f32, u64)> = HashMap::new();
+  for r in rows {
+    let name = match r.name.len().checked_sub(4) {
+      Some(i) if r.name.is_char_boundary(i) && r.name[i..].eq_ignore_ascii_case(".exe") => {
+        r.name[..i].to_string()
+      }
+      _ => r.name,
+    };
+    let key = name.to_lowercase();
+    let weight = (r.cpu, r.memory);
+    let g = groups.entry(key.clone()).or_insert_with(|| IslandProcess {
+      name,
+      ..Default::default()
+    });
+    g.count += 1;
+    g.cpu += r.cpu;
+    g.memory += r.memory;
+    g.gpu += r.gpu;
+    g.disk += r.disk;
+    let top = heaviest.entry(key).or_insert((-1.0, 0));
+    if g.count == 1 || weight.0.total_cmp(&top.0).then(weight.1.cmp(&top.1)).is_gt() {
+      *top = weight;
+      g.pid = r.pid;
+      g.path = r.path;
+    }
+  }
+  let mut list: Vec<IslandProcess> = groups.into_values().collect();
+  for g in &mut list {
+    g.cpu = g.cpu.clamp(0.0, 100.0);
+    g.gpu = g.gpu.clamp(0.0, 100.0);
+  }
+  list.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.memory.cmp(&a.memory)));
+  list
+}
+
+#[cfg(windows)]
+fn gpu_by_pid() -> HashMap<u32, f32> {
+  sample();
+  sampler()
+    .lock()
+    .ok()
+    .and_then(|s| s.gpu.as_ref().map(win::Gpu::by_pid))
+    .unwrap_or_default()
+}
+
+#[cfg(not(windows))]
+fn gpu_by_pid() -> HashMap<u32, f32> {
+  HashMap::new()
+}
+
 fn top_processes() -> Vec<IslandProcess> {
-  let Ok(mut sys) = procs().lock() else {
+  let gpu = gpu_by_pid();
+  let Ok(mut p) = procs().lock() else {
     return Vec::new();
   };
-  sys.refresh_processes_specifics(
+  p.sys.refresh_processes_specifics(
     ProcessesToUpdate::All,
     true,
-    ProcessRefreshKind::nothing().with_cpu().with_memory(),
+    ProcessRefreshKind::nothing()
+      .with_cpu()
+      .with_memory()
+      .with_disk_usage()
+      .with_exe(UpdateKind::OnlyIfNotSet),
   );
-  let cores = sys.cpus().len().max(1) as f32;
-  let mut list: Vec<IslandProcess> = sys
+  let secs = p.last.elapsed().as_secs_f64().max(0.001);
+  p.last = Instant::now();
+  let cores = p.sys.cpus().len().max(1) as f32;
+  let rows = p
+    .sys
     .processes()
     .values()
-    .map(|p| IslandProcess {
-      pid: p.pid().as_u32(),
-      name: p.name().to_string_lossy().into_owned(),
-      cpu: (p.cpu_usage() / cores).clamp(0.0, 100.0),
-      memory: p.memory(),
+    .map(|proc| {
+      let io = proc.disk_usage();
+      let pid = proc.pid().as_u32();
+      ProcRow {
+        pid,
+        name: proc.name().to_string_lossy().into_owned(),
+        cpu: (proc.cpu_usage() / cores).clamp(0.0, 100.0),
+        memory: proc.memory(),
+        gpu: gpu.get(&pid).copied().unwrap_or(0.0),
+        disk: rate(io.read_bytes + io.written_bytes, secs),
+        path: proc.exe().map(|e| e.to_string_lossy().into_owned()),
+      }
     })
     .collect();
-  list.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.memory.cmp(&a.memory)));
-  list.truncate(50);
-  list
+  group(rows)
 }
 
 #[tauri::command]
@@ -386,6 +476,26 @@ mod win {
         .collect();
       (gpus, cpu_temp)
     }
+  }
+
+  impl Gpu {
+    pub fn by_pid(&self) -> HashMap<u32, f32> {
+      gpu_by_pid(&self.query.items(ENGINE))
+    }
+  }
+
+  pub fn gpu_by_pid(items: &[(String, f64)]) -> HashMap<u32, f32> {
+    let mut out: HashMap<u32, f32> = HashMap::new();
+    for (name, value) in items {
+      let pid = name
+        .strip_prefix("pid_")
+        .and_then(|r| r.split('_').next())
+        .and_then(|p| p.parse::<u32>().ok());
+      if let Some(pid) = pid {
+        *out.entry(pid).or_default() += value.max(0.0) as f32;
+      }
+    }
+    out
   }
 
   pub fn kind_for(dedicated: u64) -> &'static str {
@@ -576,6 +686,20 @@ mod win {
     }
 
     #[test]
+    fn sums_gpu_engines_per_pid() {
+      let items = vec![
+        ("pid_12_luid_0x00000000_0x0000000a_phys_0_eng_0_engtype_3D".to_string(), 30.0),
+        ("pid_12_luid_0x00000000_0x0000000a_phys_0_eng_1_engtype_Copy".to_string(), 5.0),
+        ("pid_7_luid_0x00000000_0x0000000a_phys_0_eng_0_engtype_3D".to_string(), 1.0),
+        ("_Total".to_string(), 99.0),
+      ];
+      let m = gpu_by_pid(&items);
+      assert_eq!(m[&12], 35.0);
+      assert_eq!(m[&7], 1.0);
+      assert_eq!(m.len(), 2);
+    }
+
+    #[test]
     fn sums_vram_per_adapter() {
       let items = vec![
         ("luid_0x00000000_0x0000000a_phys_0".to_string(), 100.0),
@@ -597,7 +721,47 @@ mod tests {
     let stats = sample();
     assert!(stats.ram_total > 0);
     assert!((0.0..=100.0).contains(&stats.cpu));
-    assert!(!top_processes().is_empty());
+    let first = top_processes();
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    let list = top_processes();
+    assert!(!first.is_empty() && !list.is_empty());
+    assert!(list.windows(2).all(|w| w[0].cpu >= w[1].cpu));
+  }
+
+  fn row(pid: u32, name: &str, cpu: f32, memory: u64) -> ProcRow {
+    ProcRow {
+      pid,
+      name: name.to_string(),
+      cpu,
+      memory,
+      gpu: 60.0,
+      disk: 10,
+      path: Some(format!("C:\\{pid}")),
+    }
+  }
+
+  #[test]
+  fn groups_by_name_and_aggregates() {
+    let list = group(vec![
+      row(1, "chrome.exe", 1.0, 100),
+      row(2, "Chrome.EXE", 3.0, 50),
+      row(3, "chrome.exe", 3.0, 200),
+      row(4, "idle", 0.5, 10),
+      row(5, "big.exe", 9.0, 1),
+    ]);
+    assert_eq!(list.len(), 3);
+    assert_eq!(list[0].name, "big");
+    assert_eq!(list[1].name, "chrome");
+    assert_eq!(list[2].name, "idle");
+    let c = &list[1];
+    assert_eq!(c.count, 3);
+    assert_eq!(c.pid, 3);
+    assert_eq!(c.path.as_deref(), Some("C:\\3"));
+    assert_eq!(c.cpu, 7.0);
+    assert_eq!(c.memory, 350);
+    assert_eq!(c.gpu, 100.0);
+    assert_eq!(c.disk, 30);
+    assert_eq!(c.network, 0);
   }
 
   #[test]
