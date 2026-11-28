@@ -27,6 +27,8 @@ pub const MAX_SESSIONS: usize = 5;
 /// Output kept for redrawing the view after a tab switch.
 const SCROLLBACK_BYTES: usize = 256 * 1024;
 
+const EMIT_BATCH_BYTES: usize = 64 * 1024;
+
 /// Registry variables that describe the account or process that wrote them
 /// rather than this session (HKLM holds `USERNAME=SYSTEM`), so the launch-time
 /// value is kept.
@@ -388,19 +390,30 @@ fn spawn_session(app: &AppHandle, state: &TerminalState, cols: u16, rows: u16, c
   let id = state.next_id.fetch_add(1, Ordering::Relaxed) + 1;
   let scrollback = Arc::new(Mutex::new(Scrollback::default()));
 
+  let (chunks, received) = std::sync::mpsc::channel::<String>();
+  std::thread::spawn(move || {
+    let mut buf = [0u8; 8192];
+    let mut pending = Vec::new();
+    while let Ok(n) = reader.read(&mut buf) {
+      if n == 0 {
+        break;
+      }
+      let data = decode_chunk(&mut pending, &buf[..n]);
+      if !data.is_empty() && chunks.send(data).is_err() {
+        break;
+      }
+    }
+  });
   let reader_thread = {
     let app = app.clone();
     let scrollback = scrollback.clone();
     std::thread::spawn(move || {
-      let mut buf = [0u8; 8192];
-      let mut pending = Vec::new();
-      while let Ok(n) = reader.read(&mut buf) {
-        if n == 0 {
-          break;
-        }
-        let data = decode_chunk(&mut pending, &buf[..n]);
-        if data.is_empty() {
-          continue;
+      while let Ok(mut data) = received.recv() {
+        while data.len() < EMIT_BATCH_BYTES {
+          match received.try_recv() {
+            Ok(more) => data.push_str(&more),
+            Err(_) => break,
+          }
         }
         // Emitted while holding the lock so events leave in offset order.
         let mut scrollback = scrollback.lock().unwrap();
