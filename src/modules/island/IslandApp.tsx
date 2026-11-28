@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
 import { useStored } from "./hooks";
 import { Pill } from "./Pill";
+import { useIslandSettings, visibleTabs } from "./settings";
 import { ClaudeTab } from "./tabs/ClaudeTab";
 import { FocusTab } from "./tabs/FocusTab";
 import { HomeTab } from "./tabs/HomeTab";
@@ -33,6 +34,11 @@ function typingInField(): boolean {
 function Island() {
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useStored<IslandTab>("island.tab", "home");
+  const [settings] = useIslandSettings();
+  const tabs = useMemo(() => {
+    const ids = visibleTabs(settings);
+    return TABS.filter((t) => ids.includes(t.id));
+  }, [settings]);
   const expandedRef = useRef(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -58,13 +64,13 @@ function Island() {
     };
   }, [toggle]);
 
-  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const active = tabs.find((t) => t.id === tab) ?? tabs[0];
 
   const onTabKey = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = TABS[(TABS.indexOf(active) + step + TABS.length) % TABS.length];
+    const next = tabs[(tabs.indexOf(active) + step + tabs.length) % tabs.length];
     setTab(next.id);
     tabRefs.current[next.id]?.focus();
   };
@@ -84,7 +90,7 @@ function Island() {
       {expanded && (
         <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
           <div role="tablist" aria-label="Island sections" className="flex gap-1 pb-2" onKeyDown={onTabKey}>
-            {TABS.map(({ id, label }) => (
+            {tabs.map(({ id, label }) => (
               <button
                 key={id}
                 ref={(el) => {

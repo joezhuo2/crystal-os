@@ -1,3 +1,4 @@
+import type { PillItem } from "./settings";
 import type { IslandStats } from "./types";
 
 const SIZE = 20;
@@ -34,16 +35,16 @@ function Ring({ label, value, color }: { label: string; value: number; color: st
   );
 }
 
-export function Rings({ stats }: { stats: IslandStats | null }) {
+export function Rings({ stats, show }: { stats: IslandStats | null; show: Record<PillItem, boolean> }) {
   if (!stats) return null;
   const integrated = stats.gpus.find((g) => g.kind === "integrated");
   const discrete = stats.gpus.find((g) => g.kind === "discrete");
   return (
     <>
-      <Ring label="CPU" value={stats.cpu} color="#7dd3fc" />
-      <Ring label="RAM" value={stats.ram} color="#c4b5fd" />
-      {integrated && <Ring label="Integrated GPU" value={integrated.usage} color="#86efac" />}
-      {discrete && <Ring label="Discrete GPU" value={discrete.usage} color="#f9a8d4" />}
+      {show.cpu && <Ring label="CPU" value={stats.cpu} color="#7dd3fc" />}
+      {show.ram && <Ring label="RAM" value={stats.ram} color="#c4b5fd" />}
+      {show.igpu && integrated && <Ring label="Integrated GPU" value={integrated.usage} color="#86efac" />}
+      {show.dgpu && discrete && <Ring label="Discrete GPU" value={discrete.usage} color="#f9a8d4" />}
     </>
   );
 }
