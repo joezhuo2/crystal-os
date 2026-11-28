@@ -30,10 +30,15 @@ export interface IslandStats {
 }
 
 export interface IslandProcess {
-  pid: number;
   name: string;
+  count: number;
+  pid: number;
   cpu: number;
   memory: number;
+  gpu: number;
+  disk: number;
+  network: number;
+  path: string | null;
 }
 
 export type IslandWarningKind = "mic" | "camera" | "battery" | "temp" | "disk" | "memory";

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Pin, PinOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { GlideEffect } from "@/components/crystal/GlideEffect";
 import { cn } from "@/lib/utils";
 import { formatSignedPercent, parseTicker } from "../format";
 import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, TICKERS_KEY, useQuote, useStored } from "../hooks";
@@ -90,7 +90,7 @@ export function StocksTab() {
   };
 
   return (
-    <ScrollArea className="h-full">
+    <div className="min-w-0">
       <div className="space-y-2 p-2">
         <form onSubmit={add} className="flex gap-2">
           <label htmlFor="island-ticker-input" className="sr-only">
@@ -115,22 +115,23 @@ export function StocksTab() {
             {error}
           </p>
         )}
-        <div role="group" aria-label="Price range" className="flex gap-1">
+        <GlideEffect role="group" aria-label="Price range" className="island-glide flex gap-1">
           {QUOTE_RANGES.map((r) => (
             <button
               key={r}
               type="button"
               aria-pressed={r === range}
+              data-active={r === range}
               onClick={() => setRange(r)}
               className={cn(
-                "flex-1 rounded px-1 py-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                r === range ? "bg-white/20 text-white" : "text-white/60 hover:text-white",
+                "flex-1 rounded-full px-1 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                r === range ? "text-white" : "text-white/60 hover:text-white",
               )}
             >
               {r}
             </button>
           ))}
-        </div>
+        </GlideEffect>
         {tickers.length === 0 ? (
           <p className="p-3 text-center text-xs text-white/60">Add a ticker to start a watchlist.</p>
         ) : (
@@ -148,6 +149,6 @@ export function StocksTab() {
           </ul>
         )}
       </div>
-    </ScrollArea>
+    </div>
   );
 }

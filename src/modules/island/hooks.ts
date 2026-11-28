@@ -89,6 +89,7 @@ export function useStored<T>(key: string, initial: T): [T, (next: T) => void] {
   return [value, store];
 }
 
+export const ISLAND_TAB_KEY = "island.tab";
 export const TICKERS_KEY = "island.tickers";
 export const PINNED_TICKER_KEY = "island.pinnedTicker";
 export const QUOTE_RANGE_KEY = "island.quoteRange";

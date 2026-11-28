@@ -44,7 +44,7 @@ function Ticker() {
       className={`text-xs font-medium tabular-nums ${up ? "text-emerald-400" : "text-red-400"}`}
       aria-label={`${symbol} ${up ? "up" : "down"} ${Math.abs(quote.changePct).toFixed(2)} percent`}
     >
-      {symbol} {up ? "+" : ""}
+      {up ? "+" : ""}
       {quote.changePct.toFixed(2)}%
     </span>
   );
@@ -61,16 +61,10 @@ export function Pill() {
   const pomodoro = snapshot?.pomodoro;
   const amber = STATUS_COLOR.approval;
 
+  const needsYou = waiting > 0 && show.orb;
+
   return (
-    <div
-      className="flex h-8 items-center gap-2 rounded-full border px-3 text-white"
-      style={
-        waiting > 0 && show.orb
-          ? { borderColor: amber, boxShadow: `0 0 10px ${amber}88` }
-          : { borderColor: "rgba(255,255,255,0.12)" }
-      }
-      aria-label={waiting > 0 && show.orb ? `Claude needs you: ${waiting} waiting` : undefined}
-    >
+    <div className="flex h-8 items-center gap-2 rounded-full px-3 text-white">
       <Rings stats={stats} show={show} />
       {moment ? (
         <span className="min-w-0 flex-1 truncate text-xs font-medium" role="status">
@@ -88,11 +82,16 @@ export function Pill() {
         </>
       )}
       {show.orb && live && (
-        <span className="relative flex shrink-0 items-center">
+        <span
+          role={needsYou ? "group" : undefined}
+          aria-label={needsYou ? `Claude needs you: ${waiting} waiting` : undefined}
+          className="relative -mr-1 flex shrink-0 items-center rounded-full px-1 py-0.5"
+          style={needsYou ? { backgroundColor: `${amber}33` } : undefined}
+        >
           <Orb status={live.status} subagents={live.agents.length} />
-          {waiting > 1 && (
+          {needsYou && (
             <span
-              className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-black"
+              className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-black"
               style={{ background: amber }}
               aria-hidden="true"
             >

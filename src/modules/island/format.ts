@@ -33,19 +33,58 @@ export function sparklinePoints(values: number[], width: number, height: number,
     .join(" ");
 }
 
-export type ProcessSortKey = "name" | "cpu" | "memory";
-export type SortDirection = "asc" | "desc";
+export const PROCESS_CATEGORIES = ["cpu", "ram", "gpu", "disk", "network"] as const;
+export type ProcessCategory = (typeof PROCESS_CATEGORIES)[number];
+export const PROCESS_PAGE = 5;
+
+export function processValue(p: IslandProcess, category: ProcessCategory): number {
+  return category === "ram" ? p.memory : p[category];
+}
+
+export function formatProcessValue(p: IslandProcess, category: ProcessCategory): string {
+  const value = processValue(p, category);
+  if (category === "ram") return formatBytes(value);
+  if (category === "disk" || category === "network") return formatRate(value);
+  return `${value.toFixed(1)}%`;
+}
 
 export function filterProcesses(processes: IslandProcess[], query: string): IslandProcess[] {
   const q = query.trim().toLowerCase();
-  return q ? processes.filter((p) => p.name.toLowerCase().includes(q)) : processes;
+  return q ? processes.filter((p) => p.name.toLowerCase().includes(q) || String(p.pid).includes(q)) : processes;
 }
 
-export function sortProcesses(processes: IslandProcess[], key: ProcessSortKey, direction: SortDirection): IslandProcess[] {
-  const sign = direction === "asc" ? 1 : -1;
-  return [...processes].sort((a, b) =>
-    key === "name" ? sign * a.name.localeCompare(b.name) : sign * (a[key] - b[key]) || a.name.localeCompare(b.name),
+export function sortProcesses(processes: IslandProcess[], category: ProcessCategory): IslandProcess[] {
+  return [...processes].sort(
+    (a, b) => processValue(b, category) - processValue(a, category) || a.name.localeCompare(b.name),
   );
+}
+
+export function processWindow(total: number, pages: number): { count: number; canMore: boolean; canLess: boolean } {
+  const count = Math.min(total, pages * PROCESS_PAGE);
+  return { count, canMore: total > count, canLess: pages > 1 };
+}
+
+export function formatWorking(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+export function sessionStatsLine(
+  s: { workingMs: number; waitingMs: number; updatedAt: number; toolCount: number; filesEdited: string[] },
+  now: number,
+): string {
+  return [
+    `${formatWorking(s.workingMs)} working`,
+    s.waitingMs >= 1000 && `${formatWorking(s.waitingMs)} waiting`,
+    `active ${formatWorking(now - s.updatedAt)} ago`,
+    `${s.toolCount} ${s.toolCount === 1 ? "tool" : "tools"}`,
+    `${s.filesEdited.length} ${s.filesEdited.length === 1 ? "file" : "files"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 const TICKER_PATTERN = /^[A-Za-z0-9.^=-]{1,12}$/;

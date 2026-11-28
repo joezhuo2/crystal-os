@@ -8,7 +8,7 @@ const THEME: Record<IslandWarningKind, { Icon: LucideIcon; color: string; label:
   camera: { Icon: Camera, color: "#fb923c", label: "Camera" },
   battery: { Icon: BatteryWarning, color: "#fbbf24", label: "Battery" },
   temp: { Icon: Thermometer, color: "#f97316", label: "Temperature" },
-  disk: { Icon: HardDrive, color: "#a78bfa", label: "Disk" },
+  disk: { Icon: HardDrive, color: "#bae6fd", label: "Disk" },
   memory: { Icon: MemoryStick, color: "#38bdf8", label: "Memory" },
 };
 

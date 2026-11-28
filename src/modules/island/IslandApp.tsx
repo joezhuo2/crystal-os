@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Activity, Bot, Home, NotebookPen, Timer, TrendingUp, type LucideIcon } from "lucide-react";
+import { GlideEffect } from "@/components/crystal/GlideEffect";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
-import { useStored } from "./hooks";
+import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
 import { useIslandSettings, visibleTabs } from "./settings";
 import { ClaudeTab } from "./tabs/ClaudeTab";
@@ -11,16 +13,20 @@ import { NotesTab } from "./tabs/NotesTab";
 import { StocksTab } from "./tabs/StocksTab";
 import { SystemTab } from "./tabs/SystemTab";
 import type { IslandTab } from "./types";
+import "./island.css";
 
 const POINTER_OUT_EVENT = "island://pointer-out";
+const COLLAPSE_MS = 220;
+const PILL_CLIP = "inset(0 70px 364px 70px round 18px)";
+const PANEL_CLIP = "inset(0 round 20px)";
 
-const TABS: { id: IslandTab; label: string; Panel: () => React.ReactNode }[] = [
-  { id: "home", label: "Home", Panel: HomeTab },
-  { id: "claude", label: "Claude", Panel: ClaudeTab },
-  { id: "system", label: "System", Panel: SystemTab },
-  { id: "stocks", label: "Stocks", Panel: StocksTab },
-  { id: "focus", label: "Focus", Panel: FocusTab },
-  { id: "notes", label: "Notes", Panel: NotesTab },
+const TABS: { id: IslandTab; label: string; Icon: LucideIcon; Panel: () => React.ReactNode }[] = [
+  { id: "home", label: "Home", Icon: Home, Panel: HomeTab },
+  { id: "claude", label: "Claude", Icon: Bot, Panel: ClaudeTab },
+  { id: "system", label: "System", Icon: Activity, Panel: SystemTab },
+  { id: "stocks", label: "Stocks", Icon: TrendingUp, Panel: StocksTab },
+  { id: "focus", label: "Focus", Icon: Timer, Panel: FocusTab },
+  { id: "notes", label: "Notes", Icon: NotebookPen, Panel: NotesTab },
 ];
 
 function typingInField(): boolean {
@@ -31,29 +37,57 @@ function typingInField(): boolean {
   );
 }
 
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function Island() {
-  const [expanded, setExpanded] = useState(false);
-  const [tab, setTab] = useStored<IslandTab>("island.tab", "home");
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [tab, setTab] = useStored<IslandTab>(ISLAND_TAB_KEY, "home");
   const [settings] = useIslandSettings();
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);
     return TABS.filter((t) => ids.includes(t.id));
   }, [settings]);
-  const expandedRef = useRef(false);
+  const openRef = useRef(false);
+  const shownRef = useRef(false);
+  const closeTimer = useRef<number>();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const toggle = useCallback((next: boolean) => {
-    expandedRef.current = next;
-    setExpanded(next);
-    islandApi.setExpanded(next).catch(() => undefined);
+  const show = useCallback((next: boolean) => {
+    shownRef.current = next;
+    setShown(next);
   }, []);
+
+  const expand = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    if (openRef.current) return show(true);
+    openRef.current = true;
+    setOpen(true);
+    islandApi
+      .setExpanded(true)
+      .catch(() => undefined)
+      .then(() => requestAnimationFrame(() => openRef.current && show(true)));
+  }, [show]);
+
+  const collapse = useCallback(() => {
+    if (!openRef.current || !shownRef.current) return;
+    show(false);
+    closeTimer.current = window.setTimeout(
+      () => {
+        openRef.current = false;
+        setOpen(false);
+        islandApi.setExpanded(false).catch(() => undefined);
+      },
+      reducedMotion() ? 0 : COLLAPSE_MS,
+    );
+  }, [show]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     import("@tauri-apps/api/event").then(async ({ listen }) => {
       const stop = await listen(POINTER_OUT_EVENT, () => {
-        if (expandedRef.current && !typingInField()) toggle(false);
+        if (!typingInField()) collapse();
       });
       if (cancelled) return stop();
       unlisten = stop;
@@ -61,8 +95,9 @@ function Island() {
     return () => {
       cancelled = true;
       unlisten?.();
+      window.clearTimeout(closeTimer.current);
     };
-  }, [toggle]);
+  }, [collapse]);
 
   const active = tabs.find((t) => t.id === tab) ?? tabs[0];
 
@@ -77,51 +112,61 @@ function Island() {
 
   return (
     <div
-      className="flex h-screen w-screen flex-col overflow-hidden rounded-[20px] bg-[rgba(12,12,18,0.86)] text-white backdrop-blur-xl"
-      onPointerEnter={() => !expandedRef.current && toggle(true)}
-      onFocus={() => !expandedRef.current && toggle(true)}
+      className="relative h-screen w-screen overflow-hidden"
+      onPointerEnter={expand}
+      onFocus={expand}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && expandedRef.current) toggle(false);
+        if (e.key === "Escape") collapse();
       }}
     >
-      <div className="shrink-0 p-0.5">
-        <Pill />
-      </div>
-      {expanded && (
-        <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
-          <div role="tablist" aria-label="Island sections" className="flex gap-1 pb-2" onKeyDown={onTabKey}>
-            {tabs.map(({ id, label }) => (
-              <button
-                key={id}
-                ref={(el) => {
-                  tabRefs.current[id] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`island-tab-${id}`}
-                aria-selected={active.id === id}
-                aria-controls="island-panel"
-                tabIndex={active.id === id ? 0 : -1}
-                onClick={() => setTab(id)}
-                className={`flex-1 rounded-full px-2 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${
-                  active.id === id ? "bg-white/15 text-white" : "text-white/60 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div
-            role="tabpanel"
-            id="island-panel"
-            aria-labelledby={`island-tab-${active.id}`}
-            tabIndex={0}
-            className="min-h-0 flex-1 overflow-y-auto rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-          >
-            <active.Panel />
-          </div>
+      <div
+        className="island-shell absolute left-1/2 top-0 flex h-[400px] w-[440px] -translate-x-1/2 flex-col bg-[rgba(12,12,18,0.92)] text-white"
+        style={{ clipPath: shown ? PANEL_CLIP : PILL_CLIP }}
+      >
+        <div className="mx-auto w-[300px] shrink-0 p-0.5">
+          <Pill />
         </div>
-      )}
+        {open && (
+          <div
+            className="island-panel flex min-h-0 flex-1 flex-col px-2 pb-2"
+            style={{ opacity: shown ? 1 : 0, transform: shown ? "none" : "translateY(-6px)" }}
+          >
+            <GlideEffect role="tablist" aria-label="Island sections" className="island-glide mb-2 flex gap-1" onKeyDown={onTabKey}>
+              {tabs.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  ref={(el) => {
+                    tabRefs.current[id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`island-tab-${id}`}
+                  aria-label={label}
+                  title={label}
+                  aria-selected={active.id === id}
+                  aria-controls="island-panel"
+                  tabIndex={active.id === id ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  className={`flex h-7 flex-1 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    active.id === id ? "text-white" : "text-white/55 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                </button>
+              ))}
+            </GlideEffect>
+            <div
+              role="tabpanel"
+              id="island-panel"
+              aria-labelledby={`island-tab-${active.id}`}
+              tabIndex={0}
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <active.Panel />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, ListChecks, Timer } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatClock } from "@/lib/pomodoro";
 import { cn } from "@/lib/utils";
 import { useIslandData } from "../data";
 import { formatSignedPercent } from "../format";
-import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "../hooks";
+import { ISLAND_TAB_KEY, PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "../hooks";
 import { useMoments } from "../moments";
 import { Orb } from "../Orb";
 import { mostUrgentSession, STATUS_COLOR } from "../status";
-import type { IslandUpcoming, QuoteRange } from "../types";
+import type { IslandTab, IslandUpcoming, QuoteRange } from "../types";
 import { WarningIcon } from "../WarningIcon";
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -34,13 +33,13 @@ function ago(at: number, now: number): string {
 function Next({ item, now }: { item: IslandUpcoming; now: number }) {
   const Icon = item.kind === "event" ? CalendarClock : ListChecks;
   return (
-    <div className="rounded-lg border border-white/10 bg-white/5 p-2.5">
+    <div className="rounded-lg bg-white/5 p-2.5">
       <div className="flex items-center justify-between gap-2 text-[11px] text-white/60">
         <span className="flex items-center gap-1">
           <Icon className="h-3 w-3" aria-hidden />
           {item.kind === "event" ? "Next event" : "Next task"}
         </span>
-        <span className="font-medium text-sky-300">{countdown(item.at, now)}</span>
+        <span className="font-medium text-white/90">{countdown(item.at, now)}</span>
       </div>
       <div className="mt-1 truncate text-sm font-medium text-white">{item.title}</div>
       <div className="truncate text-[11px] text-white/60">
@@ -52,25 +51,33 @@ function Next({ item, now }: { item: IslandUpcoming; now: number }) {
   );
 }
 
-function Ticker() {
+const CARD = "w-full text-left outline-none transition-colors hover:brightness-125 focus-visible:ring-2 focus-visible:ring-white/70";
+
+function Ticker({ onOpen }: { onOpen: () => void }) {
   const [symbol] = useStored<string | null>(PINNED_TICKER_KEY, null);
   const [range] = useStored<QuoteRange>(QUOTE_RANGE_KEY, "1d");
   const quote = useQuote(symbol, range);
   if (!symbol) return null;
   const up = (quote?.changePct ?? 0) >= 0;
   return (
-    <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs">
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${symbol}, open Stocks`}
+      className={cn(CARD, "flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5 text-xs")}
+    >
       <span className="font-medium text-white">{symbol}</span>
       <span className={cn("tabular-nums", quote ? (up ? "text-emerald-400" : "text-red-400") : "text-white/40")}>
         {quote ? formatSignedPercent(quote.changePct) : "..."}
       </span>
-    </div>
+    </button>
   );
 }
 
 export function HomeTab() {
   const { claude, warnings, snapshot } = useIslandData();
   const moments = useMoments();
+  const [, setTab] = useStored<IslandTab>(ISLAND_TAB_KEY, "home");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -85,8 +92,7 @@ export function HomeTab() {
   const pomodoro = snapshot?.pomodoro;
 
   return (
-    <ScrollArea className="h-full">
-      <div className="space-y-2 p-1 pr-3 text-xs text-white">
+      <div className="min-w-0 space-y-2 p-1 text-xs text-white">
         <div className="flex justify-end empty:hidden">
           <WarningIcon warnings={warnings} />
         </div>
@@ -111,12 +117,14 @@ export function HomeTab() {
           </ul>
         )}
 
-        <div
-          className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5"
+        <button
+          type="button"
+          onClick={() => setTab("claude")}
+          className={cn(CARD, "flex items-center gap-2 rounded-lg px-2.5 py-1.5")}
           style={
             needing > 0
-              ? { borderColor: `${STATUS_COLOR.approval}88`, backgroundColor: `${STATUS_COLOR.approval}1f`, color: STATUS_COLOR.approval }
-              : { borderColor: "rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.05)" }
+              ? { backgroundColor: `${STATUS_COLOR.approval}1f`, color: STATUS_COLOR.approval }
+              : { backgroundColor: "rgba(255,255,255,0.05)" }
           }
         >
           {urgent ? <Orb status={urgent.status} subagents={urgent.agents.length} /> : <span className="h-5 w-5" />}
@@ -124,18 +132,18 @@ export function HomeTab() {
             {needing > 0 ? `${needing} ${needing === 1 ? "needs" : "need"} you` : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`}
           </span>
           {needing > 0 && <span className="ml-auto opacity-80">{sessions.length} total</span>}
-        </div>
+        </button>
 
         {pomodoro?.running && (
-          <div className="flex items-center gap-2 px-1 text-[11px]">
-            <Timer className="h-3 w-3 text-sky-300" aria-hidden />
+          <button type="button" onClick={() => setTab("focus")} className={cn(CARD, "flex items-center gap-2 rounded px-1 text-[11px]")}>
+            <Timer className="h-3 w-3 text-white/80" aria-hidden />
             <span>{pomodoro.phase === "focus" ? "Focus" : "Break"}</span>
             <span className="tabular-nums text-white/80">{formatClock(pomodoro.remaining)}</span>
             {pomodoro.task && <span className="min-w-0 truncate text-white/50">{pomodoro.task.title}</span>}
-          </div>
+          </button>
         )}
 
-        <Ticker />
+        <Ticker onOpen={() => setTab("stocks")} />
 
         {moments.length > 0 && (
           <ul className="space-y-0.5">
@@ -148,6 +156,5 @@ export function HomeTab() {
           </ul>
         )}
       </div>
-    </ScrollArea>
   );
 }

@@ -10,8 +10,8 @@ export const ORB_FOR_STATUS: Record<ClaudeStatus, OrbState> = {
 };
 
 export const STATUS_COLOR: Record<ClaudeStatus, string> = {
-  working: "#7dd3fc",
-  thinking: "#c4b5fd",
+  working: "#f4f4f5",
+  thinking: "#a1a1aa",
   approval: "#fbbf24",
   done: "#86efac",
   error: "#fca5a5",

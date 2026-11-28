@@ -1,164 +1,254 @@
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { useState, type ReactNode } from "react";
+import { ArrowDownUp, ChevronDown, CircuitBoard, Cpu, HardDrive, MemoryStick, Monitor, Search } from "lucide-react";
+import { GlideEffect } from "@/components/crystal/GlideEffect";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { islandApi } from "../api";
 import { useIslandData } from "../data";
 import {
+  PROCESS_CATEGORIES,
   filterProcesses,
   formatBytes,
   formatPercent,
+  formatProcessValue,
   formatRate,
+  processWindow,
   sortProcesses,
-  type ProcessSortKey,
-  type SortDirection,
+  type ProcessCategory,
 } from "../format";
-import { usePolled } from "../hooks";
+import { usePolled, useStored } from "../hooks";
+import { Ring } from "../Rings";
+import type { IslandGpu, IslandProcess, IslandStats } from "../types";
 
-function Meter({ label, value, detail }: { label: string; value: number; detail: string }) {
-  const pct = Math.min(100, Math.max(0, value));
+const GB = 1024 ** 3;
+const NET_FULL = 10 * 1024 * 1024;
+const ICON = "h-3.5 w-3.5";
+
+const temp = (value: number | null) => (value === null ? "—" : `${Math.round(value)}°C`);
+
+function Tile({ label, lines, children }: { label: string; lines: string[]; children: ReactNode }) {
   return (
-    <div className="space-y-0.5">
-      <div className="flex justify-between gap-2 text-xs">
-        <span className="min-w-0 truncate text-white/60">{label}</span>
-        <span className="shrink-0 text-white/90">{detail}</span>
-      </div>
-      <Progress value={pct} className="h-1" aria-label={label} />
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+      {children}
+      <span className="text-[10px] text-white/55">{label}</span>
+      <span className="w-full text-center text-[10px] leading-tight tabular-nums text-white/90">
+        {lines.map((line, i) => (
+          <span key={i} className="block truncate">
+            {line}
+          </span>
+        ))}
+      </span>
     </div>
   );
 }
 
-const usedPct = (used: number, total: number) => (total > 0 ? (used / total) * 100 : 0);
+function GpuTile({ gpu, label, icon }: { gpu: IslandGpu; label: string; icon: ReactNode }) {
+  return (
+    <Tile label={label} lines={[formatPercent(gpu.usage), temp(gpu.temp)]}>
+      <Ring label={`${label} (${gpu.name})`} value={gpu.usage} temp={gpu.temp} size={40} stroke={4} icon={icon} />
+    </Tile>
+  );
+}
 
-const COLUMNS: { key: ProcessSortKey; label: string; align: string }[] = [
-  { key: "name", label: "Name", align: "text-left" },
-  { key: "cpu", label: "CPU", align: "text-right" },
-  { key: "memory", label: "Memory", align: "text-right" },
-];
+function StatRings({ stats }: { stats: IslandStats }) {
+  const integrated = stats.gpus.find((g) => g.kind === "integrated");
+  const discrete = stats.gpus.find((g) => g.kind === "discrete");
+  const disk = stats.disks.reduce<{ name: string; pct: number } | null>((worst, d) => {
+    const pct = d.total > 0 ? (d.used / d.total) * 100 : 0;
+    return !worst || pct > worst.pct ? { name: d.name, pct } : worst;
+  }, null);
+  const net = Math.sqrt(Math.min(1, (stats.netDown + stats.netUp) / NET_FULL)) * 100;
+  return (
+    <div className="flex gap-1">
+      <Tile label="CPU" lines={[formatPercent(stats.cpu), temp(stats.cpuTemp)]}>
+        <Ring label="CPU" value={stats.cpu} temp={stats.cpuTemp} size={40} stroke={4} icon={<Cpu className={ICON} aria-hidden />} />
+      </Tile>
+      <Tile label="RAM" lines={[`${(stats.ramUsed / GB).toFixed(0)}/${(stats.ramTotal / GB).toFixed(0)} GB`]}>
+        <Ring label="RAM" value={stats.ram} size={40} stroke={4} icon={<MemoryStick className={ICON} aria-hidden />} />
+      </Tile>
+      {integrated && <GpuTile gpu={integrated} label="iGPU" icon={<CircuitBoard className={ICON} aria-hidden />} />}
+      {discrete && <GpuTile gpu={discrete} label="dGPU" icon={<Monitor className={ICON} aria-hidden />} />}
+      {disk && (
+        <Tile label="Disk" lines={[formatPercent(disk.pct)]}>
+          <Ring label={`Disk ${disk.name}`} value={disk.pct} size={40} stroke={4} icon={<HardDrive className={ICON} aria-hidden />} />
+        </Tile>
+      )}
+      <Tile label="Network" lines={[`↓ ${formatRate(stats.netDown)}`, `↑ ${formatRate(stats.netUp)}`]}>
+        <Ring
+          label="Network"
+          text={`Network down ${formatRate(stats.netDown)}, up ${formatRate(stats.netUp)}`}
+          value={net}
+          levels={false}
+          size={40}
+          stroke={4}
+          icon={<ArrowDownUp className={ICON} aria-hidden />}
+        />
+      </Tile>
+    </div>
+  );
+}
+
+function ProcessInfo({ p }: { p: IslandProcess }) {
+  const rows: [string, string][] = [
+    ["Processes", String(p.count)],
+    ["PID", String(p.pid)],
+    ["CPU", `${p.cpu.toFixed(1)}%`],
+    ["RAM", formatBytes(p.memory)],
+    ["GPU", `${p.gpu.toFixed(1)}%`],
+    ["Disk", formatRate(p.disk)],
+    ["Network", formatRate(p.network)],
+  ];
+  return (
+    <div className="max-w-[260px] space-y-1 text-xs">
+      <div className="font-medium">{p.name}</div>
+      {p.path && <div className="break-all text-[10px] opacity-70">{p.path}</div>}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 tabular-nums">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="opacity-70">{label}</dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 function Processes() {
-  const processes = usePolled(islandApi.processes, 2000);
+  const [open, setOpen] = useStored("island.processesOpen", true);
+  const [category, setCategory] = useStored<ProcessCategory>("island.processCategory", "cpu");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: ProcessSortKey; direction: SortDirection }>({ key: "cpu", direction: "desc" });
-  const rows = useMemo(
-    () => sortProcesses(filterProcesses(processes ?? [], query), sort.key, sort.direction),
-    [processes, query, sort],
-  );
-  const toggle = (key: ProcessSortKey) =>
-    setSort((s) => ({ key, direction: s.key === key && s.direction === "desc" ? "asc" : key === "name" && s.key !== key ? "asc" : "desc" }));
+  const [pages, setPages] = useState(1);
+  const processes = usePolled(islandApi.processes, 2000, open);
+  const list = sortProcesses(filterProcesses(processes ?? [], query), category);
+  const { count, canMore, canLess } = processWindow(list.length, pages);
 
   return (
-    <section className="space-y-1" aria-label="Top processes">
-      <Input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Filter processes"
-        aria-label="Filter processes by name"
-        className="h-7 bg-white/5 px-2 text-xs md:text-xs"
-      />
-      <table className="w-full table-fixed text-xs">
-        <thead>
-          <tr>
-            {COLUMNS.map((c) => {
-              const active = sort.key === c.key;
-              return (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={`${c.align} ${c.key === "name" ? "" : "w-20"} font-normal`}
-                  aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+    <section className="space-y-1.5 rounded-xl bg-white/5 p-2">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="island-processes"
+          onClick={() => setOpen(!open)}
+          className="flex shrink-0 items-center gap-1 rounded text-[10px] font-semibold uppercase tracking-wide text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+        >
+          <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} aria-hidden />
+          Top processes
+        </button>
+        {open && (
+          <GlideEffect role="group" aria-label="Sort processes by" className="island-glide ml-auto flex">
+            {PROCESS_CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={c === category}
+                data-active={c === category}
+                onClick={() => {
+                  setCategory(c);
+                  setPages(1);
+                }}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[10px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70",
+                  c === category ? "text-white" : "text-white/55 hover:text-white",
+                )}
+              >
+                {c}
+              </button>
+            ))}
+          </GlideEffect>
+        )}
+      </div>
+      {open && (
+        <div id="island-processes" className="space-y-1">
+          <label className="flex items-center gap-1.5 rounded-lg bg-black/30 px-2 py-1">
+            <Search className="h-3 w-3 shrink-0 text-white/50" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPages(1);
+              }}
+              placeholder="Search name or PID"
+              aria-label="Search name or PID"
+              className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/40"
+            />
+          </label>
+          {processes === null ? (
+            <p className="px-1 text-[11px] text-white/50">Loading processes...</p>
+          ) : list.length === 0 ? (
+            <p className="px-1 text-[11px] text-white/50">No matching processes.</p>
+          ) : (
+            <TooltipProvider delayDuration={200}>
+              <ul>
+                {list.slice(0, count).map((p) => (
+                  <li key={p.name}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div
+                          tabIndex={0}
+                          className="flex items-center gap-2 rounded px-1 py-0.5 text-xs outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-white">
+                            {p.name}
+                            {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
+                          </span>
+                          <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
+                          {category !== "ram" && (
+                            <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">
+                        <ProcessInfo p={p} />
+                      </TooltipContent>
+                    </Tooltip>
+                  </li>
+                ))}
+              </ul>
+            </TooltipProvider>
+          )}
+          {(canMore || canLess) && (
+            <div className="flex justify-center gap-3 text-[11px]">
+              {canMore && (
+                <button
+                  type="button"
+                  onClick={() => setPages(pages + 1)}
+                  className="rounded text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggle(c.key)}
-                    className="inline-flex items-center gap-0.5 rounded px-1 text-white/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {c.label}
-                    {active && (sort.direction === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.pid} className="text-white/90">
-              <td className="truncate pr-2" title={`${p.name} (${p.pid})`}>
-                {p.name}
-              </td>
-              <td className="text-right tabular-nums">{p.cpu.toFixed(1)}%</td>
-              <td className="text-right tabular-nums">{formatBytes(p.memory)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {processes === null && <p className="text-xs text-white/60">Loading processes...</p>}
-      {processes !== null && rows.length === 0 && <p className="text-xs text-white/60">No matching processes.</p>}
+                  Show 5 more
+                </button>
+              )}
+              {canLess && (
+                <button
+                  type="button"
+                  onClick={() => setPages(1)}
+                  className="rounded text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  Show less
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
 export function SystemTab() {
   const { stats } = useIslandData();
-
   return (
-    <ScrollArea className="h-full">
-      <div className="space-y-3 p-2">
-        {!stats ? (
-          <p className="text-xs text-white/60">Loading system stats...</p>
-        ) : (
-          <section className="space-y-1.5" aria-label="System usage">
-            <Meter
-              label="CPU"
-              value={stats.cpu}
-              detail={`${formatPercent(stats.cpu)}${stats.cpuTemp !== null ? ` · ${Math.round(stats.cpuTemp)}°C` : ""}`}
-            />
-            <Meter
-              label="RAM"
-              value={stats.ram}
-              detail={`${formatBytes(stats.ramUsed)} / ${formatBytes(stats.ramTotal)}`}
-            />
-            {stats.gpus.map((g) => (
-              <Meter
-                key={g.name}
-                label={`${g.name} (${g.kind})`}
-                value={g.usage}
-                detail={[
-                  formatPercent(g.usage),
-                  g.temp !== null && `${Math.round(g.temp)}°C`,
-                  g.vramUsed !== null && g.vramTotal !== null && `${formatBytes(g.vramUsed)} / ${formatBytes(g.vramTotal)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              />
-            ))}
-            {stats.disks.map((d) => (
-              <Meter
-                key={d.mount}
-                label={`Disk ${d.mount || d.name}`}
-                value={usedPct(d.used, d.total)}
-                detail={`${formatBytes(d.used)} / ${formatBytes(d.total)}`}
-              />
-            ))}
-            {stats.battery && (
-              <Meter
-                label="Battery"
-                value={stats.battery.percent}
-                detail={`${formatPercent(stats.battery.percent)}${stats.battery.charging ? " · charging" : ""}`}
-              />
-            )}
-            <div className="flex justify-between text-xs">
-              <span className="text-white/60">Network</span>
-              <span className="text-white/90">
-                ↓ {formatRate(stats.netDown)} · ↑ {formatRate(stats.netUp)}
-              </span>
-            </div>
-          </section>
-        )}
-        <Processes />
-      </div>
-    </ScrollArea>
+    <div className="min-w-0 space-y-2 p-1">
+      {stats ? <StatRings stats={stats} /> : <p className="p-2 text-xs text-white/60">Loading system stats...</p>}
+      {stats?.battery && (
+        <p className="px-1 text-[11px] text-white/60">
+          Battery {formatPercent(stats.battery.percent)}
+          {stats.battery.charging ? ", charging" : ""}
+        </p>
+      )}
+      <Processes />
+    </div>
   );
 }

@@ -1,14 +1,13 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { islandApi } from "../api";
 import { useIslandData } from "../data";
-import { formatDuration, formatPercent } from "../format";
+import { formatPercent, sessionStatsLine } from "../format";
 import { Orb } from "../Orb";
-import { mostUrgentSession, STATUS_COLOR } from "../status";
+import { mostUrgentSession } from "../status";
+import { toolIcon } from "../toolIcon";
 import type { IslandSession } from "../types";
 
 function HooksInstall() {
@@ -16,13 +15,16 @@ function HooksInstall() {
   const [busy, setBusy] = useState(false);
   const install = () => {
     setBusy(true);
-    islandApi.claudeHooks(true).then(
-      () => setResult({ ok: true, text: "Hooks installed. Sessions appear as Claude Code runs." }),
-      (e) => setResult({ ok: false, text: String(e) }),
-    ).finally(() => setBusy(false));
+    islandApi
+      .claudeHooks(true)
+      .then(
+        () => setResult({ ok: true, text: "Hooks installed. Sessions appear as Claude Code runs." }),
+        (e) => setResult({ ok: false, text: String(e) }),
+      )
+      .finally(() => setBusy(false));
   };
   return (
-    <div className="space-y-2 rounded-lg border border-white/10 bg-white/5 p-3 text-xs">
+    <div className="space-y-2 rounded-lg bg-white/5 p-3 text-xs">
       <p className="text-white/70">Session tracking needs Claude Code hooks. Installing them edits your Claude Code settings.</p>
       <Button size="sm" className="h-7 px-3 text-xs" onClick={install} disabled={busy}>
         Install hooks
@@ -36,85 +38,45 @@ function HooksInstall() {
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-white/50">{label}</dt>
-      <dd className="min-w-0 truncate text-right text-white/90">{children}</dd>
-    </div>
-  );
-}
-
 function SessionCard({ session: s }: { session: IslandSession }) {
-  const color = STATUS_COLOR[s.status];
-  const inStatus = Math.max(0, Date.now() - s.statusSince);
+  const busy = s.status === "working" || s.status === "thinking";
+  const ToolIcon = s.tool ? toolIcon(s.tool) : null;
+  const heading = s.title ? `${s.project} · ${s.title}` : s.project;
   return (
-    <div
-      className={cn(
-        "space-y-2 rounded-lg border bg-white/5 p-3 text-xs",
-        s.status === "approval" ? "border-amber-400" : "border-white/10",
-      )}
-    >
-      <div className="flex items-center gap-2">
+    <div className={cn("min-w-0 space-y-1.5 rounded-xl p-3 text-xs", s.status === "approval" ? "bg-amber-400/15" : "bg-white/5")}>
+      <div className="flex min-w-0 items-center gap-2">
         <Orb status={s.status} subagents={s.agents.length} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-white">{s.project}</div>
-          <div className="truncate text-white/60" title={s.title}>
-            {s.title}
-          </div>
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={heading}>
+          {heading}
         </div>
-        <span className="font-medium capitalize" style={{ color }}>
-          {s.status}
-        </span>
       </div>
       {s.status === "approval" && <p className="font-medium text-amber-300">Claude needs you</p>}
-      {s.status === "error" && s.error && <p className="break-words text-red-300">{s.error}</p>}
-      <dl className="space-y-1">
-        {s.activity && <Row label="Activity">{s.activity}</Row>}
-        {s.tool && <Row label="Tool">{s.tool}</Row>}
-        <Row label="In this status">{formatDuration(inStatus)}</Row>
-        <Row label="Working / waiting">
-          {formatDuration(s.workingMs)} / {formatDuration(s.waitingMs)}
-        </Row>
-        <Row label="Tool calls">{s.toolCount}</Row>
-      </dl>
-      {s.contextPct !== null && (
-        <div className="space-y-1">
-          <div className="flex justify-between text-white/50">
-            <span>Context used</span>
-            <span className="text-white/90">{formatPercent(s.contextPct)}</span>
-          </div>
-          <Progress value={s.contextPct} className="h-1.5" aria-label="Context used" />
-        </div>
-      )}
-      {s.filesEdited.length > 0 && (
-        <div>
-          <div className="text-white/50">Recent edits</div>
-          <ul className="space-y-0.5">
-            {s.filesEdited.slice(-4).map((f) => (
-              <li key={f} className="truncate text-white/80" title={f}>
-                {f.split(/[\\/]/).pop()}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {s.status === "error" && s.error && <p className="line-clamp-2 break-words text-red-300">{s.error}</p>}
+      <p className={cn("line-clamp-3 min-h-[2lh] break-words text-white/70", busy && "island-ripple")}>
+        {s.activity || (s.status === "done" ? "Finished" : "Waiting for activity")}
+      </p>
+      {ToolIcon && (
+        <span role="img" aria-label={`Tool: ${s.tool}`} title={s.tool} className="inline-flex text-white/70">
+          <ToolIcon className="h-3.5 w-3.5" aria-hidden />
+        </span>
       )}
       {s.agents.length > 0 && (
-        <div>
-          <div className="text-white/50">Subagents</div>
-          <ul className="space-y-0.5">
-            {s.agents.map((a) => (
-              <li key={a.id} className="flex gap-2">
-                <span className="shrink-0 text-white/90">{a.name}</span>
-                <span className="min-w-0 flex-1 truncate text-white/60" title={a.task}>
-                  {a.task}
-                </span>
-                <span className="shrink-0 text-white/50">{a.state}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="space-y-0.5 text-[11px]">
+          {s.agents.map((a) => (
+            <li key={a.id} className="flex min-w-0 gap-2">
+              <span className="shrink-0 text-white/90">{a.name}</span>
+              <span className="min-w-0 flex-1 truncate text-white/60" title={a.task}>
+                {a.task}
+              </span>
+              <span className="shrink-0 text-white/50">{a.state}</span>
+            </li>
+          ))}
+        </ul>
       )}
+      <div className="flex min-w-0 items-baseline gap-3 text-[11px] text-white/60">
+        <span className="min-w-0 flex-1 truncate">{sessionStatsLine(s, Date.now())}</span>
+        {s.contextPct !== null && <span className="shrink-0 tabular-nums text-white/80">{formatPercent(s.contextPct)} ctx</span>}
+      </div>
     </div>
   );
 }
@@ -144,43 +106,41 @@ export function ClaudeTab() {
   };
 
   return (
-    <ScrollArea className="h-full">
-      <div className="space-y-2 p-2" tabIndex={0} onKeyDown={onKeyDown} aria-label="Claude sessions">
-        {claude.error && <p className="text-xs text-red-300">{claude.error}</p>}
-        {!claude.hooksInstalled && <HooksInstall />}
-        {session ? (
-          <>
-            <div className="flex items-center justify-between">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                aria-label="Previous session"
-                disabled={sessions.length < 2}
-                onClick={() => move(-1)}
-              >
-                <ChevronLeft />
-              </Button>
-              <span className="text-xs text-white/60" aria-live="polite">
-                {index + 1} / {sessions.length}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                aria-label="Next session"
-                disabled={sessions.length < 2}
-                onClick={() => move(1)}
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-            <SessionCard session={session} />
-          </>
-        ) : (
-          <p className="p-3 text-center text-xs text-white/60">No Claude Code sessions running.</p>
-        )}
-      </div>
-    </ScrollArea>
+    <div className="min-w-0 space-y-2 p-1 outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label="Claude sessions">
+      {claude.error && <p className="break-words text-xs text-red-300">{claude.error}</p>}
+      {!claude.hooksInstalled && <HooksInstall />}
+      {session ? (
+        <>
+          <SessionCard session={session} />
+          <div className="flex items-center justify-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              aria-label="Previous session"
+              disabled={sessions.length < 2}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <span className="text-[11px] tabular-nums text-white/60" aria-live="polite">
+              {index + 1} / {sessions.length}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              aria-label="Next session"
+              disabled={sessions.length < 2}
+              onClick={() => move(1)}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className="p-3 text-center text-xs text-white/60">No Claude Code sessions running.</p>
+      )}
+    </div>
   );
 }

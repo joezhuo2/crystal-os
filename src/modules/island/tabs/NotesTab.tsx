@@ -2,7 +2,6 @@ import { useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { ISLAND_NOTE_RESULT_EVENT, sendIslandAction } from "../api";
 import { useIslandData } from "../data";
@@ -89,7 +88,7 @@ export function NotesTab() {
   };
 
   return (
-    <ScrollArea className="h-full">
+    <div className="min-w-0">
       <div className="space-y-2 p-1 pr-3 text-xs text-white">
         {!ready && <p className="text-amber-300">{snapshot ? "Set up a vault in the main window to save notes." : "Waiting for the app..."}</p>}
 
@@ -164,6 +163,6 @@ export function NotesTab() {
           )}
         </div>
       </div>
-    </ScrollArea>
+    </div>
   );
 }
