@@ -1,69 +1,84 @@
 import type { ReactNode } from "react";
-import { levelColor, TEMP_SCALE } from "./levels";
+import { levelColor, tempArc, type RingArc, RING_ACCENT, RING_STROKE } from "./levels";
 import type { PillItem } from "./settings";
-import type { IslandStats } from "./types";
+import type { IslandGpu, IslandStats } from "./types";
 
-export const RING_COLOR = "#e4e4e7";
+const TRACK = "rgba(255,255,255,0.13)";
 
-const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
-const TRACK = "rgba(255,255,255,0.14)";
-
-function Arc({ r, c, stroke, pct, color }: { r: number; c: number; stroke: number; pct: number; color: string }) {
+function ArcCircle({ arc, r, c, stroke }: { arc: RingArc; r: number; c: number; stroke: number }) {
+  const scale = arc.scale ?? 100;
+  const missing = arc.value === null;
+  const pct = Math.round(Math.max(0, Math.min(1, (arc.value ?? 0) / scale)) * 100);
   const circumference = 2 * Math.PI * r;
   return (
     <>
-      <circle cx={c} cy={c} r={r} fill="none" stroke={TRACK} strokeWidth={stroke} />
-      <circle
-        cx={c}
-        cy={c}
-        r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - pct / 100)}
-        className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500"
-      />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={TRACK} strokeWidth={stroke} strokeDasharray={missing ? "2 3" : undefined} />
+      {!missing && (
+        <circle
+          cx={c}
+          cy={c}
+          r={r}
+          fill="none"
+          stroke={arc.levels === false ? arc.accent : levelColor(arc.value ?? 0, scale, arc.accent)}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - pct / 100)}
+          transform={`rotate(-90 ${c} ${c})`}
+          className="motion-safe:transition-[stroke-dashoffset,stroke] motion-safe:duration-300 motion-safe:ease-out"
+        />
+      )}
     </>
   );
 }
 
 export function Ring({
+  outer,
+  inner,
+  size,
+  stroke,
   label,
-  value,
-  temp = null,
-  levels = true,
-  size = 20,
-  stroke = 3,
   icon,
-  text,
 }: {
+  outer: RingArc;
+  inner?: RingArc;
+  size: number;
+  stroke: number;
   label: string;
-  value: number;
-  temp?: number | null;
-  levels?: boolean;
-  size?: number;
-  stroke?: number;
   icon?: ReactNode;
-  text?: string;
 }) {
-  const pct = clamp(value);
   const c = size / 2;
-  const r = c - stroke / 2;
-  const innerStroke = Math.max(1.5, stroke * 0.7);
-  const innerR = r - stroke / 2 - 1 - innerStroke / 2;
-  const description = text ?? `${label} ${pct}%${temp !== null ? `, ${Math.round(temp)} °C` : ""}`;
+  const rOuter = c - stroke / 2;
+  const rInner = rOuter - stroke - 1.5;
+  const missing = outer.value === null && (!inner || inner.value === null);
   return (
-    <span role="img" aria-label={description} title={description} className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="-rotate-90">
-        <Arc r={r} c={c} stroke={stroke} pct={pct} color={levels ? levelColor(pct, 100, RING_COLOR) : RING_COLOR} />
-        {temp !== null && innerR > 0 && (
-          <Arc r={innerR} c={c} stroke={innerStroke} pct={clamp((temp / TEMP_SCALE) * 100)} color={levelColor(temp, TEMP_SCALE, RING_COLOR)} />
-        )}
+    <span
+      role="img"
+      aria-label={label}
+      className={`relative inline-flex shrink-0 ${missing ? "opacity-40" : ""}`}
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <ArcCircle arc={outer} r={rOuter} c={c} stroke={stroke} />
+        {inner && rInner > 0 && <ArcCircle arc={inner} r={rInner} c={c} stroke={stroke} />}
       </svg>
-      {icon && <span className="absolute inset-0 flex items-center justify-center text-white/70">{icon}</span>}
+      {icon && <span className="absolute inset-0 flex items-center justify-center text-white/60">{icon}</span>}
     </span>
+  );
+}
+
+const describe = (name: string, usage: number, temp: number | null) =>
+  `${name} ${Math.round(usage)}%${temp !== null ? `, ${Math.round(temp)} °C` : ""}`;
+
+function GpuRing({ gpu, name, accent }: { gpu: IslandGpu; name: string; accent: string }) {
+  return (
+    <Ring
+      label={describe(name, gpu.usage, gpu.temp)}
+      outer={{ value: gpu.usage, accent }}
+      inner={tempArc(gpu.temp, accent)}
+      size={20}
+      stroke={RING_STROKE.pillPair}
+    />
   );
 }
 
@@ -73,14 +88,20 @@ export function Rings({ stats, show }: { stats: IslandStats | null; show: Record
   const discrete = stats.gpus.find((g) => g.kind === "discrete");
   return (
     <>
-      {show.cpu && <Ring label="CPU" value={stats.cpu} temp={stats.cpuTemp} />}
-      {show.ram && <Ring label="RAM" value={stats.ram} />}
-      {show.igpu && integrated && (
-        <Ring label="Integrated GPU" value={integrated.usage} temp={integrated.temp} />
+      {show.cpu && (
+        <Ring
+          label={describe("CPU", stats.cpu, stats.cpuTemp)}
+          outer={{ value: stats.cpu, accent: RING_ACCENT.cpu }}
+          inner={tempArc(stats.cpuTemp, RING_ACCENT.cpu)}
+          size={20}
+          stroke={RING_STROKE.pillPair}
+        />
       )}
-      {show.dgpu && discrete && (
-        <Ring label="Discrete GPU" value={discrete.usage} temp={discrete.temp} />
+      {show.ram && (
+        <Ring label={`RAM ${Math.round(stats.ram)}%`} outer={{ value: stats.ram, accent: RING_ACCENT.ram }} size={20} stroke={RING_STROKE.pill} />
       )}
+      {show.igpu && integrated && <GpuRing gpu={integrated} name="Integrated GPU" accent={RING_ACCENT.igpu} />}
+      {show.dgpu && discrete && <GpuRing gpu={discrete} name="Discrete GPU" accent={RING_ACCENT.dgpu} />}
     </>
   );
 }

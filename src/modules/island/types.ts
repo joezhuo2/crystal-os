@@ -19,6 +19,8 @@ export interface IslandDisk {
 export interface IslandStats {
   cpu: number;
   cpuTemp: number | null;
+  cpuMhz: number | null;
+  diskActive: number | null;
   ram: number;
   ramUsed: number;
   ramTotal: number;
@@ -107,16 +109,26 @@ export interface IslandUpcoming {
   detail: string | null;
 }
 
+export interface IslandFocusTask {
+  id: string;
+  title: string;
+}
+
 export interface IslandSnapshot {
   pomodoro: PomodoroState;
   focusTodaySeconds: number;
   focusTodaySessions: number;
   upcoming: IslandUpcoming[];
   vaultReady: boolean;
+  tasks: IslandFocusTask[];
+  noteTags: string[];
 }
 
 export type IslandAction =
   | { type: "pomodoro"; op: "start" | "pause" | "reset" | "skip" }
+  | { type: "pomodoro-duration"; seconds: number }
+  | { type: "pomodoro-task"; task: IslandFocusTask | null }
+  | { type: "note-tags" }
   | { type: "note"; requestId: string; file: string; tags: string[]; text: string };
 
 export interface IslandNoteResult {

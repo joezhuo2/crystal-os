@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  contextLevel,
   filterProcesses,
+  formatGhz,
   formatPercent,
   formatProcessValue,
   formatRate,
@@ -92,6 +94,12 @@ describe("island format", () => {
     expect(sessionStatsLine({ ...base, waitingMs: 0, toolCount: 1, filesEdited: ["a"] }, 9_000)).toBe(
       "16m 0s working · active 0s ago · 1 tool · 1 file",
     );
+  });
+
+  it("formats clock speed and grades context use", () => {
+    expect(formatGhz(2000)).toBe("2.0 GHz");
+    expect(formatGhz(null)).toBe("—");
+    expect([40, 41, 60, 61].map(contextLevel)).toEqual(["normal", "warning", "warning", "critical"]);
   });
 
   it("validates tickers", () => {

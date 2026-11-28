@@ -8,6 +8,14 @@ export function formatRate(bytesPerSec: number): string {
   return bytesPerSec > 0 ? `${formatBytes(bytesPerSec)}/s` : "0 B/s";
 }
 
+export function formatGhz(mhz: number | null): string {
+  return mhz === null ? "—" : `${(mhz / 1000).toFixed(1)} GHz`;
+}
+
+export function contextLevel(pct: number): "normal" | "warning" | "critical" {
+  return pct > 60 ? "critical" : pct > 40 ? "warning" : "normal";
+}
+
 export function formatPercent(value: number): string {
   return Number.isFinite(value) ? `${Math.round(value)}%` : "—";
 }

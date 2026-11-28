@@ -1,14 +1,17 @@
-import { useState, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, CircuitBoard, Cpu, HardDrive, MemoryStick, Monitor, Search } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ArrowDownUp, ChevronDown, CircuitBoard, Cpu, HardDrive, MemoryStick, Microchip, Search } from "lucide-react";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { GlassTip } from "@/components/ui/glass-tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { islandApi } from "../api";
 import { useIslandData } from "../data";
 import {
   PROCESS_CATEGORIES,
+  PROCESS_PAGE,
   filterProcesses,
   formatBytes,
+  formatGhz,
   formatPercent,
   formatProcessValue,
   formatRate,
@@ -17,23 +20,29 @@ import {
   type ProcessCategory,
 } from "../format";
 import { usePolled, useStored } from "../hooks";
+import { RING_ACCENT, RING_STROKE, tempArc, type RingArc } from "../levels";
 import { Ring } from "../Rings";
 import type { IslandGpu, IslandProcess, IslandStats } from "../types";
 
 const GB = 1024 ** 3;
-const NET_FULL = 10 * 1024 * 1024;
-const ICON = "h-3.5 w-3.5";
+const NET_FLOOR = 256 * 1024;
+const RING_SIZE = 42;
+const ICON = 14;
 
 const temp = (value: number | null) => (value === null ? "—" : `${Math.round(value)}°C`);
 
-function Tile({ label, lines, children }: { label: string; lines: string[]; children: ReactNode }) {
+function Tile({ label, tip, lines, outer, inner, icon }: { label: string; tip: string; lines: string[]; outer: RingArc; inner?: RingArc; icon: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-      {children}
-      <span className="text-[10px] text-white/55">{label}</span>
-      <span className="w-full text-center text-[10px] leading-tight tabular-nums text-white/90">
+    <div className="flex min-w-0 flex-col items-center gap-1">
+      <GlassTip label={label} hint={tip}>
+        <span tabIndex={0} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+          <Ring label={`${label}: ${tip}`} outer={outer} inner={inner} size={RING_SIZE} stroke={inner ? RING_STROKE.stripPair : RING_STROKE.strip} icon={icon} />
+        </span>
+      </GlassTip>
+      <span className="text-[10px] font-medium text-white/55">{label}</span>
+      <span className="flex w-full flex-col items-center text-[10px] leading-tight tabular-nums text-white/90">
         {lines.map((line, i) => (
-          <span key={i} className="block truncate">
+          <span key={i} className="max-w-full truncate whitespace-nowrap">
             {line}
           </span>
         ))}
@@ -42,48 +51,67 @@ function Tile({ label, lines, children }: { label: string; lines: string[]; chil
   );
 }
 
-function GpuTile({ gpu, label, icon }: { gpu: IslandGpu; label: string; icon: ReactNode }) {
+function gpuTile(gpu: IslandGpu | undefined, label: string, accent: string, icon: ReactNode) {
   return (
-    <Tile label={label} lines={[formatPercent(gpu.usage), temp(gpu.temp)]}>
-      <Ring label={`${label} (${gpu.name})`} value={gpu.usage} temp={gpu.temp} size={40} stroke={4} icon={icon} />
-    </Tile>
+    <Tile
+      label={label}
+      tip={gpu ? `${gpu.name}, ${formatPercent(gpu.usage)}, ${temp(gpu.temp)}` : "Not present"}
+      lines={gpu ? [formatPercent(gpu.usage), temp(gpu.temp)] : ["--", "—"]}
+      outer={{ value: gpu ? gpu.usage : null, accent }}
+      inner={tempArc(gpu ? gpu.temp : null, accent)}
+      icon={icon}
+    />
   );
 }
 
 function StatRings({ stats }: { stats: IslandStats }) {
+  const peak = useRef(NET_FLOOR);
+  peak.current = Math.max(NET_FLOOR, peak.current * 0.98, stats.netDown, stats.netUp);
   const integrated = stats.gpus.find((g) => g.kind === "integrated");
   const discrete = stats.gpus.find((g) => g.kind === "discrete");
-  const disk = stats.disks.reduce<{ name: string; pct: number } | null>((worst, d) => {
-    const pct = d.total > 0 ? (d.used / d.total) * 100 : 0;
-    return !worst || pct > worst.pct ? { name: d.name, pct } : worst;
-  }, null);
-  const net = Math.sqrt(Math.min(1, (stats.netDown + stats.netUp) / NET_FULL)) * 100;
+  const ram = `${(stats.ramUsed / GB).toFixed(0)}/${(stats.ramTotal / GB).toFixed(0)} GB`;
   return (
-    <div className="flex gap-1">
-      <Tile label="CPU" lines={[formatPercent(stats.cpu), temp(stats.cpuTemp)]}>
-        <Ring label="CPU" value={stats.cpu} temp={stats.cpuTemp} size={40} stroke={4} icon={<Cpu className={ICON} aria-hidden />} />
-      </Tile>
-      <Tile label="RAM" lines={[`${(stats.ramUsed / GB).toFixed(0)}/${(stats.ramTotal / GB).toFixed(0)} GB`]}>
-        <Ring label="RAM" value={stats.ram} size={40} stroke={4} icon={<MemoryStick className={ICON} aria-hidden />} />
-      </Tile>
-      {integrated && <GpuTile gpu={integrated} label="iGPU" icon={<CircuitBoard className={ICON} aria-hidden />} />}
-      {discrete && <GpuTile gpu={discrete} label="dGPU" icon={<Monitor className={ICON} aria-hidden />} />}
-      {disk && (
-        <Tile label="Disk" lines={[formatPercent(disk.pct)]}>
-          <Ring label={`Disk ${disk.name}`} value={disk.pct} size={40} stroke={4} icon={<HardDrive className={ICON} aria-hidden />} />
-        </Tile>
-      )}
-      <Tile label="Network" lines={[`↓ ${formatRate(stats.netDown)}`, `↑ ${formatRate(stats.netUp)}`]}>
-        <Ring
-          label="Network"
-          text={`Network down ${formatRate(stats.netDown)}, up ${formatRate(stats.netUp)}`}
-          value={net}
-          levels={false}
-          size={40}
-          stroke={4}
-          icon={<ArrowDownUp className={ICON} aria-hidden />}
-        />
-      </Tile>
+    <div className="grid grid-cols-6 gap-1">
+      <Tile
+        label="CPU"
+        tip={`${formatPercent(stats.cpu)}, ${formatGhz(stats.cpuMhz)}, ${temp(stats.cpuTemp)}`}
+        lines={[formatPercent(stats.cpu), formatGhz(stats.cpuMhz), temp(stats.cpuTemp)]}
+        outer={{ value: stats.cpu, accent: RING_ACCENT.cpu }}
+        inner={tempArc(stats.cpuTemp, RING_ACCENT.cpu)}
+        icon={<Cpu size={ICON} aria-hidden />}
+      />
+      <Tile label="RAM" tip={`${ram} in use`} lines={[ram]} outer={{ value: stats.ram, accent: RING_ACCENT.ram }} icon={<MemoryStick size={ICON} aria-hidden />} />
+      {gpuTile(integrated, "iGPU", RING_ACCENT.igpu, <Microchip size={ICON} aria-hidden />)}
+      {gpuTile(discrete, "dGPU", RING_ACCENT.dgpu, <CircuitBoard size={ICON} aria-hidden />)}
+      <Tile
+        label="Disk"
+        tip={stats.diskActive === null ? "Activity unknown" : `${formatPercent(stats.diskActive)} active`}
+        lines={[stats.diskActive === null ? "--" : formatPercent(stats.diskActive)]}
+        outer={{ value: stats.diskActive, accent: RING_ACCENT.disk }}
+        icon={<HardDrive size={ICON} aria-hidden />}
+      />
+      <Tile
+        label="Network"
+        tip={`Down ${formatRate(stats.netDown)}, up ${formatRate(stats.netUp)}`}
+        lines={[`↓ ${formatRate(stats.netDown)}`, `↑ ${formatRate(stats.netUp)}`]}
+        outer={{ value: stats.netDown, scale: peak.current, accent: RING_ACCENT.net, levels: false }}
+        inner={{ value: stats.netUp, scale: peak.current, accent: RING_ACCENT.net, levels: false }}
+        icon={<ArrowDownUp size={ICON} aria-hidden />}
+      />
+    </div>
+  );
+}
+
+function RingsSkeleton() {
+  return (
+    <div className="grid grid-cols-6 gap-1" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="flex flex-col items-center gap-1.5">
+          <Skeleton className="h-[42px] w-[42px] rounded-full" />
+          <Skeleton className="h-2 w-8" />
+          <Skeleton className="h-2 w-10" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -99,18 +127,17 @@ function ProcessInfo({ p }: { p: IslandProcess }) {
     ["Network", formatRate(p.network)],
   ];
   return (
-    <div className="max-w-[260px] space-y-1 text-xs">
-      <div className="font-medium">{p.name}</div>
-      {p.path && <div className="break-all text-[10px] opacity-70">{p.path}</div>}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 tabular-nums">
+    <span className="mt-1 block max-w-[260px] text-[11px]">
+      {p.path && <span className="mb-1 block break-all opacity-70">{p.path}</span>}
+      <span className="grid grid-cols-[auto_1fr] gap-x-3 tabular-nums">
         {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="opacity-70">{label}</dt>
-            <dd className="text-right">{value}</dd>
-          </div>
+          <span key={label} className="contents">
+            <span className="opacity-70">{label}</span>
+            <span className="text-right">{value}</span>
+          </span>
         ))}
-      </dl>
-    </div>
+      </span>
+    </span>
   );
 }
 
@@ -131,7 +158,7 @@ function Processes() {
           aria-expanded={open}
           aria-controls="island-processes"
           onClick={() => setOpen(!open)}
-          className="flex shrink-0 items-center gap-1 rounded text-[10px] font-semibold uppercase tracking-wide text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+          className="flex shrink-0 items-center gap-1 rounded text-[10px] font-semibold uppercase tracking-wide text-white/60 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} aria-hidden />
           Top processes
@@ -176,38 +203,37 @@ function Processes() {
             />
           </label>
           {processes === null ? (
-            <p className="px-1 text-[11px] text-white/50">Loading processes...</p>
+            <div className="space-y-1.5 py-0.5" aria-label="Loading processes" role="status">
+              {Array.from({ length: PROCESS_PAGE }, (_, i) => (
+                <div key={i} className="flex items-center gap-2 px-1">
+                  <Skeleton className="h-3 flex-1" />
+                  <Skeleton className="h-3 w-10" />
+                  <Skeleton className="h-3 w-12" />
+                </div>
+              ))}
+            </div>
           ) : list.length === 0 ? (
             <p className="px-1 text-[11px] text-white/50">No matching processes.</p>
           ) : (
-            <TooltipProvider delayDuration={200}>
-              <ul>
-                {list.slice(0, count).map((p) => (
-                  <li key={p.name}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div
-                          tabIndex={0}
-                          className="flex items-center gap-2 rounded px-1 py-0.5 text-xs outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70"
-                        >
-                          <span className="min-w-0 flex-1 truncate text-white">
-                            {p.name}
-                            {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
-                          </span>
-                          <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
-                          {category !== "ram" && (
-                            <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>
-                          )}
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">
-                        <ProcessInfo p={p} />
-                      </TooltipContent>
-                    </Tooltip>
-                  </li>
-                ))}
-              </ul>
-            </TooltipProvider>
+            <ul>
+              {list.slice(0, count).map((p) => (
+                <li key={p.name}>
+                  <GlassTip label={p.name} detail={<ProcessInfo p={p} />} side="top">
+                    <div
+                      tabIndex={0}
+                      className="flex items-center gap-2 rounded px-1 py-0.5 text-xs outline-none transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-white">
+                        {p.name}
+                        {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
+                      {category !== "ram" && <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>}
+                    </div>
+                  </GlassTip>
+                </li>
+              ))}
+            </ul>
           )}
           {(canMore || canLess) && (
             <div className="flex justify-center gap-3 text-[11px]">
@@ -215,7 +241,7 @@ function Processes() {
                 <button
                   type="button"
                   onClick={() => setPages(pages + 1)}
-                  className="rounded text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="rounded text-white/60 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   Show 5 more
                 </button>
@@ -224,7 +250,7 @@ function Processes() {
                 <button
                   type="button"
                   onClick={() => setPages(1)}
-                  className="rounded text-white/60 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="rounded text-white/60 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   Show less
                 </button>
@@ -241,13 +267,7 @@ export function SystemTab() {
   const { stats } = useIslandData();
   return (
     <div className="min-w-0 space-y-2 p-1">
-      {stats ? <StatRings stats={stats} /> : <p className="p-2 text-xs text-white/60">Loading system stats...</p>}
-      {stats?.battery && (
-        <p className="px-1 text-[11px] text-white/60">
-          Battery {formatPercent(stats.battery.percent)}
-          {stats.battery.charging ? ", charging" : ""}
-        </p>
-      )}
+      <div className="rounded-xl bg-white/5 p-2">{stats ? <StatRings stats={stats} /> : <RingsSkeleton />}</div>
       <Processes />
     </div>
   );
