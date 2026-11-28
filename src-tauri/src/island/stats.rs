@@ -40,6 +40,8 @@ pub struct IslandBattery {
 pub struct IslandStats {
   pub cpu: f32,
   pub cpu_temp: Option<f32>,
+  pub cpu_mhz: Option<u32>,
+  pub disk_active: Option<f32>,
   pub ram: f32,
   pub ram_used: u64,
   pub ram_total: u64,
@@ -96,6 +98,7 @@ impl Sampler {
       }
     }
     self.sys.refresh_cpu_usage();
+    self.sys.refresh_cpu_frequency();
     self.sys.refresh_memory();
     self.networks.refresh(true);
     let secs = self.last_net.elapsed().as_secs_f64().max(0.001);
@@ -109,13 +112,17 @@ impl Sampler {
     let ram_used = self.sys.used_memory();
 
     #[cfg(windows)]
-    let (gpus, cpu_temp) = self.gpu.as_ref().map(win::Gpu::read).unwrap_or_default();
+    let (gpus, cpu_temp, disk_active) = self.gpu.as_ref().map(win::Gpu::read).unwrap_or_default();
     #[cfg(not(windows))]
-    let (gpus, cpu_temp) = (Vec::new(), None);
+    let (gpus, cpu_temp, disk_active) = (Vec::new(), None, None);
+    let cpus = self.sys.cpus();
+    let mhz = cpus.iter().map(|c| c.frequency()).sum::<u64>() / cpus.len().max(1) as u64;
 
     let stats = IslandStats {
       cpu: self.sys.global_cpu_usage().clamp(0.0, 100.0),
       cpu_temp,
+      cpu_mhz: (mhz > 0).then_some(mhz as u32),
+      disk_active,
       ram: percent(ram_used, ram_total),
       ram_used,
       ram_total,
@@ -336,10 +343,12 @@ mod win {
   const THERMAL: usize = 0;
   const ENGINE: usize = 1;
   const VRAM: usize = 2;
-  const PATHS: [&str; 3] = [
+  const DISK_IDLE: usize = 3;
+  const PATHS: [&str; 4] = [
     r"\Thermal Zone Information(*)\High Precision Temperature",
     r"\GPU Engine(*)\Utilization Percentage",
     r"\GPU Adapter Memory(*)\Dedicated Usage",
+    r"\PhysicalDisk(_Total)\% Idle Time",
   ];
   const INTEGRATED_BELOW: u64 = 1024 * 1024 * 1024;
 
@@ -450,10 +459,15 @@ mod win {
       })
     }
 
-    pub fn read(&self) -> (Vec<IslandGpu>, Option<f32>) {
+    pub fn read(&self) -> (Vec<IslandGpu>, Option<f32>, Option<f32>) {
       if !self.query.collect() {
-        return (Vec::new(), None);
+        return (Vec::new(), None, None);
       }
+      let disk_active = self
+        .query
+        .items(DISK_IDLE)
+        .first()
+        .map(|(_, idle)| (100.0 - *idle as f32).clamp(0.0, 100.0));
       let usage = usage_by_adapter(&self.query.items(ENGINE));
       let vram = vram_by_adapter(&self.query.items(VRAM));
       let cpu_temp = self
@@ -474,7 +488,7 @@ mod win {
           vram_total: (a.dedicated > 0).then_some(a.dedicated),
         })
         .collect();
-      (gpus, cpu_temp)
+      (gpus, cpu_temp, disk_active)
     }
   }
 
