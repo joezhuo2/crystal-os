@@ -24,6 +24,7 @@ import { installGlobalErrorHandlers } from "./lib/diagnostics";
 import { installButtonFx } from "./lib/buttonFx";
 import { installSmoothScroll } from "./lib/smoothScrollAll";
 import { installCardGlow } from "./lib/cardGlow";
+import { themeSettings } from "./lib/themeSettings";
 
 // First, so errors thrown while the rest starts up are logged too.
 installGlobalErrorHandlers();
@@ -37,6 +38,12 @@ if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
   const style = document.createElement("style");
   style.textContent = "html,body,#root{background:transparent!important;overflow:hidden}";
   document.head.appendChild(style);
+  const applyTheme = () => {
+    themeSettings._reset();
+    document.documentElement.dataset.theme = themeSettings.getState().theme;
+  };
+  applyTheme();
+  window.addEventListener("storage", applyTheme);
   createRoot(document.getElementById("root")!).render(<IslandApp />);
 } else {
   // Outside React: the Pomodoro store and tray outlive every view and sign-in.
