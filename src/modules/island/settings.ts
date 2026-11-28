@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useStored } from "./hooks";
+import { SOUND_SETTINGS } from "./sounds";
 import type { IslandTab, IslandWarningKind } from "./types";
 
 export const ISLAND_SETTINGS_KEY = "island.settings";
@@ -14,6 +15,7 @@ export interface IslandSettings {
   pill: Record<PillItem, boolean>;
   tabs: Record<IslandTab, boolean>;
   warnings: Record<IslandWarningKind, boolean>;
+  sounds: Record<(typeof SOUND_SETTINGS)[number], boolean>;
 }
 
 function allOn<K extends string>(keys: readonly K[]): Record<K, boolean> {
@@ -24,6 +26,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
   pill: allOn(PILL_ITEMS),
   tabs: allOn(ISLAND_TABS),
   warnings: allOn(ISLAND_WARNING_KINDS),
+  sounds: allOn(SOUND_SETTINGS),
 };
 
 function mergeGroup<K extends string>(raw: unknown, keys: readonly K[]): Record<K, boolean> {
@@ -37,6 +40,7 @@ export function mergeIslandSettings(raw: unknown): IslandSettings {
     pill: mergeGroup(root.pill, PILL_ITEMS),
     tabs: mergeGroup(root.tabs, ISLAND_TABS),
     warnings: mergeGroup(root.warnings, ISLAND_WARNING_KINDS),
+    sounds: mergeGroup(root.sounds, SOUND_SETTINGS),
   };
 }
 

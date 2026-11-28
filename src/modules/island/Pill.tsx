@@ -9,6 +9,7 @@ import { pushMoments } from "./moments";
 import { Orb } from "./Orb";
 import { Rings } from "./Rings";
 import { useIslandSettings } from "./settings";
+import { claudeSoundFor, playClaudeSound } from "./sounds";
 import { STATUS_COLOR, mostUrgentSession } from "./status";
 import type { QuoteRange } from "./types";
 
@@ -16,6 +17,9 @@ const MOMENT_MS = 4000;
 
 function useLiveMoment(): string | null {
   const data = useIslandData();
+  const [{ sounds }] = useIslandSettings();
+  const soundsRef = useRef(sounds);
+  soundsRef.current = sounds;
   const prev = useRef<IslandData | null>(null);
   const [text, setText] = useState<string | null>(null);
   const timer = useRef<number>();
@@ -26,6 +30,8 @@ function useLiveMoment(): string | null {
     if (ready) prev.current = data;
     if (moments.length === 0) return;
     pushMoments(moments);
+    const sound = moments.map((m) => claudeSoundFor(m.kind)).find((s) => s !== null && soundsRef.current.enabled && soundsRef.current[s]);
+    if (sound) playClaudeSound(sound);
     setText(moments[moments.length - 1].text);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setText(null), MOMENT_MS);
@@ -72,14 +78,14 @@ export function Pill() {
     <div className="flex h-8 items-center gap-2 rounded-full px-3 text-white">
       <Rings stats={stats} show={show} />
       {moment ? (
-        <span className="min-w-0 flex-1 truncate text-xs font-medium" role="status">
+        <span key={moment} className="island-enter min-w-0 flex-1 truncate text-xs font-medium" role="status">
           {moment}
         </span>
       ) : (
         <>
           {timerShown && (
             <span
-              className={`text-xs font-medium tabular-nums ${pomodoro.running ? "" : "text-white/50"}`}
+              className={`island-enter text-xs font-medium tabular-nums transition-colors duration-200 ${pomodoro.running ? "" : "text-white/50"}`}
               aria-label={`Focus timer ${formatClock(pomodoro.remaining)}${pomodoro.running ? "" : ", paused"}`}
             >
               {formatClock(pomodoro.remaining)}
@@ -93,13 +99,13 @@ export function Pill() {
         <span
           role={needsYou ? "group" : undefined}
           aria-label={needsYou ? `Claude needs you: ${waiting} waiting` : undefined}
-          className="relative -mr-1 flex shrink-0 items-center rounded-full px-1 py-0.5"
+          className="island-enter relative -mr-1 flex shrink-0 items-center rounded-full px-1 py-0.5 transition-colors duration-200"
           style={needsYou ? { backgroundColor: `${amber}33` } : undefined}
         >
           <Orb status={live.status} subagents={live.agents.length} />
           {needsYou && (
             <span
-              className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-black"
+              className="island-enter absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-black"
               style={{ background: amber }}
               aria-hidden="true"
             >

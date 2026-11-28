@@ -80,19 +80,26 @@ export function formatWorking(ms: number): string {
   return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-export function sessionStatsLine(
-  s: { workingMs: number; waitingMs: number; updatedAt: number; toolCount: number; filesEdited: string[] },
-  now: number,
-): string {
+export function sessionTimesLine(s: { workingMs: number; waitingMs: number; updatedAt: number }, now: number): string {
   return [
     `${formatWorking(s.workingMs)} working`,
     s.waitingMs >= 1000 && `${formatWorking(s.waitingMs)} waiting`,
     `active ${formatWorking(now - s.updatedAt)} ago`,
-    `${s.toolCount} ${s.toolCount === 1 ? "tool" : "tools"}`,
-    `${s.filesEdited.length} ${s.filesEdited.length === 1 ? "file" : "files"}`,
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+export const counted = (one: string) => (value: number) => {
+  const n = Math.round(value);
+  return `${n} ${n === 1 ? one : `${one}s`}`;
+};
+
+export function sessionStatsLine(
+  s: { workingMs: number; waitingMs: number; updatedAt: number; toolCount: number; filesEdited: string[] },
+  now: number,
+): string {
+  return [sessionTimesLine(s, now), counted("tool")(s.toolCount), counted("file")(s.filesEdited.length)].join(" · ");
 }
 
 const TICKER_PATTERN = /^[A-Za-z0-9.^=-]{1,12}$/;

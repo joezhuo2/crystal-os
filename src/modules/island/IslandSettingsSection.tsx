@@ -16,6 +16,7 @@ import {
   type IslandSettings,
   type PillItem,
 } from "./settings";
+import { CLAUDE_SOUNDS, type ClaudeSound } from "./sounds";
 import { QUOTE_RANGES, type IslandTab, type IslandWarningKind, type QuoteRange } from "./types";
 
 type RowComponent = ComponentType<{ title: string; description: string; children: ReactNode }>;
@@ -38,6 +39,12 @@ const TAB_LABELS: Record<IslandTab, string> = {
   stocks: "Stocks",
   focus: "Focus",
   notes: "Notes",
+};
+
+const SOUND_LABELS: Record<ClaudeSound, string> = {
+  done: "Claude finished",
+  approval: "Claude needs approval",
+  error: "Claude error",
 };
 
 const WARNING_LABELS: Record<IslandWarningKind, string> = {
@@ -234,6 +241,14 @@ export function IslandSettingsSection({ Row }: { Row: RowComponent }) {
           {ISLAND_WARNING_KINDS.map((kind) => (
             <Row key={kind} title={`${WARNING_LABELS[kind]} warning`} description="Show this warning on the island, including live moments.">
               <Switch checked={settings.warnings[kind]} onCheckedChange={(on) => set("warnings", kind, on)} aria-label={`${WARNING_LABELS[kind]} warning`} />
+            </Row>
+          ))}
+          <Row title="Claude sounds" description="Chimes from the island for Claude Code sessions. Also on the Claude tab.">
+            <Switch checked={settings.sounds.enabled} onCheckedChange={(on) => set("sounds", "enabled", on)} aria-label="Claude sounds" />
+          </Row>
+          {settings.sounds.enabled && CLAUDE_SOUNDS.map((sound) => (
+            <Row key={sound} title={`${SOUND_LABELS[sound]} sound`} description="A short chime from the island when a Claude Code session reaches this state.">
+              <Switch checked={settings.sounds[sound]} onCheckedChange={(on) => set("sounds", sound, on)} aria-label={`${SOUND_LABELS[sound]} sound`} />
             </Row>
           ))}
           <StocksRows Row={Row} />

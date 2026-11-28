@@ -1,14 +1,16 @@
 import { useState, type KeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { islandApi } from "../api";
 import { useIslandData } from "../data";
 import { GlassTip } from "@/components/ui/glass-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { contextLevel, formatPercent, sessionStatsLine } from "../format";
+import { contextLevel, counted, formatPercent, sessionTimesLine } from "../format";
 import { LEVEL_RED, LEVEL_YELLOW } from "../levels";
 import { Orb } from "../Orb";
+import { useIslandSettings } from "../settings";
 import { mostUrgentSession } from "../status";
 import { toolIcon } from "../toolIcon";
 import type { IslandSession } from "../types";
@@ -33,11 +35,33 @@ function HooksInstall() {
         Install hooks
       </Button>
       {result && (
-        <p role="status" className={result.ok ? "text-green-300" : "text-red-300"}>
+        <p role="status" className={cn("island-enter", result.ok ? "text-green-300" : "text-red-300")}>
           {result.text}
         </p>
       )}
     </div>
+  );
+}
+
+function SoundToggle() {
+  const [settings, setSettings] = useIslandSettings();
+  const on = settings.sounds.enabled;
+  const label = on ? "Mute Claude sounds" : "Unmute Claude sounds";
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <GlassTip label={label} side="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setSettings({ ...settings, sounds: { ...settings.sounds, enabled: !on } })}
+        className={cn(
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70",
+          on ? "text-white/70 hover:text-white" : "text-white/40",
+        )}
+      >
+        <Icon className="size-3.5" aria-hidden />
+      </button>
+    </GlassTip>
   );
 }
 
@@ -46,15 +70,16 @@ function SessionCard({ session: s }: { session: IslandSession }) {
   const ToolIcon = s.tool ? toolIcon(s.tool) : null;
   const heading = s.title ? `${s.project} · ${s.title}` : s.project;
   return (
-    <div className={cn("min-w-0 space-y-1.5 rounded-xl p-3 text-xs", s.status === "approval" ? "bg-amber-400/15" : "bg-white/5")}>
+    <div className={cn("island-enter min-w-0 space-y-1.5 rounded-xl p-3 text-xs transition-colors duration-200", s.status === "approval" ? "bg-amber-400/15" : "bg-white/5")}>
       <div className="flex min-w-0 items-center gap-2">
         <Orb status={s.status} subagents={s.agents.length} />
         <GlassTip label={heading} side="bottom">
           <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{heading}</div>
         </GlassTip>
+        <SoundToggle />
       </div>
-      {s.status === "approval" && <p className="font-medium text-amber-300">Claude needs you</p>}
-      {s.status === "error" && s.error && <p className="line-clamp-2 break-words text-red-300">{s.error}</p>}
+      {s.status === "approval" && <p className="island-enter font-medium text-amber-300">Claude needs you</p>}
+      {s.status === "error" && s.error && <p className="island-enter line-clamp-2 break-words text-red-300">{s.error}</p>}
       <div className="flex min-w-0 gap-1.5">
         {ToolIcon && (
           <GlassTip label={s.tool}>
@@ -75,7 +100,7 @@ function SessionCard({ session: s }: { session: IslandSession }) {
       {s.agents.length > 0 && (
         <ul className="space-y-0.5 text-[11px]">
           {s.agents.map((a) => (
-            <li key={a.id} className="flex min-w-0 gap-2">
+            <li key={a.id} className="island-enter flex min-w-0 gap-2">
               <span className="shrink-0 text-white/90">{a.name}</span>
               <GlassTip label={a.task || a.name}>
                 <span className="min-w-0 flex-1 truncate text-white/60">{a.task}</span>
@@ -86,14 +111,17 @@ function SessionCard({ session: s }: { session: IslandSession }) {
         </ul>
       )}
       <div className="flex min-w-0 items-baseline gap-3 text-[11px] text-white/60">
-        <span className="min-w-0 flex-1 truncate">{sessionStatsLine(s, Date.now())}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {sessionTimesLine(s, Date.now())} · <AnimatedNumber value={s.toolCount} format={counted("tool")} /> ·{" "}
+          <AnimatedNumber value={s.filesEdited.length} format={counted("file")} />
+        </span>
         {s.contextPct !== null && (
-          <span
-            className="shrink-0 tabular-nums text-white/80"
+          <AnimatedNumber
+            value={s.contextPct}
+            format={(value) => `${formatPercent(value)} ctx`}
+            className="shrink-0 text-white/80 transition-colors duration-200"
             style={{ color: { normal: undefined, warning: LEVEL_YELLOW, critical: LEVEL_RED }[contextLevel(s.contextPct)] }}
-          >
-            {formatPercent(s.contextPct)} ctx
-          </span>
+          />
         )}
       </div>
     </div>
@@ -138,7 +166,7 @@ export function ClaudeTab() {
       {!claude.hooksInstalled && <HooksInstall />}
       {session ? (
         <>
-          <SessionCard session={session} />
+          <SessionCard key={session.id} session={session} />
           <div className="flex items-center justify-center gap-2">
             <Button
               variant="ghost"
@@ -166,7 +194,10 @@ export function ClaudeTab() {
           </div>
         </>
       ) : (
-        <p className="p-3 text-center text-xs text-white/60">No Claude Code sessions running.</p>
+        <div className="flex items-center justify-center gap-2 p-3 text-xs text-white/60">
+          No Claude Code sessions running.
+          <SoundToggle />
+        </div>
       )}
     </div>
   );
