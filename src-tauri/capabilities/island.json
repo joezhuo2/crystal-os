@@ -11,6 +11,7 @@
     "allow-island-claude",
     "allow-island-claude-hooks",
     "allow-island-quote",
-    "allow-island-set-expanded"
+    "allow-island-set-expanded",
+    "allow-island-open-tab"
   ]
 }

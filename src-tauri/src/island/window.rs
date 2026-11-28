@@ -6,7 +6,15 @@ use tauri::{
 };
 
 const LABEL: &str = "island";
-const MARKER: &str = "window.__CRYSTAL_ISLAND__ = true;";
+const MARKER: &str = "window.__CRYSTAL_ISLAND__ = true;\
+(function () {\
+  var mark = function () {\
+    var el = document.documentElement;\
+    if (el) el.classList.add('island-window');\
+    return !!el;\
+  };\
+  if (!mark()) new MutationObserver(function (_, o) { if (mark()) o.disconnect(); }).observe(document, { childList: true });\
+})();";
 const SETTINGS_KEY: &str = "islandEnabled";
 const PILL: (f64, f64) = (300.0, 36.0);
 const PANEL: (f64, f64) = (440.0, 400.0);
@@ -14,9 +22,9 @@ const TOP_MARGIN: f64 = 6.0;
 const POLL: Duration = Duration::from_millis(50);
 const IN_EVENT: &str = "island://pointer-in";
 const OUT_EVENT: &str = "island://pointer-out";
-const OUTSIDE_TICKS: u32 = 6;
 
 static EXPANDED_NOW: AtomicBool = AtomicBool::new(false);
+static HIDDEN: AtomicBool = AtomicBool::new(false);
 static GENERATION: AtomicU32 = AtomicU32::new(0);
 
 fn enabled_flag<R: Runtime>(app: &AppHandle<R>) -> bool {
@@ -54,9 +62,11 @@ fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> b
 
 fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   std::thread::spawn(move || {
-    let mut outside = 0u32;
     while GENERATION.load(Ordering::SeqCst) == generation {
       std::thread::sleep(POLL);
+      if HIDDEN.load(Ordering::SeqCst) {
+        continue;
+      }
       let (Ok(cursor), Ok(origin), Ok(size), Ok(scale)) = (
         window.cursor_position(),
         window.outer_position(),
@@ -75,26 +85,44 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
         expanded,
       );
       if !expanded {
-        outside = 0;
         if inside {
           set_expanded(&window, true);
           let _ = window.emit(IN_EVENT, ());
         }
-      } else if inside {
-        outside = 0;
-      } else {
-        outside += 1;
-        if outside >= OUTSIDE_TICKS {
-          let _ = window.emit(OUT_EVENT, ());
-        }
+      } else if !inside {
+        let _ = window.emit(OUT_EVENT, ());
       }
     }
   });
 }
 
+#[cfg(windows)]
+fn show_quietly<R: Runtime>(window: &WebviewWindow<R>) {
+  use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+
+  if let Ok(hwnd) = window.hwnd() {
+    let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+  }
+}
+
+#[cfg(not(windows))]
+fn show_quietly<R: Runtime>(window: &WebviewWindow<R>) {
+  let _ = window.show();
+}
+
+pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
+  let Some(window) = app.get_webview_window(LABEL) else { return };
+  if HIDDEN.fetch_xor(true, Ordering::SeqCst) {
+    show_quietly(&window);
+  } else {
+    let _ = window.hide();
+  }
+}
+
 fn create<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = app.get_webview_window(LABEL) {
-    let _ = window.show();
+    HIDDEN.store(false, Ordering::SeqCst);
+    show_quietly(&window);
     return;
   }
   let app = app.clone();
@@ -143,6 +171,7 @@ pub async fn island_set_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool) ->
   } else if let Some(window) = app.get_webview_window(LABEL) {
     GENERATION.fetch_add(1, Ordering::SeqCst);
     EXPANDED_NOW.store(false, Ordering::SeqCst);
+    HIDDEN.store(false, Ordering::SeqCst);
     window.destroy().map_err(|e| e.to_string())?;
   }
   Ok(())
@@ -154,6 +183,11 @@ pub async fn island_set_expanded<R: Runtime>(app: AppHandle<R>, expanded: bool) 
     set_expanded(&window, expanded);
   }
   Ok(())
+}
+
+#[tauri::command]
+pub fn island_open_tab<R: Runtime>(app: AppHandle<R>, tab: String) {
+  crate::window::open_tab(&app, &tab);
 }
 
 #[cfg(test)]

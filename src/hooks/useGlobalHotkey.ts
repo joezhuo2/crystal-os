@@ -24,6 +24,8 @@ const OPEN_HOME_EVENT = "home://open";
 /** Emitted by Rust when the Do Not Disturb hotkey is pressed. */
 const TOGGLE_DND_EVENT = "dnd://toggle";
 
+const OPEN_TAB_EVENT = "tab://open";
+
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const core = await import("@tauri-apps/api/core");
   return core.invoke<T>(cmd, args);
@@ -85,6 +87,30 @@ export function useHomeHotkey(onHome: () => void) {
 
     import("@tauri-apps/api/event").then(({ listen }) =>
       listen(OPEN_HOME_EVENT, () => onHomeRef.current()).then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+}
+
+/** Calls `onOpen` with a page id when the tray or the dynamic island asks for that page. A no-op on the web. */
+export function useOpenTab(onOpen: (tab: string) => void) {
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<string>(OPEN_TAB_EVENT, (e) => onOpenRef.current(e.payload)).then((fn) => {
         if (cancelled) fn();
         else unlisten = fn;
       }),

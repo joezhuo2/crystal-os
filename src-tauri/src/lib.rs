@@ -163,6 +163,7 @@ pub fn run() {
       island::window::island_enabled,
       island::window::island_set_enabled,
       island::window::island_set_expanded,
+      island::window::island_open_tab,
     ])
     .setup(|_app| {
       hotkey::init(_app.handle());

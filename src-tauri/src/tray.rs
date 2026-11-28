@@ -1,12 +1,8 @@
-//! System tray: Show/Hide, the Pomodoro timer, Quick Add, and Quit.
+//! System tray: Show/Hide, the dynamic island, Settings, updates, and Quit.
 //!
-//! The Pomodoro timer itself lives in the webview (`src/lib/pomodoro.ts`).
-//! Clicking a Pomodoro item emits an event the webview applies to its store;
-//! the webview then calls [`update_tray_pomodoro`] so the status row, the
-//! Start/Pause label, and the tooltip follow the store. Rust never keeps its
-//! own copy of the countdown.
-
-use std::sync::atomic::{AtomicBool, Ordering};
+//! The Pomodoro timer lives in the webview (`src/lib/pomodoro.ts`), which
+//! calls [`update_tray_pomodoro`] so the tooltip follows the store. Rust never
+//! keeps its own copy of the countdown.
 
 use serde::Deserialize;
 use tauri::image::Image;
@@ -16,16 +12,13 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::window;
 
-const POMODORO_EVENT: &str = "tray://pomodoro";
-const QUICK_ADD_EVENT: &str = "tray://quick-add";
 const CHECK_UPDATE_EVENT: &str = "tray://check-update";
 const PRIVACY_EVENT: &str = "tray://privacy";
 const INSTALL_UPDATE_EVENT: &str = "tray://install-update";
 
 const ID_SHOW_HIDE: &str = "show-hide";
-const ID_POMODORO_TOGGLE: &str = "pomodoro-toggle";
-const ID_POMODORO_RESET: &str = "pomodoro-reset";
-const ID_QUICK_ADD: &str = "quick-add";
+const ID_ISLAND: &str = "island";
+const ID_SETTINGS: &str = "settings";
 const ID_PRIVACY: &str = "privacy";
 const ID_CHECK_UPDATE: &str = "check-update";
 const ID_INSTALL_UPDATE: &str = "update-status";
@@ -44,27 +37,19 @@ const IDLE_LABEL: &str = "Focus 25:00 (paused)";
 /// Mirrors `TrayPomodoroView` in src/lib/tray.ts.
 #[derive(Deserialize)]
 pub struct PomodoroView {
-  label: String,
   tooltip: String,
-  running: bool,
 }
 
 /// Handles to the parts of the tray that change after startup.
 pub struct TrayState<R: Runtime> {
   tray: TrayIcon<R>,
-  status: MenuItem<R>,
-  toggle: MenuItem<R>,
   update: MenuItem<R>,
-  /// Last reported state, so Start/Pause is only relabelled when it flips.
-  running: AtomicBool,
 }
 
 pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
   let show_hide = MenuItem::with_id(app, ID_SHOW_HIDE, "Show / Hide Crystal OS", true, None::<&str>)?;
-  let status = MenuItem::with_id(app, "pomodoro-status", IDLE_LABEL, false, None::<&str>)?;
-  let toggle = MenuItem::with_id(app, ID_POMODORO_TOGGLE, "Start", true, None::<&str>)?;
-  let reset = MenuItem::with_id(app, ID_POMODORO_RESET, "Reset", true, None::<&str>)?;
-  let quick_add = MenuItem::with_id(app, ID_QUICK_ADD, "Quick Add…", true, None::<&str>)?;
+  let island = MenuItem::with_id(app, ID_ISLAND, "Show / Hide dynamic island", true, None::<&str>)?;
+  let settings = MenuItem::with_id(app, ID_SETTINGS, "Settings", true, None::<&str>)?;
   let privacy = MenuItem::with_id(app, ID_PRIVACY, "Toggle privacy mode", true, None::<&str>)?;
   let version = app.package_info().version.to_string();
   let update = MenuItem::with_id(app, ID_INSTALL_UPDATE,update_label(None, &version), false, None::<&str>)?;
@@ -75,12 +60,9 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     app,
     &[
       &show_hide,
+      &island,
+      &settings,
       &PredefinedMenuItem::separator(app)?,
-      &status,
-      &toggle,
-      &reset,
-      &PredefinedMenuItem::separator(app)?,
-      &quick_add,
       &privacy,
       &PredefinedMenuItem::separator(app)?,
       &update,
@@ -111,7 +93,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     })
     .build(app)?;
 
-  app.manage(TrayState { tray, status, toggle, update, running: AtomicBool::new(false) });
+  app.manage(TrayState { tray, update });
   Ok(())
 }
 
@@ -127,16 +109,8 @@ fn toggle_window<R: Runtime>(app: &AppHandle<R>) {
 fn handle_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
   match id {
     ID_SHOW_HIDE => toggle_window(app),
-    ID_POMODORO_TOGGLE => {
-      let _ = app.emit(POMODORO_EVENT, "toggle");
-    }
-    ID_POMODORO_RESET => {
-      let _ = app.emit(POMODORO_EVENT, "reset");
-    }
-    ID_QUICK_ADD => {
-      window::show(app);
-      let _ = app.emit(QUICK_ADD_EVENT, ());
-    }
+    ID_ISLAND => crate::island::window::toggle_visibility(app),
+    ID_SETTINGS => window::open_tab(app, "settings"),
     ID_PRIVACY => {
       let _ = app.emit(PRIVACY_EVENT, ());
     }
@@ -182,11 +156,5 @@ mod tests {
 #[tauri::command]
 pub async fn update_tray_pomodoro<R: Runtime>(app: AppHandle<R>, view: PomodoroView) -> Result<(), String> {
   let state = app.state::<TrayState<R>>();
-  state.status.set_text(&view.label).map_err(|e| e.to_string())?;
-  state.tray.set_tooltip(Some(&view.tooltip)).map_err(|e| e.to_string())?;
-  if state.running.swap(view.running, Ordering::Relaxed) != view.running {
-    let text = if view.running { "Pause" } else { "Start" };
-    state.toggle.set_text(text).map_err(|e| e.to_string())?;
-  }
-  Ok(())
+  state.tray.set_tooltip(Some(&view.tooltip)).map_err(|e| e.to_string())
 }

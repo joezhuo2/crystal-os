@@ -1,6 +1,6 @@
 //! Global hotkeys that work from any app.
 //!
-//! Five actions, each with its own combo:
+//! Six actions, each with its own combo:
 //! - [`HotkeyAction::Toggle`] shows and focuses the window, or hides it when
 //!   it already has focus.
 //! - [`HotkeyAction::Palette`] shows the window and focuses the command
@@ -11,6 +11,7 @@
 //!   the window.
 //! - [`HotkeyAction::Command`] shows or hides the command box, without
 //!   showing the window.
+//! - [`HotkeyAction::Island`] shows or hides the dynamic island.
 //!
 //! The combos live in `settings.json` in the app config dir (next to
 //! `.env.local`), so they are registered in Rust at startup, before the webview
@@ -45,6 +46,7 @@ static PALETTE_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static HOME_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static DND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static COMMAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
+static ISLAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -54,11 +56,18 @@ pub enum HotkeyAction {
   Home,
   Dnd,
   Command,
+  Island,
 }
 
 impl HotkeyAction {
-  const ALL: [HotkeyAction; 5] =
-    [HotkeyAction::Toggle, HotkeyAction::Palette, HotkeyAction::Home, HotkeyAction::Dnd, HotkeyAction::Command];
+  const ALL: [HotkeyAction; 6] = [
+    HotkeyAction::Toggle,
+    HotkeyAction::Palette,
+    HotkeyAction::Home,
+    HotkeyAction::Dnd,
+    HotkeyAction::Command,
+    HotkeyAction::Island,
+  ];
 
   fn default_accelerator(self) -> &'static str {
     match self {
@@ -67,6 +76,7 @@ impl HotkeyAction {
       HotkeyAction::Home => "Alt+Shift+KeyH",
       HotkeyAction::Dnd => "Alt+Shift+KeyD",
       HotkeyAction::Command => "Alt+Shift+KeyC",
+      HotkeyAction::Island => "Alt+Shift+KeyI",
     }
   }
 
@@ -79,6 +89,7 @@ impl HotkeyAction {
       HotkeyAction::Home => "homeShortcut",
       HotkeyAction::Dnd => "dndShortcut",
       HotkeyAction::Command => "commandShortcut",
+      HotkeyAction::Island => "islandShortcut",
     }
   }
 
@@ -89,6 +100,7 @@ impl HotkeyAction {
       HotkeyAction::Home => "go to Home",
       HotkeyAction::Dnd => "turn Do Not Disturb on or off",
       HotkeyAction::Command => "open the command box",
+      HotkeyAction::Island => "show or hide the dynamic island",
     }
   }
 
@@ -99,6 +111,7 @@ impl HotkeyAction {
       HotkeyAction::Home => &HOME_ID,
       HotkeyAction::Dnd => &DND_ID,
       HotkeyAction::Command => &COMMAND_ID,
+      HotkeyAction::Island => &ISLAND_ID,
     }
   }
 }
@@ -125,6 +138,7 @@ pub struct HotkeyStatuses {
   home: HotkeyStatus,
   dnd: HotkeyStatus,
   command: HotkeyStatus,
+  island: HotkeyStatus,
 }
 
 impl HotkeyStatuses {
@@ -135,6 +149,7 @@ impl HotkeyStatuses {
       HotkeyAction::Home => &mut self.home,
       HotkeyAction::Dnd => &mut self.dnd,
       HotkeyAction::Command => &mut self.command,
+      HotkeyAction::Island => &mut self.island,
     }
   }
 }
@@ -149,6 +164,7 @@ impl Default for HotkeyState {
       home: HotkeyStatus::unregistered(HotkeyAction::Home),
       dnd: HotkeyStatus::unregistered(HotkeyAction::Dnd),
       command: HotkeyStatus::unregistered(HotkeyAction::Command),
+      island: HotkeyStatus::unregistered(HotkeyAction::Island),
     }))
   }
 }
@@ -222,6 +238,8 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         let _ = app.emit(TOGGLE_DND_EVENT, ());
       } else if id == COMMAND_ID.load(Ordering::SeqCst) {
         crate::command_box::toggle(app);
+      } else if id == ISLAND_ID.load(Ordering::SeqCst) {
+        crate::island::window::toggle_visibility(app);
       }
     })
     .build()

@@ -1042,7 +1042,7 @@ export default function SettingsPage() {
 
         <div className="min-w-0 flex-1 space-y-4">
         <Section id="shortcuts" icon={Keyboard} title="Keyboard shortcuts">
-          {(["toggle", "palette", "home", "dnd", "command"] as const).map((action) => {
+          {(["toggle", "palette", "home", "dnd", "command", "island"] as const).map((action) => {
             const status = hotkeys.statuses?.[action];
             if (!status) return null;
             return (

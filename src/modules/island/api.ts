@@ -26,6 +26,7 @@ export const islandApi = {
   claude: () => call<IslandClaude>("island_claude"),
   claudeHooks: (install: boolean) => call<void>("island_claude_hooks", { install }),
   quote: (symbol: string, range: QuoteRange) => call<IslandQuote>("island_quote", { symbol, range }),
+  openTab: (tab: string) => call<void>("island_open_tab", { tab }),
   setExpanded: (expanded: boolean) => call<void>("island_set_expanded", { expanded }),
   enabled: () => call<boolean>("island_enabled"),
   setEnabled: (enabled: boolean) => call<void>("island_set_enabled", { enabled }),

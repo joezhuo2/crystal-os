@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Window};
 /// Tells the main webview whether the window is on screen, so it can pause
 /// animation and polling while hidden (src/lib/appActivity.ts).
 const VISIBILITY_EVENT: &str = "app://visibility";
+const OPEN_TAB_EVENT: &str = "tab://open";
 
 pub const MAIN_BROWSER_ARGS: &str =
   "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,BackForwardCache";
@@ -60,6 +61,11 @@ pub fn is_foreground<R: Runtime>(window: &Window<R>) -> bool {
 #[cfg(not(windows))]
 pub fn is_foreground<R: Runtime>(window: &Window<R>) -> bool {
   window.is_focused().unwrap_or(false)
+}
+
+pub fn open_tab<R: Runtime>(app: &AppHandle<R>, tab: &str) {
+  show(app);
+  let _ = app.emit(OPEN_TAB_EVENT, tab);
 }
 
 pub fn hide<R: Runtime>(app: &AppHandle<R>) {

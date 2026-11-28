@@ -83,6 +83,7 @@ fn main() {
     "island_enabled",
     "island_set_enabled",
     "island_set_expanded",
+    "island_open_tab",
   ]);
   tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
     .expect("failed to run tauri-build");
