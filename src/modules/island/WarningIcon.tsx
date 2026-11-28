@@ -46,7 +46,7 @@ export function WarningIcon({ warnings }: { warnings: IslandWarning[] }) {
         onMouseEnter={show}
         onMouseLeave={hide}
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="w-64 max-h-60 space-y-1.5 overflow-y-auto border-white/10 bg-black/80 p-2 text-xs text-white backdrop-blur-xl"
+        className="glass-tooltip glass-tooltip-indigo w-64 max-h-60 space-y-1.5 overflow-y-auto p-2 text-xs text-white"
       >
         {warnings.map((w, i) => {
           const { Icon, color, label } = THEME[w.kind];

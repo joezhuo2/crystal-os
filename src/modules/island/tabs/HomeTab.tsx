@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, ListChecks, Timer } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatClock } from "@/lib/pomodoro";
 import { cn } from "@/lib/utils";
 import { useIslandData } from "../data";
@@ -56,7 +58,7 @@ const CARD = "w-full text-left outline-none transition-colors hover:brightness-1
 function Ticker({ onOpen }: { onOpen: () => void }) {
   const [symbol] = useStored<string | null>(PINNED_TICKER_KEY, null);
   const [range] = useStored<QuoteRange>(QUOTE_RANGE_KEY, "1d");
-  const quote = useQuote(symbol, range);
+  const { quote, stale } = useQuote(symbol, range);
   if (!symbol) return null;
   const up = (quote?.changePct ?? 0) >= 0;
   return (
@@ -67,9 +69,15 @@ function Ticker({ onOpen }: { onOpen: () => void }) {
       className={cn(CARD, "flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5 text-xs")}
     >
       <span className="font-medium text-white">{symbol}</span>
-      <span className={cn("tabular-nums", quote ? (up ? "text-emerald-400" : "text-red-400") : "text-white/40")}>
-        {quote ? formatSignedPercent(quote.changePct) : "..."}
-      </span>
+      {quote ? (
+        <AnimatedNumber
+          value={quote.changePct}
+          format={formatSignedPercent}
+          className={cn("transition-[color,opacity] duration-200", up ? "text-emerald-400" : "text-red-400", stale && "opacity-50")}
+        />
+      ) : (
+        <Skeleton className="h-3 w-12" />
+      )}
     </button>
   );
 }
@@ -100,8 +108,16 @@ export function HomeTab() {
         {next ? (
           <Next item={next} now={now} />
         ) : (
-          <div className="rounded-lg border border-dashed border-white/15 p-3 text-center text-white/60">
-            {snapshot ? "Nothing coming up in the next 24 hours." : "Waiting for the app..."}
+          <div className="rounded-lg bg-white/5 p-3 text-center text-white/60">
+            {snapshot ? (
+              "Nothing coming up in the next 24 hours."
+            ) : (
+              <span className="flex flex-col gap-1.5" role="status" aria-label="Loading upcoming items">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-3.5 w-48" />
+                <Skeleton className="h-2.5 w-32" />
+              </span>
+            )}
           </div>
         )}
 
@@ -134,7 +150,7 @@ export function HomeTab() {
           {needing > 0 && <span className="ml-auto opacity-80">{sessions.length} total</span>}
         </button>
 
-        {pomodoro?.running && (
+        {pomodoro && (pomodoro.running || pomodoro.remaining < (pomodoro.phase === "focus" ? pomodoro.workDuration : pomodoro.breakDuration)) && (
           <button type="button" onClick={() => setTab("focus")} className={cn(CARD, "flex items-center gap-2 rounded px-1 text-[11px]")}>
             <Timer className="h-3 w-3 text-white/80" aria-hidden />
             <span>{pomodoro.phase === "focus" ? "Focus" : "Break"}</span>

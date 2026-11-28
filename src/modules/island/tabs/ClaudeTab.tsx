@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { islandApi } from "../api";
 import { useIslandData } from "../data";
-import { formatPercent, sessionStatsLine } from "../format";
+import { GlassTip } from "@/components/ui/glass-tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
+import { contextLevel, formatPercent, sessionStatsLine } from "../format";
+import { LEVEL_RED, LEVEL_YELLOW } from "../levels";
 import { Orb } from "../Orb";
 import { mostUrgentSession } from "../status";
 import { toolIcon } from "../toolIcon";
@@ -52,14 +55,23 @@ function SessionCard({ session: s }: { session: IslandSession }) {
       </div>
       {s.status === "approval" && <p className="font-medium text-amber-300">Claude needs you</p>}
       {s.status === "error" && s.error && <p className="line-clamp-2 break-words text-red-300">{s.error}</p>}
-      <p className={cn("line-clamp-3 min-h-[2lh] break-words text-white/70", busy && "island-ripple")}>
-        {s.activity || (s.status === "done" ? "Finished" : "Waiting for activity")}
-      </p>
-      {ToolIcon && (
-        <span role="img" aria-label={`Tool: ${s.tool}`} title={s.tool} className="inline-flex text-white/70">
-          <ToolIcon className="h-3.5 w-3.5" aria-hidden />
-        </span>
-      )}
+      <div className="flex min-w-0 gap-1.5">
+        {ToolIcon && (
+          <GlassTip label={s.tool}>
+            <span
+              role="img"
+              aria-label={`Tool: ${s.tool}`}
+              tabIndex={0}
+              className="mt-0.5 inline-flex shrink-0 rounded text-white/70 outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <ToolIcon className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          </GlassTip>
+        )}
+        <p className={cn("line-clamp-3 min-h-[2lh] min-w-0 flex-1 break-words text-white/70", busy && "island-ripple")}>
+          {s.activity || (s.status === "done" ? "Finished" : "Waiting for activity")}
+        </p>
+      </div>
       {s.agents.length > 0 && (
         <ul className="space-y-0.5 text-[11px]">
           {s.agents.map((a) => (
@@ -75,7 +87,14 @@ function SessionCard({ session: s }: { session: IslandSession }) {
       )}
       <div className="flex min-w-0 items-baseline gap-3 text-[11px] text-white/60">
         <span className="min-w-0 flex-1 truncate">{sessionStatsLine(s, Date.now())}</span>
-        {s.contextPct !== null && <span className="shrink-0 tabular-nums text-white/80">{formatPercent(s.contextPct)} ctx</span>}
+        {s.contextPct !== null && (
+          <span
+            className="shrink-0 tabular-nums text-white/80"
+            style={{ color: { normal: undefined, warning: LEVEL_YELLOW, critical: LEVEL_RED }[contextLevel(s.contextPct)] }}
+          >
+            {formatPercent(s.contextPct)} ctx
+          </span>
+        )}
       </div>
     </div>
   );
@@ -85,7 +104,15 @@ export function ClaudeTab() {
   const { claude } = useIslandData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  if (!claude) return <p className="p-3 text-xs text-white/60">Loading Claude sessions...</p>;
+  if (!claude)
+    return (
+      <div className="space-y-2 rounded-xl bg-white/5 p-3" role="status" aria-label="Loading Claude sessions">
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-3/4" />
+        <Skeleton className="h-3 w-56" />
+      </div>
+    );
 
   const sessions = claude.sessions;
   const found = sessions.findIndex((s) => s.id === selectedId);

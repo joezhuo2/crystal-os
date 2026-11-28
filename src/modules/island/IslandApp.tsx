@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Activity, Bot, Home, NotebookPen, Timer, TrendingUp, type LucideIcon } from "lucide-react";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
+import { GlassTip } from "@/components/ui/glass-tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
@@ -15,6 +17,7 @@ import { SystemTab } from "./tabs/SystemTab";
 import type { IslandTab } from "./types";
 import "./island.css";
 
+const POINTER_IN_EVENT = "island://pointer-in";
 const POINTER_OUT_EVENT = "island://pointer-out";
 const COLLAPSE_MS = 220;
 const PILL_CLIP = "inset(0 70px 364px 70px round 18px)";
@@ -63,20 +66,18 @@ function Island() {
     if (openRef.current) return show(true);
     openRef.current = true;
     setOpen(true);
-    islandApi
-      .setExpanded(true)
-      .catch(() => undefined)
-      .then(() => requestAnimationFrame(() => openRef.current && show(true)));
+    islandApi.setExpanded(true).catch(() => undefined);
+    requestAnimationFrame(() => openRef.current && show(true));
   }, [show]);
 
   const collapse = useCallback(() => {
     if (!openRef.current || !shownRef.current) return;
     show(false);
+    islandApi.setExpanded(false).catch(() => undefined);
     closeTimer.current = window.setTimeout(
       () => {
         openRef.current = false;
         setOpen(false);
-        islandApi.setExpanded(false).catch(() => undefined);
       },
       reducedMotion() ? 0 : COLLAPSE_MS,
     );
@@ -86,9 +87,13 @@ function Island() {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     import("@tauri-apps/api/event").then(async ({ listen }) => {
-      const stop = await listen(POINTER_OUT_EVENT, () => {
-        if (!typingInField()) collapse();
-      });
+      const stops = await Promise.all([
+        listen(POINTER_IN_EVENT, expand),
+        listen(POINTER_OUT_EVENT, () => {
+          if (!typingInField()) collapse();
+        }),
+      ]);
+      const stop = () => stops.forEach((fn) => fn());
       if (cancelled) return stop();
       unlisten = stop;
     });
@@ -97,7 +102,7 @@ function Island() {
       unlisten?.();
       window.clearTimeout(closeTimer.current);
     };
-  }, [collapse]);
+  }, [expand, collapse]);
 
   const active = tabs.find((t) => t.id === tab) ?? tabs[0];
 
@@ -120,7 +125,7 @@ function Island() {
       }}
     >
       <div
-        className="island-shell absolute left-1/2 top-0 flex h-[400px] w-[440px] -translate-x-1/2 flex-col bg-[rgba(12,12,18,0.92)] text-white"
+        className="island-shell absolute inset-0 flex flex-col bg-[rgba(12,12,18,0.92)] text-white"
         style={{ clipPath: shown ? PANEL_CLIP : PILL_CLIP }}
       >
         <div className="mx-auto w-[300px] shrink-0 p-0.5">
@@ -133,8 +138,8 @@ function Island() {
           >
             <GlideEffect role="tablist" aria-label="Island sections" className="island-glide mb-2 flex gap-1" onKeyDown={onTabKey}>
               {tabs.map(({ id, label, Icon }) => (
+                <GlassTip key={id} label={label} side="bottom">
                 <button
-                  key={id}
                   ref={(el) => {
                     tabRefs.current[id] = el;
                   }}
@@ -142,7 +147,6 @@ function Island() {
                   role="tab"
                   id={`island-tab-${id}`}
                   aria-label={label}
-                  title={label}
                   aria-selected={active.id === id}
                   aria-controls="island-panel"
                   tabIndex={active.id === id ? 0 : -1}
@@ -153,6 +157,7 @@ function Island() {
                 >
                   <Icon className="h-4 w-4" aria-hidden />
                 </button>
+                </GlassTip>
               ))}
             </GlideEffect>
             <div
@@ -173,8 +178,10 @@ function Island() {
 
 export function IslandApp() {
   return (
-    <IslandDataProvider>
-      <Island />
-    </IslandDataProvider>
+    <TooltipProvider>
+      <IslandDataProvider>
+        <Island />
+      </IslandDataProvider>
+    </TooltipProvider>
   );
 }

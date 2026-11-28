@@ -2,13 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ISLAND_REQUEST_EVENT, ISLAND_SNAPSHOT_EVENT, islandApi } from "./api";
 import type { IslandQuote, IslandSnapshot, QuoteRange } from "./types";
 
-export function usePolled<T>(load: () => Promise<T>, intervalMs: number, enabled = true, key = ""): T | null {
+export function usePolled<T>(
+  load: () => Promise<T>,
+  intervalMs: number,
+  enabled = true,
+  key = "",
+  keepPrevious = false,
+): T | null {
   const [value, setValue] = useState<T | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
 
   useEffect(() => {
-    setValue(null);
+    if (!keepPrevious) setValue(null);
     if (!enabled) return;
     let alive = true;
     const tick = () => {
@@ -24,7 +30,7 @@ export function usePolled<T>(load: () => Promise<T>, intervalMs: number, enabled
       alive = false;
       window.clearInterval(timer);
     };
-  }, [intervalMs, enabled, key]);
+  }, [intervalMs, enabled, key, keepPrevious]);
 
   return value;
 }
@@ -94,11 +100,14 @@ export const TICKERS_KEY = "island.tickers";
 export const PINNED_TICKER_KEY = "island.pinnedTicker";
 export const QUOTE_RANGE_KEY = "island.quoteRange";
 
-export function useQuote(symbol: string | null, range: QuoteRange, enabled = true): IslandQuote | null {
-  return usePolled(
+export function useQuote(symbol: string | null, range: QuoteRange): { quote: IslandQuote | null; stale: boolean } {
+  const loaded = usePolled(
     () => (symbol ? islandApi.quote(symbol, range) : Promise.resolve(null)),
     60_000,
-    enabled && symbol !== null,
+    symbol !== null,
     `${symbol}:${range}`,
+    true,
   ) as IslandQuote | null;
+  const quote = symbol ? loaded : null;
+  return { quote, stale: !quote || quote.symbol !== symbol || quote.range !== range };
 }

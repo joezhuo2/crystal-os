@@ -3,6 +3,8 @@ import { Pin, PinOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatSignedPercent, parseTicker } from "../format";
 import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, TICKERS_KEY, useQuote, useStored } from "../hooks";
@@ -33,23 +35,32 @@ function TickerRow({
   onPin: () => void;
   onRemove: () => void;
 }) {
-  const quote = useQuote(symbol, range);
-  const ready = quote !== null && quote.range === range && quote.symbol === symbol;
-  const up = ready && quote.changePct >= 0;
+  const { quote, stale } = useQuote(symbol, range);
+  const up = quote !== null && quote.changePct >= 0;
 
   return (
-    <li className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs">
+    <li className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1 text-xs">
       <span className="w-16 shrink-0 truncate font-medium text-white">{symbol}</span>
-      {ready ? (
-        <>
-          <span className="min-w-0 flex-1 truncate text-white/90">{formatPrice(quote.price, quote.currency)}</span>
-          <span className={cn("w-16 shrink-0 text-right tabular-nums", up ? "text-green-300" : "text-red-300")}>
-            {formatSignedPercent(quote.changePct)}
-          </span>
-          <Sparkline values={quote.points} up={up} label={`${symbol} ${range} price graph`} />
-        </>
+      {quote ? (
+        <span className={cn("flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-200 ease-out", stale && "opacity-40")}>
+          <AnimatedNumber
+            value={quote.price}
+            format={(value) => formatPrice(value, quote.currency)}
+            className="min-w-0 flex-1 truncate text-white/90"
+          />
+          <AnimatedNumber
+            value={quote.changePct}
+            format={formatSignedPercent}
+            className={cn("w-16 shrink-0 text-right transition-colors duration-200", up ? "text-green-300" : "text-red-300")}
+          />
+          <Sparkline values={quote.points} up={up} label={`${symbol} ${quote.range} price graph`} />
+        </span>
       ) : (
-        <span className="flex-1 text-white/50">{quote === null ? "Loading..." : "Unavailable"}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2" role="status" aria-label={`Loading ${symbol}`}>
+          <Skeleton className="h-3 flex-1" />
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-5 w-16" />
+        </span>
       )}
       <button
         type="button"
@@ -138,7 +149,7 @@ export function StocksTab() {
           <ul className="space-y-1">
             {tickers.map((symbol) => (
               <TickerRow
-                key={`${symbol}:${range}`}
+                key={symbol}
                 symbol={symbol}
                 range={range}
                 pinned={pinned === symbol}
