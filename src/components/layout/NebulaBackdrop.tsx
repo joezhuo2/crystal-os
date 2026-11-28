@@ -87,6 +87,8 @@ function Nebula({ theme, onFail }: { theme: NebulaTheme; onFail: () => void }) {
     // Time advances by the swirl speed, so changing speed never jumps.
     let clock = 0;
     let lastNow = performance.now();
+    let colorsFor: string[] | null = null;
+    let rgb: [number, number, number][] = [];
 
     const initGl = () => {
       gl = canvas.getContext("webgl", { antialias: false, premultipliedAlpha: false });
@@ -140,7 +142,11 @@ function Nebula({ theme, onFail }: { theme: NebulaTheme; onFail: () => void }) {
 
     const draw = () => {
       if (!gl || !program || gl.isContextLost()) return;
-      const [a, b, c] = themeRef.current.colors.map(hexToRgb);
+      if (colorsFor !== themeRef.current.colors) {
+        colorsFor = themeRef.current.colors;
+        rgb = colorsFor.map(hexToRgb);
+      }
+      const [a, b, c] = rgb;
       gl.uniform2f(uniforms.uRes, canvas.width, canvas.height);
       gl.uniform1f(uniforms.uTime, clock);
       gl.uniform3fv(uniforms.uA, a);

@@ -137,6 +137,7 @@ export default function ObsidianBackdrop() {
     // reader, the note list and every other scroller on the page.
     let scrollTimer = 0;
     const onScroll = () => {
+      if (!scrollTimer && !activeRef.current) return;
       if (!scrollTimer) root.toggleAttribute("data-scrolling", true);
       clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => {

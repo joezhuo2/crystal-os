@@ -41,6 +41,22 @@ const IMAGES: Record<BackdropImage, string> = {
 const baked = new Map<string, Promise<string>>();
 /** Bakes that have finished, and decoded, so a remount can show them at once. */
 const ready = new Map<string, string>();
+/** The bake each image and place shows now, so one replaced by new settings can be freed. */
+const shown = new Map<string, string>();
+
+function retire(slot: string, key: string) {
+  const old = shown.get(slot);
+  shown.set(slot, key);
+  if (!old || old === key || [...shown.values()].includes(old)) return;
+  const url = baked.get(old);
+  baked.delete(old);
+  ready.delete(old);
+  const src = old.slice(0, old.lastIndexOf(":"));
+  void url?.then((u) => {
+    if (ready.get(old) === u) ready.delete(old);
+    if (u !== src) URL.revokeObjectURL(u);
+  });
+}
 
 /** Decodes `url` off the main thread, so the first paint that uses it doesn't. */
 function decoded(url: string): Promise<string> {
@@ -99,12 +115,13 @@ export function useImageBackdrop(image: BackdropImage, place: BackdropPlace): { 
     setState(current);
   }
   useEffect(() => {
+    retire(`${image}:${place}`, key);
     if (ready.has(key)) return;
     let live = true;
     bake(src, amount).then((u) => live && setState({ key, url: u }));
     return () => {
       live = false;
     };
-  }, [key, src, amount]);
+  }, [key, src, amount, image, place]);
   return { url: current.url, opacity: opacity / 100 };
 }
