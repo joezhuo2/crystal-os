@@ -83,6 +83,8 @@
     "allow-setup-env-status",
     "allow-setup-write-env",
     "allow-island-enabled",
-    "allow-island-set-enabled"
+    "allow-island-set-enabled",
+    "allow-island-claude",
+    "allow-island-claude-hooks"
   ]
 }

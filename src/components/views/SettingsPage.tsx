@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { islandApi } from "@/modules/island/api";
-import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
+import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -882,27 +882,6 @@ function CourierAiSettings() {
   );
 }
 
-function IslandRow() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  useEffect(() => {
-    islandApi.enabled().then(setEnabled, () => setEnabled(null));
-  }, []);
-  if (enabled === null) return null;
-  const change = (on: boolean) =>
-    islandApi.setEnabled(on).then(
-      () => setEnabled(on),
-      (err) => toast.error("Could not change the dynamic island", { description: String(err) }),
-    );
-  return (
-    <Row
-      title="Dynamic island"
-      description="A small pill at the top of your screen with system stats, Claude status, and a focus timer. Hover it to open."
-    >
-      <Switch checked={enabled} onCheckedChange={change} />
-    </Row>
-  );
-}
-
 export default function SettingsPage() {
   const desktop = isDesktop();
   const hotkeys = useGlobalHotkeys();
@@ -1066,8 +1045,13 @@ export default function SettingsPage() {
             >
               <Switch checked={hotkeys.launchAtLogin} onCheckedChange={hotkeys.setLaunchAtLogin} />
             </Row>
-            {desktop && <IslandRow />}
             <SetupKeysRow />
+          </Section>
+        )}
+
+        {desktop && (
+          <Section id="island" icon={PanelTop} title="Dynamic island">
+            <IslandSettingsSection Row={Row} />
           </Section>
         )}
 
