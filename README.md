@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1929%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.20.2-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.0-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal productivity dashboard built with React, TypeScript, your Google Calendar, and your Obsidian vault. Your data stays on your device. Tasks, calendar, finances, weather, a Pomodoro timer, and a searchable read/write view of your notes — all behind one glassmorphic interface and one command palette.
 
 <p align="center"><img src="docs/images/crystal-os-tour.gif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory (courses, topics and a review card), The Archive, The Portal and Settings" width="840"></p>
 
-Current release: **v0.20.2** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.0** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick Start](#-quick-start) • [Customization](#-customization) • [Deployment](#-deployment) • [License](#-license)
 
@@ -36,9 +36,10 @@ Current release: **v0.20.2** — see [CHANGELOG.md](CHANGELOG.md) for release hi
 | **🌀 The Portal** | Discord, Instagram, and any other https web app as signed-in pages inside Crystal OS: its own app navbar, per-app sessions, unread badges (hidden while a Pomodoro focus phase is running), and a warm black hole behind glass (desktop; the web build opens apps in new tabs) |
 | **📝 Quick Add** | Append a timestamped, tagged capture to any vault note without leaving the dashboard |
 | **🎮 The Arcade** | Daily games (Wordle, Connections, Contexto, Krillion, or any https address) as pages inside Crystal OS. Clicking a game's **Share** button saves the day's result; each game shows its streak, today's and yesterday's score, the 7-day average against the week before, and the last 7 days (desktop; the web build opens games in new tabs, and **Log clipboard** saves a copied result) |
-| **⏱️ Pomodoro** | Customizable focus/break intervals, session tracking, audio notifications, and tray controls (Tasks view). Click the time while paused and type minutes (`40`, then Enter, for 40 minutes). Reset (no hover text) during a break skips it and goes back to a fresh focus. On The Engine, **P** pauses or continues the timer and **R** resets it (rebindable in **Settings → In-app shortcuts**). A **Focusing on** picker under Start/Reset links the timer to an open task, by search or by dragging a card from The Engine onto it, and focus time is logged to that task. Focus mode also mutes The Portal while a focus phase runs. See [Pomodoro and tasks](#-pomodoro-and-tasks) |
+| **⏱️ Pomodoro** | Customizable focus/break intervals, session tracking, audio notifications, and a countdown in the tray tooltip (Tasks view). Click the time while paused and type minutes (`40`, then Enter, for 40 minutes). Reset (no hover text) during a break skips it and goes back to a fresh focus. On The Engine, **P** pauses or continues the timer and **R** resets it (rebindable in **Settings → In-app shortcuts**). A **Focusing on** picker under Start/Reset links the timer to an open task, by search or by dragging a card from The Engine onto it, and focus time is logged to that task. Focus mode also mutes The Portal while a focus phase runs. See [Pomodoro and tasks](#-pomodoro-and-tasks) |
 | **🔔 Notifications** | Desktop toasts before a task is due (from the start of its day or a set number of minutes ahead, once or on every launch), when a task reaches its end time, before each timed calendar event (30 minutes by default, set in Settings; with **Pulse**, 10 minutes before it is time to leave for an event with a location), when a Pomodoro focus or break runs out, when a Portal app's unread count goes up while Crystal OS is not focused or you are in another Portal app (per app, from its right-click menu), when an Orbit review is ready, and when a habit is not ticked by its reminder time. A switch per kind, a Do Not Disturb switch and a daily Do Not Disturb schedule in **Settings → Notifications**. See [Notifications](#-notifications) |
-| **🖥️ Desktop shell** | Native Tauri window with PowerShell terminal, tray (Pomodoro + Quick Add), always-on global hotkeys, and launch-at-login — the web build is unaffected |
+| **🖥️ Desktop shell** | Native Tauri window with PowerShell terminal, tray, always-on global hotkeys, and launch-at-login — the web build is unaffected |
+| **🏝️ Dynamic island** | An optional pill at the top of the screen (desktop, off by default) with CPU, RAM and GPU rings, the focus timer, Claude Code status and a pinned stock. Hover it to open tabs for Home, Claude, System, Stocks, Focus and Notes. See [Dynamic island](#dynamic-island) |
 | **⚙️ Settings** | Dedicated sidebar page for every preference: hotkeys, launch at login, notifications, vault folder, Nebula keys, models and look, and downloading or building an installer. A search box (Ctrl+F) hides sections that don't match and unfolds the ones that do. **In-app shortcuts** lists every single-key shortcut by page, plus, on the web, **Open search bar** under General (Ctrl+K by default; on desktop the one search shortcut is under **Keyboard shortcuts**); click one to record a new key (Esc cancels), with a warning if another action on that page or a general one already uses it, a Reset per row and a **Reset all**. Shortcuts are single keys and are ignored while you type or a dialog is open; rebinds are saved in localStorage (`crystal-os-keymap`). Click a section's header to fold it away (remembered on this device); switches and sliders glide instead of snapping. **Diagnostics** copies recent errors (unhandled rejections, uncaught errors, failed Supabase saves) with the app version for a bug report; on desktop they are also logged to `diagnostics.log`. The page sits on a rose-and-indigo black hole tearing a star apart, with dark rose glass panels, pink highlights in place of the green accent (menus and switches too), a rose sidebar and Crystal logo, and a matching search bar |
 | **📦 Packages** | **Settings → Packages** installs or uninstalls each section (The Orbit, The Engine, The Horizon, The Vault, The Ledger, The Atmosphere, The Archive, The Nebula, The Portal, The Arcade, Terminal). An uninstalled section leaves the sidebar, the phone bar, Home, the search bar and Settings, and its background work (notifications, auto-export, vault live updates, Quick Add) stops; its data is kept, so installing it again brings everything back. The Pulse and Settings are built in; the choice is saved per device. Each section lives in `src/modules/<id>/` with a `manifest.ts` |
 | **⌨️ Command Palette** | Global search over tasks, transactions, Courier mail (by subject, sender, company or preview; picking one opens the email), Horizon events (by title, location or description, 30 days back to 90 days ahead; picking one opens it), vault note bodies, Nebula chats (by title or message text, with the matching line; picking one opens it in The Nebula, desktop), the active Nebula project's saved prompts (picking one opens The Nebula with it in the composer) and Settings sections (picking one scrolls to it and unfolds it), plus natural-language `add` / `log` commands and quick actions for a new capture or a new calendar event. With nothing typed it shows a line saying what you can search for, then your 8 most recently opened tasks, notes and events to reopen in one step, then Vault (Quick Add) |
@@ -375,7 +376,7 @@ src-tauri/
 │   ├── lib.rs                  # App setup: plugins, tray, hotkeys, command registration
 │   ├── window.rs               # Show/hide-to-tray close behaviour
 │   ├── tray.rs                 # System tray menu + Pomodoro status updates
-│   ├── hotkey.rs               # RegisterHotKey bindings (Alt+Space, Alt+Shift+Space, Alt+Shift+H, Alt+Shift+D, Alt+Shift+C)
+│   ├── hotkey.rs               # RegisterHotKey bindings (Alt+Space, Alt+Shift+Space, Alt+Shift+H, Alt+Shift+D, Alt+Shift+C, Alt+Shift+I)
 │   ├── autostart.rs            # Launch-at-login (--hidden) registration
 │   ├── settings.rs             # settings.json read/write (hotkeys, vaultPath, launchAtLogin, installerSourceDir)
 │   ├── vault.rs                # Native vault I/O: list/read/write/status/watch
@@ -528,7 +529,7 @@ Crystal OS shows native toasts (Windows notifications on desktop through `tauri-
 - **Task due times.** When an open task reaches its end time ("Due now: File taxes", with the priority if it is high or urgent), including each occurrence of a repeating task. A due time is still announced up to 10 minutes late, so a sleeping timer or opening the app just after it does not lose it.
 - **Task reminders.** A heads-up before an open task is due, ahead of its "Due now" toast. **Remind tasks** picks **At the start of the day** (every open task ending today, untimed ones too, until its end time: "Due today: File taxes") or **Minutes before** (timed tasks within **Remind before tasks** of their end time, 30 by default, 1 to 1440, across midnight too: "Due soon: File taxes", "Due at 5:00 PM, in 20 min"). **Show task reminders** picks **On one launch** (once per task and day) or **On every launch** (again each time Crystal OS starts while the reminder still applies). While Do Not Disturb is on nothing is shown or recorded, so a reminder still due appears once it is turned off. Completed and snoozed tasks stay quiet.
 - **Calendar reminders.** Before each timed event in the Google calendar picked in The Horizon: 30 minutes by default, 0 (as it starts) to 1440. Opening the app inside that window still reminds, with the time actually left ("In 8 min, at 3:00 PM · Main St"). All-day events get none. **Pulse reminders** (on by default) time the drive from where you are now to the location of each event in the next 6 hours, and remind 10 minutes before it is time to leave instead ("In 55 min, at 3:00 PM · Leave by 2:15 PM (45 min drive) · Main St"). The address is found with OpenStreetMap Nominatim and the drive timed with the public OSRM server, every 30 minutes; meeting links, places that cannot be found and a refused location fall back to the default lead. The next 50 hours of events are fetched every 10 minutes, also while the window is hidden in the tray; on desktop nothing is fetched until the calendar has been connected once, so the sidecar is not started for nothing.
-- **Pomodoro.** When a focus session or a break runs out, from the Tasks page or the tray. Pausing and resetting stay quiet.
+- **Pomodoro.** When a focus session or a break runs out, wherever it was started. Pausing and resetting stay quiet.
 - **Portal messages.** When a Portal app's unread count goes up while Crystal OS is not focused, even if it was left on The Portal, or while you are in a different Portal app (not in the app itself, where a rise is your own send or read; and not while a Pomodoro focus phase is running: see [Pomodoro and tasks](#-pomodoro-and-tasks)) ("Discord: 2 new · 5 unread", or "New activity" for a site that only shows a dot). The count an app opens with is not announced. Only loaded apps report, so an app with **Keep loaded in background** off stays quiet once it closes. Turn it off for one app with **Notify on new messages** in its right-click menu.
 - **Orbit reviews.** When a weekly, monthly or yearly review becomes ready (6 PM on Sunday, the month's last day or December 31), or the next time the app opens if it was closed then and the review has not been opened. Each review is announced once, as an in-app toast ("Weekly review ready", with the period) whose **Open** goes to The Orbit on that review, plus a native notification while Crystal OS is not focused. Reviews ready together, such as a week and a month ending the same Sunday, share one toast ("Weekly and monthly reviews ready"). While the switch or Do Not Disturb is off, nothing is announced or recorded, so a review still unopened is announced once they allow it again. Announced periods are kept in `localStorage` (`crystal-os-orbit-notified`).
 - **Budget alerts.** When a category reaches 80% of its monthly budget in The Vault, and again when it is used up, once each per month.
@@ -791,7 +792,7 @@ The sidecar reads its server-side settings from the app config directory:
 - **Look.** A warm black hole (cream photon ring, peach and dusty-rose disk) sits blurred behind the page, and the app sits in a glass bezel with a soft peach glow. The navbar, sidebar, dialogs and the Home box take the same cream, peach and rose palette. There is no theme setting.
 - **Keyboard shortcuts (desktop).** While a Portal app is on screen: **Ctrl+Tab** cycles to the next app, **Ctrl+Shift+Tab** cycles to the previous one, **Ctrl+W** opens the Remove confirmation, and **Ctrl+R** reloads the active app. They also work while you are typing inside an app page (Windows): the app's webview catches them before the page does. In Crystal OS's own UI they are disabled while a dialog is open or the focus is inside a text field. `Ctrl+R` prevents Tauri's default full-page reload, which would otherwise drop you to the Home tab.
 - **Web build.** Browsers refuse to embed these sites in another page, so there the Portal keeps your app list and opens each app in a new tab.
-- The app pages draw above Crystal OS's own UI, so menus and dialogs (such as the pill right-click menu or tray **Quick Add**) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Crystal OS commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
+- The app pages draw above Crystal OS's own UI, so menus and dialogs (such as the pill right-click menu or the Quick Add dialog) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Crystal OS commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
 
 **Performance.** **Settings → Performance** has a master switch, five switches that can each be set alone, four more options, and a Portal setting. All apply at once and are saved in `localStorage`.
 
@@ -809,13 +810,14 @@ The sidecar reads its server-side settings from the app config directory:
 
 Whatever the switches say, hiding the window to the tray or minimising it now stops the backdrop animation loops, freezes CSS animations, and pauses polling (weather refresh, calendar and vault refetches); stale data refetches when the window comes back. Closing the window with its **×** now goes through the same path as the tray and hotkey, so it also trims memory.
 
-**Global hotkeys.** Four combos work from any app:
+**Global hotkeys.** Six combos work from any app:
 
 - `Alt+Space` shows Crystal OS; press it again while the app is in front to hide it, including while you are typing in a Portal app. It does not touch the search bar. Saved as `globalShortcut`.
 - `Alt+Shift+Space` shows Crystal OS and opens the search bar over the current page. Saved as `paletteShortcut`.
 - `Alt+Shift+H` shows Crystal OS if it is hidden and opens the Home page; if the window is already open it just switches to Home, from any tab. Saved as `homeShortcut`.
 - `Alt+Shift+D` turns Do Not Disturb on or off without showing Crystal OS. A toast confirms it while the window is focused; from another app a desktop notification does, even as DND turns on. Saved as `dndShortcut`.
 - `Alt+Shift+C` opens the **command box**: a one-line box over whichever app is in front, without showing Crystal OS. `task buy milk` adds a task for today, `focus 25` starts a 25-minute focus (`focus` alone uses the current length), and anything else (or `note …`) is appended to `Inbox.md` in the vault. Enter runs it and the box says what happened; Esc, or clicking away, closes it. Crystal OS has to be running and signed in. Saved as `commandShortcut`.
+- `Alt+Shift+I` hides the dynamic island, or brings it back, without taking focus from the app you are in. It does nothing while the island is turned off, and a hidden island comes back the next time Crystal OS starts. Saved as `islandShortcut`.
 
 Change any of them with **Change** in Settings. All are saved in `%APPDATA%\com.crystalos.desktop\settings.json`, and no two can share a combo. If another app already owns one, Crystal OS still starts and shows a toast.
 
@@ -830,11 +832,26 @@ Change any of them with **Change** in Settings. All are saved in `%APPDATA%\com.
 **Tray.** Crystal OS adds a gem icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
 
 - **Show / Hide Crystal OS**
-- **Pomodoro** — a live status row (`Focus 24:12`), **Start**/**Pause**, and **Reset**. The tray tooltip shows the same countdown.
-- **Quick Add…** — shows the window and opens the Quick Add dialog.
+- **Show / Hide dynamic island** — the same as `Alt+Shift+I`.
+- **Settings** — shows the window on the Settings page.
+- **Toggle privacy mode**, the update status and **Check for updates**
 - **Quit Crystal OS**
 
-The Pomodoro timer lives in `src/lib/pomodoro.ts`, so it keeps running when you leave the Tasks page and the tray and the on-page timer always agree. It counts down from a wall-clock deadline and wakes once a second, timed for the moment the shown second changes. Tray clicks reach it as Tauri events (`tray://pomodoro`, `tray://quick-add`) handled in `src/lib/tray.ts`, which reports every visible change back to Rust (`update_tray_pomodoro` in `src-tauri/src/tray.rs`).
+The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomodoro.ts`, so it keeps running when you leave the Tasks page and the tooltip and the on-page timer always agree. It counts down from a wall-clock deadline and wakes once a second, timed for the moment the shown second changes. `src/lib/tray.ts` reports every visible change to Rust (`update_tray_pomodoro` in `src-tauri/src/tray.rs`).
+
+### Dynamic island
+
+An optional second window (desktop): a small pill at the top centre of the primary screen that stays above other apps. Turn it on in **Settings → Dynamic island**, where each pill item, tab, warning and sound has its own switch. It is off by default.
+
+- **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it.
+- **Home.** A row of icons opens any installed page in Crystal OS. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
+- **Claude.** One card per Claude Code session: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`).
+- **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search.
+- **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill.
+- **Focus.** The Pomodoro timer: click the time while paused to type minutes, search for the task it counts toward, and start, reset or skip.
+- **Notes.** Append a tagged note to a vault file.
+
+The island window cannot read the main window's data, so the main window sends it snapshots and runs its actions (`src/modules/island/bridge.tsx`). The Rust side is in `src-tauri/src/island/`. It does not hide for fullscreen apps; use `Alt+Shift+I`.
 
 **Vault.** The desktop app reads your Obsidian vault natively; it does not use `OBSIDIAN_VAULT_PATH` or the sidecar's `/api/obsidian` routes. On first launch, The Archive shows **Choose vault folder**, which opens the system folder picker. The choice is saved as `vaultPath` in `settings.json`; change it later with **Change folder** in Settings.
 
