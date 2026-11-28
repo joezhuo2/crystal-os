@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composeNote, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
 
 describe("parseNoteFile", () => {
   it("trims and adds .md", () => {
@@ -63,5 +63,20 @@ describe("selectUpcoming", () => {
     expect(selectUpcoming([ev("run", iso(9), iso(11))], [], now).map((i) => i.id)).toEqual(["run"]);
     const many = Array.from({ length: 10 }, (_, i) => ev(`e${i}`, iso(11, i), iso(12)));
     expect(selectUpcoming(many, [], now)).toHaveLength(6);
+  });
+});
+
+describe("focusTasks", () => {
+  it("lists open tasks by id and name", () => {
+    const tasks = [
+      { id: "a", name: "Write report", completed: false },
+      { id: "b", name: "Done already", completed: true },
+      { id: "c", name: "Email", completed: false },
+    ];
+    expect(focusTasks(tasks)).toEqual([
+      { id: "a", title: "Write report" },
+      { id: "c", title: "Email" },
+    ]);
+    expect(focusTasks(tasks, 1)).toHaveLength(1);
   });
 });

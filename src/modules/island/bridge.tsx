@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTasks } from "@/contexts/AppContext";
 import { calendarEventsQuery, calendarWasConnected, useCalendarStatus } from "@/hooks/useGoogleCalendar";
 import { usePomodoro } from "@/hooks/usePomodoro";
-import { useVaultStatus } from "@/hooks/useVault";
+import { useVaultNotes, useVaultStatus } from "@/hooks/useVault";
 import { db } from "@/lib/localDb";
 import { isDesktop, usesSidecar } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
@@ -15,7 +15,7 @@ import {
   ISLAND_REQUEST_EVENT,
   ISLAND_SNAPSHOT_EVENT,
 } from "./api";
-import { composeNote, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
 import type { IslandAction, IslandNoteResult, IslandSnapshot } from "./types";
 
 const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
@@ -102,6 +102,10 @@ function Bridge() {
       }),
     [queryClient],
   );
+  const [wantTags, setWantTags] = useState(false);
+  const notes = useVaultNotes({}, wantTags && vaultReady);
+  const noteTags = useMemo(() => (notes.data?.allTags ?? []).slice(0, 12), [notes.data]);
+  const focusList = useMemo(() => focusTasks(tasks), [tasks]);
   const focusSeconds = focus.data?.seconds ?? 0;
   const focusSessions = focus.data?.sessions ?? 0;
 
@@ -111,6 +115,8 @@ function Bridge() {
     focusTodaySessions: focusSessions,
     upcoming,
     vaultReady,
+    tasks: focusList,
+    noteTags,
   };
   const latest = useRef(snapshot);
   latest.current = snapshot;
@@ -119,7 +125,7 @@ function Bridge() {
 
   useEffect(() => {
     emitRef.current?.();
-  }, [timer, upcoming, vaultReady, focusSeconds, focusSessions]);
+  }, [timer, upcoming, vaultReady, focusSeconds, focusSessions, focusList, noteTags]);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,6 +144,12 @@ function Bridge() {
             else if (action.op === "pause") pomodoro.pause();
             else if (action.op === "skip") pomodoro.skip();
             else pomodoro.reset();
+          } else if (action.type === "pomodoro-duration") {
+            pomodoro.setDuration(action.seconds);
+          } else if (action.type === "pomodoro-task") {
+            pomodoro.setTask(action.task);
+          } else if (action.type === "note-tags") {
+            setWantTags(true);
           } else if (action.type === "note") {
             void writeNote(action).then((result) => {
               if (result.ok) void queryClient.invalidateQueries({ queryKey: ["vault"] });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { formatClock } from "@/lib/pomodoro";
 import { useIslandData, type IslandData } from "./data";
+import { formatSignedPercent } from "./format";
 import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "./hooks";
 import { diffMoments } from "./momentsWatch";
 import { pushMoments } from "./moments";
@@ -36,17 +38,16 @@ function useLiveMoment(): string | null {
 function Ticker() {
   const [symbol] = useStored<string | null>(PINNED_TICKER_KEY, null);
   const [range] = useStored<QuoteRange>(QUOTE_RANGE_KEY, "1d");
-  const quote = useQuote(symbol, range);
+  const { quote, stale } = useQuote(symbol, range);
   if (!symbol || !quote) return null;
   const up = quote.changePct >= 0;
   return (
-    <span
-      className={`text-xs font-medium tabular-nums ${up ? "text-emerald-400" : "text-red-400"}`}
+    <AnimatedNumber
+      value={quote.changePct}
+      format={formatSignedPercent}
+      className={`text-xs font-medium transition-[color,opacity] duration-200 ${up ? "text-emerald-400" : "text-red-400"} ${stale ? "opacity-50" : ""}`}
       aria-label={`${symbol} ${up ? "up" : "down"} ${Math.abs(quote.changePct).toFixed(2)} percent`}
-    >
-      {up ? "+" : ""}
-      {quote.changePct.toFixed(2)}%
-    </span>
+    />
   );
 }
 
@@ -60,6 +61,10 @@ export function Pill() {
   const waiting = sessions.filter((s) => s.status === "approval").length;
   const pomodoro = snapshot?.pomodoro;
   const amber = STATUS_COLOR.approval;
+  const timerShown =
+    show.timer &&
+    pomodoro !== undefined &&
+    (pomodoro.running || pomodoro.remaining < (pomodoro.phase === "focus" ? pomodoro.workDuration : pomodoro.breakDuration));
 
   const needsYou = waiting > 0 && show.orb;
 
@@ -72,8 +77,11 @@ export function Pill() {
         </span>
       ) : (
         <>
-          {show.timer && pomodoro?.running && (
-            <span className="text-xs font-medium tabular-nums" aria-label={`Focus timer ${formatClock(pomodoro.remaining)}`}>
+          {timerShown && (
+            <span
+              className={`text-xs font-medium tabular-nums ${pomodoro.running ? "" : "text-white/50"}`}
+              aria-label={`Focus timer ${formatClock(pomodoro.remaining)}${pomodoro.running ? "" : ", paused"}`}
+            >
               {formatClock(pomodoro.remaining)}
             </span>
           )}

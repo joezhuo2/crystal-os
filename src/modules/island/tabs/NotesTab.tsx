@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,11 @@ export function NotesTab() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const ready = snapshot?.vaultReady === true;
+  useEffect(() => void sendIslandAction({ type: "note-tags" }).catch(() => undefined), []);
+  const draftTag = tagDraft.replace(/^#/, "").toLowerCase();
+  const suggestions = (snapshot?.noteTags ?? [])
+    .filter((t) => !tags.some((chosen) => chosen.toLowerCase() === t.toLowerCase()) && (!draftTag || t.toLowerCase().includes(draftTag)))
+    .slice(0, 8);
   const addTags = (raw: string) => {
     const next = splitTags(raw);
     if (next.length) setTags((current) => [...new Set([...current, ...next])]);
@@ -88,8 +93,7 @@ export function NotesTab() {
   };
 
   return (
-    <div className="min-w-0">
-      <div className="space-y-2 p-1 pr-3 text-xs text-white">
+      <div className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
         {!ready && <p className="text-amber-300">{snapshot ? "Set up a vault in the main window to save notes." : "Waiting for the app..."}</p>}
 
         <div className="space-y-1">
@@ -135,9 +139,25 @@ export function NotesTab() {
               className="min-w-16 flex-1 bg-transparent py-0.5 outline-none placeholder:text-white/40"
             />
           </div>
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap gap-1" aria-label="Suggested tags">
+              {suggestions.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  disabled={!ready}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => addTags(tag)}
+                  className="rounded-full bg-white/5 px-2 py-0.5 text-white/60 outline-none transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="space-y-1">
+        <div className="flex min-h-0 flex-1 flex-col gap-1">
           <label htmlFor="island-note-text" className="text-white/70">
             Note
           </label>
@@ -148,7 +168,7 @@ export function NotesTab() {
             onKeyDown={onTextKey}
             disabled={!ready}
             placeholder="Write something (Ctrl+Enter to save)"
-            className="min-h-[72px] bg-white/5 text-xs"
+            className="min-h-[56px] flex-1 resize-none bg-white/5 text-xs"
           />
         </div>
 
@@ -163,6 +183,5 @@ export function NotesTab() {
           )}
         </div>
       </div>
-    </div>
   );
 }

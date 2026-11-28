@@ -4,7 +4,14 @@ import { taskEndsOnDate } from "@/lib/notifications";
 import { awakeTasks } from "@/lib/snooze";
 import { toLocalDateStr } from "@/lib/utils";
 import { normalizeTags } from "@/lib/vaultCore";
-import type { IslandUpcoming } from "./types";
+import type { IslandFocusTask, IslandUpcoming } from "./types";
+
+export function focusTasks(tasks: Pick<Task, "id" | "name" | "completed">[], limit = 40): IslandFocusTask[] {
+  return tasks
+    .filter((t) => !t.completed)
+    .slice(0, limit)
+    .map((t) => ({ id: t.id, title: t.name }));
+}
 
 export const UPCOMING_LIMIT = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
