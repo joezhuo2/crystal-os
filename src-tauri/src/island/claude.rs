@@ -96,12 +96,54 @@ struct HookEvent {
   error_details: Value,
   #[serde(default)]
   is_interrupt: bool,
+  #[serde(default)]
+  transcript_path: String,
 }
 
 struct Tracked {
   session: IslandSession,
   pending_tasks: Vec<(String, String)>,
   files: BTreeSet<String>,
+  transcript: Option<PathBuf>,
+  transcript_seen: Option<(u64, Option<SystemTime>)>,
+}
+
+const TRANSCRIPT_TAIL: u64 = 262_144;
+
+fn allowed_transcript(config: &std::path::Path, raw: &str) -> Option<PathBuf> {
+  if raw.is_empty() || raw.len() > 1024 {
+    return None;
+  }
+  let path = PathBuf::from(raw).canonicalize().ok()?;
+  let projects = config.join("projects").canonicalize().ok()?;
+  (path.starts_with(projects) && path.extension().is_some_and(|e| e == "jsonl") && path.is_file()).then_some(path)
+}
+
+fn tokens_in(line: &str) -> Option<(u64, bool)> {
+  let value: Value = serde_json::from_str(line).ok()?;
+  if value.get("type")?.as_str()? != "assistant" || value.get("isSidechain").and_then(Value::as_bool) == Some(true) {
+    return None;
+  }
+  let message = value.get("message")?;
+  let usage = message.get("usage")?;
+  let sum: u64 = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
+    .iter()
+    .filter_map(|k| usage.get(*k).and_then(Value::as_u64))
+    .sum();
+  let large = message.get("model").and_then(Value::as_str).is_some_and(|m| m.contains("-5-"));
+  (sum > 0).then_some((sum, large))
+}
+
+fn transcript_pct(path: &std::path::Path) -> Option<f32> {
+  use std::io::{Seek, SeekFrom};
+  let mut file = fs::File::open(path).ok()?;
+  let length = file.metadata().ok()?.len();
+  file.seek(SeekFrom::Start(length.saturating_sub(TRANSCRIPT_TAIL))).ok()?;
+  let mut tail = Vec::new();
+  file.take(TRANSCRIPT_TAIL).read_to_end(&mut tail).ok()?;
+  let (tokens, large) = String::from_utf8_lossy(&tail).lines().rev().find_map(tokens_in)?;
+  let window = if large || tokens > 200_000 { 1_000_000.0 } else { 200_000.0 };
+  Some((tokens as f32 * 100.0 / window).clamp(0.0, 100.0))
 }
 
 #[derive(Default)]
@@ -134,6 +176,25 @@ fn error_text(event: &HookEvent) -> String {
 }
 
 impl Tracked {
+  fn refresh_context(&mut self, config: &std::path::Path, raw: &str) {
+    if let Some(path) = allowed_transcript(config, raw) {
+      if self.transcript.as_ref() != Some(&path) {
+        self.transcript = Some(path);
+        self.transcript_seen = None;
+      }
+    }
+    let Some(path) = &self.transcript else { return };
+    let Ok(meta) = fs::metadata(path) else { return };
+    let seen = (meta.len(), meta.modified().ok());
+    if self.transcript_seen == Some(seen) {
+      return;
+    }
+    if let Some(pct) = transcript_pct(path) {
+      self.session.context_pct = Some(pct);
+      self.transcript_seen = Some(seen);
+    }
+  }
+
   fn set_status(&mut self, status: &str, now: u64) {
     let s = &mut self.session;
     if s.status == status {
@@ -243,8 +304,13 @@ impl Activity {
       },
       pending_tasks: Vec::new(),
       files: BTreeSet::new(),
+      transcript: None,
+      transcript_seen: None,
     });
     t.session.updated_at = now;
+    if !event.transcript_path.is_empty() {
+      t.refresh_context(&config_dir(), &event.transcript_path);
+    }
     match name {
       "UserPromptSubmit" => {
         if t.session.title == "New conversation" {
@@ -652,6 +718,61 @@ mod tests {
     assert_eq!(s.status, "thinking");
     assert!(s.finished_at.is_none() && s.error.is_none());
     assert!(a.apply(HookEvent { session_id: "../x".into(), ..event("Stop") }, 1).is_err());
+  }
+
+  fn tracked() -> Tracked {
+    Tracked { session: IslandSession::default(), pending_tasks: Vec::new(), files: BTreeSet::new(), transcript: None, transcript_seen: None }
+  }
+
+  fn config_with(transcript: &str) -> (tempfile::TempDir, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let projects = dir.path().join("projects").join("p");
+    fs::create_dir_all(&projects).unwrap();
+    let file = projects.join("s.jsonl");
+    fs::write(&file, transcript).unwrap();
+    let raw = file.to_string_lossy().into_owned();
+    (dir, raw)
+  }
+
+  const USAGE: &str = r#"{"type":"assistant","message":{"model":"claude-sonnet-4-5","usage":{"input_tokens":2,"cache_creation_input_tokens":3000,"cache_read_input_tokens":97000}}}"#;
+
+  #[test]
+  fn transcript_tail_becomes_a_percentage() {
+    let sidechain = r#"{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":999999}}}"#;
+    let (dir, raw) = config_with(&format!("{{\"cut\":\n{USAGE}\n{sidechain}\n{{\"type\":\"user\"}}\n"));
+    let mut t = tracked();
+    t.refresh_context(dir.path(), &raw);
+    assert_eq!(t.session.context_pct.map(|p| p.round()), Some(50.0));
+  }
+
+  #[test]
+  fn transcript_outside_projects_is_rejected() {
+    let (dir, _) = config_with(USAGE);
+    let outside = dir.path().join("other.jsonl");
+    fs::write(&outside, USAGE).unwrap();
+    let raw = outside.to_string_lossy().into_owned();
+    assert!(allowed_transcript(dir.path(), &raw).is_none());
+    let text = dir.path().join("projects").join("p").join("s.txt");
+    fs::write(&text, USAGE).unwrap();
+    assert!(allowed_transcript(dir.path(), &text.to_string_lossy()).is_none());
+    let mut t = tracked();
+    t.refresh_context(dir.path(), &raw);
+    assert_eq!(t.session.context_pct, None);
+  }
+
+  #[test]
+  fn malformed_tail_keeps_the_previous_value() {
+    let (dir, raw) = config_with(USAGE);
+    let mut t = tracked();
+    t.refresh_context(dir.path(), &raw);
+    let before = t.session.context_pct;
+    assert!(before.is_some());
+    fs::write(&raw, "{ not json\n\u{0}garbage").unwrap();
+    t.refresh_context(dir.path(), &raw);
+    assert_eq!(t.session.context_pct, before);
+    fs::remove_file(&raw).unwrap();
+    t.refresh_context(dir.path(), &raw);
+    assert_eq!(t.session.context_pct, before);
   }
 
   #[test]
