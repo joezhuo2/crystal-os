@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
+import { useAppActivity } from "@/lib/appActivity";
 import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
 import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
@@ -116,12 +118,16 @@ function readNavOpen(): string[] {
   }
 }
 
-const SearchContext = createContext<{ query: string; report: (id: string, match: boolean) => void; active: string; flash: string | null }>({
+const SearchContext = createContext<{ query: string; report: (id: string, match: boolean) => void; active: string; flash: string | null; still: boolean }>({
   query: "",
   report: () => {},
   active: "",
   flash: null,
+  still: true,
 });
+
+const NAV_EXPAND = { duration: 0.2, ease: "easeOut" } as const;
+const SECTION_ENTER: Keyframe[] = [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }];
 
 function matchesQuery(query: string, ...texts: (string | null | undefined)[]): boolean {
   if (!query) return true;
@@ -129,10 +135,16 @@ function matchesQuery(query: string, ...texts: (string | null | undefined)[]): b
 }
 
 function Section({ id, icon: Icon, title, children }: { id: string; icon: React.ElementType; title: string; children: React.ReactNode }) {
-  const { query, report, active, flash } = useContext(SearchContext);
+  const { query, report, active, flash, still } = useContext(SearchContext);
   const sectionRef = useRef<HTMLElement>(null);
   const [match, setMatch] = useState(true);
   const searching = query.length > 0;
+  const hidden = searching ? !match : active.split("#")[0] !== id;
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!hidden && !still && typeof el?.animate === "function") el.animate(SECTION_ENTER, { duration: 220, easing: "ease-out" });
+  }, [hidden, active, still]);
 
   useLayoutEffect(() => {
     const next = matchesQuery(query, title, sectionRef.current?.textContent);
@@ -143,7 +155,7 @@ function Section({ id, icon: Icon, title, children }: { id: string; icon: React.
   return (
     <section
       ref={sectionRef}
-      hidden={searching ? !match : active.split("#")[0] !== id}
+      hidden={hidden}
       data-settings-section={id}
       data-flash={flash === id || undefined}
       className="glass-card p-6 scroll-mt-4"
@@ -878,8 +890,9 @@ export default function SettingsPage() {
   const [stored, setStored] = useState(() => readStored(SECTION_KEY));
   const active = stored && known(stored) ? stored : (nav[0]?.id ?? "");
   const [navOpen, setNavOpen] = useState(readNavOpen);
+  const { still } = useAppActivity();
   const [flash, setFlash] = useState<string | null>(null);
-  const searchContext = useMemo(() => ({ query, report, active, flash }), [query, report, active, flash]);
+  const searchContext = useMemo(() => ({ query, report, active, flash, still }), [query, report, active, flash, still]);
   const expandNav = useCallback((id: string, open: boolean) =>
     setNavOpen((ids) => {
       if (ids.includes(id) === open) return ids;
@@ -1018,8 +1031,16 @@ export default function SettingsPage() {
                       </button>
                     )}
                   </div>
+                  <AnimatePresence initial={false}>
                   {open && entry.children.length > 0 && (
-                    <ul id={childrenId} className="flex gap-1 md:mt-0.5 md:ml-6 md:flex-col">
+                    <m.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={still ? { duration: 0 } : NAV_EXPAND}
+                      className="overflow-hidden md:ml-5"
+                    >
+                    <ul id={childrenId} className="flex gap-1 p-1 md:flex-col md:pr-0">
                       {entry.children.map((child) => (
                         <li key={child.id}>
                           <button
@@ -1033,7 +1054,9 @@ export default function SettingsPage() {
                         </li>
                       ))}
                     </ul>
+                    </m.div>
                   )}
+                  </AnimatePresence>
                 </li>
               );
             })}

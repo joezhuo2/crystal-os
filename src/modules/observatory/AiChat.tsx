@@ -5,11 +5,14 @@ import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { AiStreamEvent } from "@/lib/ai";
+import { stickBottom } from "@/lib/stickBottom";
 import { parseCitations, type AskSource, type AskTurn } from "./aiAsk";
 import { errorText } from "./errorText";
 import { PROSE } from "./QuestionEditor";
 
-export type ChatRun = (turns: AskTurn[], onEvent: (e: AiStreamEvent) => void, onSources: (sent: AskSource[]) => void, signal: AbortSignal) => Promise<void>;
+const PAINT_MS = 60;
+
+export type ChatRun =(turns: AskTurn[], onEvent: (e: AiStreamEvent) => void, onSources: (sent: AskSource[]) => void, signal: AbortSignal) => Promise<void>;
 
 function Reply({ turn, live, finding, onSource }: { turn: AskTurn; live: boolean; finding: boolean; onSource?: (s: AskSource) => void }) {
   const thinkingNow = live && !turn.text;
@@ -67,20 +70,39 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
   const started = useRef(false);
   const stop = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const [stick] = useState(() => stickBottom());
 
   useEffect(() => () => stop.current?.abort(), []);
 
+  const visibleBox = () => (end.current?.offsetParent ? end.current.closest("section, [role=dialog]") : null);
+
+  useEffect(() => {
+    const box = end.current?.closest("section, [role=dialog]");
+    if (!box) return;
+    const onScroll = () => visibleBox() && stick.scrolled(box);
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => box.removeEventListener("scroll", onScroll);
+  }, [stick]);
+
   useLayoutEffect(() => {
-    const box = end.current?.offsetParent ? end.current.closest("section, [role=dialog]") : null;
-    if (live && box && box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
-  }, [live]);
+    const box = visibleBox();
+    if (live && box) stick.follow(box);
+  }, [live, stick]);
 
   const send = async (text: string) => {
     if (live || !text) return;
     const next: AskTurn[] = [...turns, { role: "user", text }];
     const reply: AskTurn = { role: "assistant", text: "" };
     const ctl = new AbortController();
+    let timer = 0;
+    const paint = () => {
+      timer ||= window.setTimeout(() => {
+        timer = 0;
+        setLive({ ...reply });
+      }, PAINT_MS);
+    };
     stop.current = ctl;
+    stick.reset();
     setTurns(next);
     setDraft("");
     setLive(reply);
@@ -90,11 +112,11 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
         (e) => {
           if (e.type === "done") reply.truncated = e.truncated;
           else reply[e.type] = (reply[e.type] ?? "") + e.text;
-          setLive({ ...reply });
+          paint();
         },
         (sent) => {
           reply.sources = sent;
-          setLive({ ...reply });
+          paint();
         },
         ctl.signal,
       );
@@ -106,6 +128,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
       setDraft(text);
       toast.error("Could not ask the AI", { description: errorText(err) });
     } finally {
+      window.clearTimeout(timer);
       if (!ctl.signal.aborted) setLive(null);
     }
   };

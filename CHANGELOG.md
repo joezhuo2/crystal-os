@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.1] - 2026-11-28 - Math renders correctly in AI answers, the chat scrolls while a reply streams, and Settings animates between sections.
+
+### Added
+
+- **Settings animations.** Sub sections in the Settings navbar slide open and closed, and a section fades in when you switch to it. Both are skipped when reduced motion or **Reduce transitions** is on.
+
+### Fixed
+
+- **Math symbols.** Vector arrows sat inside their letter, subscripts were not lowered and `≠` showed as `/=`. They now render as written.
+- **Multi-line formulas.** A formula block whose `$$` shared a line with the formula turned the rest of the answer into red raw text. It now renders as a formula.
+- **Scrolling while the AI answers.** In the Observatory's AI chat and The Nebula, scrolling during a reply was pulled back to the bottom. The view now follows new text only while you stay at the bottom, and long answers full of math no longer stall scrolling.
+
 ## [v0.21.0] - 2026-11-28 - A dynamic island for system stats, Claude Code, stocks and the focus timer, and a side navbar in Settings.
 
 ### Added

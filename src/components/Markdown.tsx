@@ -56,7 +56,15 @@ export function VaultImage({ path, alt, className, fallback }: { path: string; a
   return url ? <img src={url} alt={alt ?? path} className={className ?? "max-w-full rounded-md bg-white"} /> : <span role="img" aria-label={alt ?? path} className="inline-block h-8" />;
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkVaultEmbeds];
+const DISPLAY_MATH = /(```[\s\S]*?```|`[^`\n]*`)|(^[ \t]*)?\$\$([\s\S]+?)\$\$/gm;
+
+function fenceDisplayMath(text: string) {
+  return text.replace(DISPLAY_MATH, (all: string, code: string | undefined, indent: string | undefined, body: string) =>
+    code || !body.includes("\n") ? all : `${indent ?? "\n"}$$\n${indent ?? ""}${body.trim()}\n${indent ?? ""}$$\n`,
+  );
+}
+
+const REMARK_PLUGINS =[remarkGfm, remarkMath, remarkVaultEmbeds];
 const REHYPE_PLUGINS = [rehypeKatex];
 const urlTransform = (url: string) => (url.startsWith(VAULT) ? url : defaultUrlTransform(url));
 const COMPONENTS: Components = {
@@ -79,7 +87,7 @@ const COMPONENTS: Components = {
 export const Markdown = memo(function Markdown({ children }: { children: string }) {
   return (
     <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
-      {children}
+      {fenceDisplayMath(children)}
     </ReactMarkdown>
   );
 });

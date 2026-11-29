@@ -15,6 +15,16 @@ describe("Markdown", () => {
     expect(container.querySelector(".katex-display")).not.toBeNull();
   });
 
+  it("renders multi-line display math whose $$ share a line with the formula", () => {
+    const text = "Solve:\n$$\\begin{aligned}\na &= b\\\\\nc &= d\n\\end{aligned}$$ This is after.\n\n1. Then\n   $$x\n   = y$$\n\n### (b) Next\n\n```\n$$a\nb$$\n```";
+    const { container } = render(<Markdown>{text}</Markdown>);
+    expect(container.querySelector(".katex-error")).toBeNull();
+    expect(container.querySelectorAll(".katex-display").length).toBe(2);
+    expect(container.querySelector("li .katex-display")).not.toBeNull();
+    expect(screen.getByText("This is after.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "(b) Next" })).toBeInTheDocument();
+  });
+
   it("renders fenced code in a mono pre block", () => {
     const { container } = render(<Markdown>{"```ts\nconst x = 1;\n```"}</Markdown>);
     const pre = container.querySelector("pre");
