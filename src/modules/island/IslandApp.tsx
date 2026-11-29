@@ -130,7 +130,7 @@ function Island() {
         className="island-shell absolute inset-0 flex flex-col bg-[rgba(12,12,18,0.92)] text-white"
         style={{ clipPath: shown ? PANEL_CLIP : PILL_CLIP }}
       >
-        <div className="mx-auto w-[300px] shrink-0 p-0.5">
+        <div className="mx-auto w-[300px] shrink-0 cursor-grab p-0.5" data-tauri-drag-region="deep">
           <Pill />
         </div>
         {open && (

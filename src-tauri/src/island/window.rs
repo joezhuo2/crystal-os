@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{
   AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -16,6 +16,8 @@ const MARKER: &str = "window.__CRYSTAL_ISLAND__ = true;\
   if (!mark()) new MutationObserver(function (_, o) { if (mark()) o.disconnect(); }).observe(document, { childList: true });\
 })();";
 const SETTINGS_KEY: &str = "islandEnabled";
+const POSITION_KEY: &str = "islandPosition";
+const SAVE_AFTER: Duration = Duration::from_millis(500);
 const PILL: (f64, f64) = (300.0, 36.0);
 const PANEL: (f64, f64) = (440.0, 400.0);
 const TOP_MARGIN: f64 = 6.0;
@@ -31,7 +33,25 @@ fn enabled_flag<R: Runtime>(app: &AppHandle<R>) -> bool {
   crate::settings::get_bool(app, SETTINGS_KEY).unwrap_or(false)
 }
 
+fn saved_position<R: Runtime>(window: &WebviewWindow<R>) -> Option<PhysicalPosition<i32>> {
+  let saved = crate::settings::get(window.app_handle(), POSITION_KEY)?;
+  let (x, y) = (saved.get("x")?.as_i64()? as i32, saved.get("y")?.as_i64()? as i32);
+  let monitors = window.available_monitors().ok()?;
+  let pill_x = x + (PANEL.0 / 2.0) as i32;
+  monitors
+    .iter()
+    .any(|m| {
+      let (p, s) = (m.position(), m.size());
+      pill_x >= p.x && pill_x < p.x + s.width as i32 && y >= p.y && y < p.y + s.height as i32
+    })
+    .then(|| PhysicalPosition::new(x, y))
+}
+
 fn place<R: Runtime>(window: &WebviewWindow<R>) {
+  if let Some(position) = saved_position(window) {
+    let _ = window.set_position(position);
+    return;
+  }
   let monitor = window
     .primary_monitor()
     .ok()
@@ -48,7 +68,9 @@ fn place<R: Runtime>(window: &WebviewWindow<R>) {
 
 fn set_expanded<R: Runtime>(window: &WebviewWindow<R>, expanded: bool) {
   EXPANDED_NOW.store(expanded, Ordering::SeqCst);
-  let _ = window.set_ignore_cursor_events(!expanded);
+  if !HIDDEN.load(Ordering::SeqCst) {
+    let _ = window.set_ignore_cursor_events(!expanded);
+  }
 }
 
 fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> bool {
@@ -62,6 +84,8 @@ fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> b
 
 fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   std::thread::spawn(move || {
+    let mut last = window.outer_position().ok();
+    let mut moved_at: Option<Instant> = None;
     while GENERATION.load(Ordering::SeqCst) == generation {
       std::thread::sleep(POLL);
       if HIDDEN.load(Ordering::SeqCst) {
@@ -76,6 +100,16 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
         continue;
       };
       let expanded = EXPANDED_NOW.load(Ordering::SeqCst);
+      if last != Some(origin) {
+        last = Some(origin);
+        moved_at = expanded.then(Instant::now);
+      } else if moved_at.is_some_and(|at| at.elapsed() >= SAVE_AFTER) {
+        moved_at = None;
+        let value = serde_json::json!({ "x": origin.x, "y": origin.y });
+        if let Err(err) = crate::settings::set(window.app_handle(), POSITION_KEY, value) {
+          log::warn!("[island] could not save the position: {err}");
+        }
+      }
       let inside = hit(
         cursor.x - origin.x as f64,
         cursor.y - origin.y as f64,
@@ -96,33 +130,40 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   });
 }
 
+// Both directions bypass tao: it re-applies its own visibility flag on every style change, so a tao
+// hide undone by a raw show is hidden again by the next set_ignore_cursor_events (issue 168).
 #[cfg(windows)]
-fn show_quietly<R: Runtime>(window: &WebviewWindow<R>) {
-  use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+fn show_quietly<R: Runtime>(window: &WebviewWindow<R>, visible: bool) {
+  use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
 
   if let Ok(hwnd) = window.hwnd() {
-    let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+    let _ = unsafe { ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
   }
 }
 
 #[cfg(not(windows))]
-fn show_quietly<R: Runtime>(window: &WebviewWindow<R>) {
-  let _ = window.show();
+fn show_quietly<R: Runtime>(window: &WebviewWindow<R>, visible: bool) {
+  let _ = if visible { window.show() } else { window.hide() };
 }
 
 pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
   let Some(window) = app.get_webview_window(LABEL) else { return };
   if HIDDEN.fetch_xor(true, Ordering::SeqCst) {
-    show_quietly(&window);
+    show_quietly(&window, true);
+    set_expanded(&window, EXPANDED_NOW.load(Ordering::SeqCst));
   } else {
-    let _ = window.hide();
+    if EXPANDED_NOW.load(Ordering::SeqCst) {
+      set_expanded(&window, false);
+      let _ = window.emit(OUT_EVENT, ());
+    }
+    show_quietly(&window, false);
   }
 }
 
 fn create<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = app.get_webview_window(LABEL) {
     HIDDEN.store(false, Ordering::SeqCst);
-    show_quietly(&window);
+    show_quietly(&window, true);
     return;
   }
   let app = app.clone();
