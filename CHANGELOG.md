@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.2] - 2026-11-29 - Steer Claude Code from the island, move the island, and fixes for hiding it, saved stocks and Portal audio.
+
+### Added
+
+- **Open a Claude chat.** Click a session card on the Claude tab, or the orb in the pill, to open that conversation in Claude Desktop.
+- **Answer Claude from the island.** When Claude asks for permission, the Claude tab card and the Home tab show **Allow** and **Deny**. When Claude asks a question, its options show as buttons. The island holds the request for 30 seconds, then Claude's own prompt takes over.
+- **Message Claude from the island.** Type in the card's message field at any time. The message waits and reaches Claude at its next step, or when it finishes, and **Clear** drops queued messages. Existing hook installs are updated when Crystal OS starts.
+- **Move the island.** Hover the island and drag the pill to move it. Its position is remembered.
+
+### Fixed
+
+- **Hiding the island while it was open.** Hiding it with `Alt+Shift+I` or the tray while the panel was open left it unable to come back, apart from a brief flash.
+- **Stocks reset after updates.** The watchlist, pinned ticker and range are now also saved in the app settings and restored if they go missing.
+- **Portal audio pausing.** Spotify and other apps playing audio in the background with **Keep loaded in background** on paused for a few seconds every few minutes. Apps playing audio are no longer trimmed for memory while hidden.
+
 ## [v0.21.1] - 2026-11-28 - Math renders correctly in AI answers, the chat scrolls while a reply streams, and Settings animates between sections.
 
 ### Added
