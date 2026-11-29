@@ -1,5 +1,6 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tauri::{AppHandle, Runtime};
 use std::{
   collections::HashMap,
   sync::{Mutex, OnceLock},
@@ -125,6 +126,41 @@ pub async fn island_quote(symbol: String, range: String) -> Result<IslandQuote, 
   Ok(quote)
 }
 
+const STOCKS_KEY: &str = "islandStocks";
+const MAX_TICKERS: usize = 100;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IslandStocks {
+  pub tickers: Vec<String>,
+  pub pinned_ticker: Option<String>,
+  pub quote_range: Option<String>,
+}
+
+fn clean_stocks(stocks: IslandStocks) -> Result<IslandStocks, String> {
+  if stocks.tickers.len() > MAX_TICKERS {
+    return Err(format!("At most {MAX_TICKERS} tickers"));
+  }
+  let tickers = stocks.tickers.iter().map(|t| valid_symbol(t)).collect::<Result<Vec<_>, _>>()?;
+  let pinned_ticker = stocks.pinned_ticker.as_deref().map(valid_symbol).transpose()?;
+  if let Some(range) = &stocks.quote_range {
+    yahoo_range(range)?;
+  }
+  Ok(IslandStocks { tickers, pinned_ticker, quote_range: stocks.quote_range })
+}
+
+#[tauri::command]
+pub async fn island_stocks<R: Runtime>(app: AppHandle<R>) -> Option<IslandStocks> {
+  crate::settings::get(&app, STOCKS_KEY).and_then(|v| serde_json::from_value(v).ok())
+}
+
+#[tauri::command]
+pub async fn island_set_stocks<R: Runtime>(app: AppHandle<R>, stocks: IslandStocks) -> Result<(), String> {
+  let stocks = clean_stocks(stocks)?;
+  let value = serde_json::to_value(stocks).map_err(|e| e.to_string())?;
+  crate::settings::set(&app, STOCKS_KEY, value)
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -180,5 +216,15 @@ mod tests {
     assert_eq!(yahoo_range("1d").unwrap(), ("1d", "5m"));
     assert!(yahoo_range("1mo").is_err());
     assert!(yahoo_range("").is_err());
+  }
+
+  #[test]
+  fn saved_stocks_are_validated() {
+    let ok = IslandStocks { tickers: vec!["aapl".into()], pinned_ticker: Some("msft".into()), quote_range: Some("5d".into()) };
+    let cleaned = clean_stocks(ok).unwrap();
+    assert_eq!((cleaned.tickers, cleaned.pinned_ticker.as_deref()), (vec!["AAPL".to_string()], Some("MSFT")));
+    assert!(clean_stocks(IslandStocks { tickers: vec!["A/B".into()], ..Default::default() }).is_err());
+    assert!(clean_stocks(IslandStocks { quote_range: Some("9y".into()), ..Default::default() }).is_err());
+    assert!(clean_stocks(IslandStocks { tickers: vec!["A".into(); MAX_TICKERS + 1], ..Default::default() }).is_err());
   }
 }
