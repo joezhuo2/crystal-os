@@ -1,0 +1,131 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { islandApi } from "./api";
+import { toggleAnswer } from "./claudeActions";
+import type { IslandPending, IslandSession } from "./types";
+
+function Decision({ pending, onError }: { pending: IslandPending; onError: (text: string | null) => void }) {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const decide = (allow: boolean, withAnswers?: Record<string, string>) => {
+    setBusy(true);
+    onError(null);
+    islandApi
+      .claudeDecide(pending.id, allow, withAnswers)
+      .catch((e) => onError(String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  if (pending.kind === "permission")
+    return (
+      <div className="island-enter space-y-1.5">
+        <p className="min-w-0 break-words text-white/80">
+          Allow <span className="font-medium text-white">{pending.tool}</span>
+          {pending.detail && <span className="mt-0.5 block line-clamp-3 font-mono text-[11px] text-white/60">{pending.detail}</span>}
+        </p>
+        <div className="flex gap-1.5">
+          <Button size="sm" className="h-7 flex-1 px-3 text-xs" disabled={busy} onClick={() => decide(true)}>
+            Allow
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 flex-1 px-3 text-xs" disabled={busy} onClick={() => decide(false)}>
+            Deny
+          </Button>
+        </div>
+      </div>
+    );
+
+  const complete = pending.questions.every((q) => answers[q.question]);
+  return (
+    <div className="island-enter space-y-2">
+      {pending.questions.map((q) => (
+        <fieldset key={q.question} className="min-w-0 space-y-1">
+          <legend className="break-words text-white/80">{q.question}</legend>
+          <div className="flex flex-wrap gap-1">
+            {q.options.map((label) => {
+              const on = (answers[q.question] ?? "").split(", ").includes(label);
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setAnswers((a) => {
+                      const { [q.question]: current, ...rest } = a;
+                      const next = toggleAnswer(current, label, q.multiSelect);
+                      return next ? { ...rest, [q.question]: next } : rest;
+                    })
+                  }
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70",
+                    on ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+      <Button size="sm" className="h-7 w-full px-3 text-xs" disabled={busy || !complete} onClick={() => decide(true, answers)}>
+        Send answers
+      </Button>
+    </div>
+  );
+}
+
+export function ClaudeControls({ session }: { session: IslandSession }) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    setError(null);
+    islandApi.claudeSend(session.id, text).then(
+      () => setDraft(""),
+      (err) => setError(String(err)),
+    );
+  };
+
+  return (
+    <div className="min-w-0 space-y-1.5">
+      {session.pending && <Decision key={session.pending.id} pending={session.pending} onError={setError} />}
+      <form onSubmit={send} className="flex gap-1.5">
+        <Input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={4000}
+          aria-label={`Message Claude in ${session.project}`}
+          placeholder="Message Claude…"
+          className="h-7 bg-white/5 px-2 text-xs md:text-xs"
+        />
+        <Button type="submit" size="sm" variant="outline" className="h-7 px-3 text-xs" disabled={!draft.trim()}>
+          Send
+        </Button>
+      </form>
+      {session.queued.length > 0 && (
+        <p className="island-enter flex items-center gap-2 text-[11px] text-white/60" role="status">
+          <span className="min-w-0 flex-1 truncate">
+            {session.queued.length} queued · sent at Claude's next step
+          </span>
+          <button
+            type="button"
+            onClick={() => islandApi.claudeUnqueue(session.id).catch(() => undefined)}
+            className="shrink-0 rounded px-1 text-white/70 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            Clear
+          </button>
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="island-enter break-words text-[11px] text-red-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

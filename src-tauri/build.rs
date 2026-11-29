@@ -84,6 +84,12 @@ fn main() {
     "island_set_enabled",
     "island_set_expanded",
     "island_open_tab",
+    "island_stocks",
+    "island_claude_decide",
+    "island_claude_send",
+    "island_claude_unqueue",
+    "island_claude_open",
+    "island_set_stocks",
   ]);
   tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
     .expect("failed to run tauri-build");

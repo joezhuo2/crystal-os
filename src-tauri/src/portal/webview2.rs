@@ -4,12 +4,15 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use tauri::{Emitter, EventTarget, Manager, Runtime, Webview};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-  ICoreWebView2Controller, ICoreWebView2_19, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG, COREWEBVIEW2_KEY_EVENT_KIND,
+  ICoreWebView2Controller, ICoreWebView2_19, ICoreWebView2_8, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG, COREWEBVIEW2_KEY_EVENT_KIND,
   COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
   COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION,
   COREWEBVIEW2_PERMISSION_STATE_ALLOW, COREWEBVIEW2_PHYSICAL_KEY_STATUS,
 };
-use webview2_com::{AcceleratorKeyPressedEventHandler, CapturePreviewCompletedHandler, PermissionRequestedEventHandler};
+use webview2_com::{
+  AcceleratorKeyPressedEventHandler, CapturePreviewCompletedHandler, IsDocumentPlayingAudioChangedEventHandler,
+  PermissionRequestedEventHandler,
+};
 use windows::core::Interface;
 use windows::Win32::Foundation::HGLOBAL;
 use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
@@ -78,6 +81,11 @@ pub fn set_memory_saving<R: Runtime>(webview: &Webview<R>, saving: bool) -> Resu
     .with_webview(move |platform| unsafe {
       let Ok(core) = platform.controller().CoreWebView2() else { return };
       let Ok(core) = core.cast::<ICoreWebView2_19>() else { return };
+      // A low memory target evicts media buffers, which stalls background playback every few minutes (issue 171).
+      let mut playing = windows::core::BOOL::default();
+      if saving && core.IsDocumentPlayingAudio(&mut playing).is_ok() && playing.as_bool() {
+        return;
+      }
       if let Err(err) = core.SetMemoryUsageTargetLevel(level) {
         log::warn!("[portal] could not set the memory level: {err}");
       }
@@ -87,6 +95,29 @@ pub fn set_memory_saving<R: Runtime>(webview: &Webview<R>, saving: bool) -> Resu
 
 fn held(key: VIRTUAL_KEY) -> bool {
   unsafe { GetKeyState(i32::from(key.0)) < 0 }
+}
+
+/// Calls `on_change` on the main thread whenever the page starts or stops playing audio.
+pub fn watch_audio<R: Runtime>(webview: &Webview<R>, on_change: impl Fn(bool) + Send + 'static) -> Result<(), String> {
+  webview
+    .with_webview(move |platform| unsafe {
+      let Ok(core) = platform.controller().CoreWebView2() else { return };
+      let Ok(core) = core.cast::<ICoreWebView2_8>() else { return };
+      let handler = IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |sender, _| {
+        let mut playing = windows::core::BOOL::default();
+        if let Some(sender) = sender.and_then(|s| s.cast::<ICoreWebView2_8>().ok()) {
+          if sender.IsDocumentPlayingAudio(&mut playing).is_ok() {
+            on_change(playing.as_bool());
+          }
+        }
+        Ok(())
+      }));
+      let mut token = 0i64;
+      if let Err(err) = core.add_IsDocumentPlayingAudioChanged(&handler, &mut token) {
+        log::warn!("[portal] could not watch audio: {err}");
+      }
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// Keys pressed inside an app page never reach the main webview, so the

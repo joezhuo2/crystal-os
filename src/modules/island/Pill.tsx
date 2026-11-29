@@ -6,6 +6,7 @@ import { formatSignedPercent } from "./format";
 import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "./hooks";
 import { diffMoments } from "./momentsWatch";
 import { pushMoments } from "./moments";
+import { openClaudeChat } from "./claudeActions";
 import { Orb } from "./Orb";
 import { Rings } from "./Rings";
 import { useIslandSettings } from "./settings";
@@ -102,7 +103,14 @@ export function Pill() {
           className="island-enter relative -mr-1 flex shrink-0 items-center rounded-full px-1 py-0.5 transition-colors duration-200"
           style={needsYou ? { backgroundColor: `${amber}33` } : undefined}
         >
-          <Orb status={live.status} subagents={live.agents.length} />
+          <button
+            type="button"
+            aria-label={`Open the ${live.project} chat`}
+            onClick={() => openClaudeChat(live)}
+            className="inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <Orb status={live.status} subagents={live.agents.length} />
+          </button>
           {needsYou && (
             <span
               className="island-enter absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-black"

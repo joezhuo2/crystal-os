@@ -15,6 +15,7 @@ import {
   ISLAND_REQUEST_EVENT,
   ISLAND_SNAPSHOT_EVENT,
 } from "./api";
+import { restoreStocks } from "./hooks";
 import { composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
 import type { IslandAction, IslandNoteResult, IslandSnapshot } from "./types";
 
@@ -66,6 +67,9 @@ function Bridge() {
   const timer = usePomodoro();
   const vault = useVaultStatus();
   const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    void restoreStocks();
+  }, []);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), TICK_MS);
     return () => window.clearInterval(id);

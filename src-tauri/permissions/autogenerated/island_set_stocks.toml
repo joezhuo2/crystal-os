@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-set-stocks"
+description = "Enables the island_set_stocks command without any pre-configured scope."
+commands.allow = ["island_set_stocks"]
+
+[[permission]]
+identifier = "deny-island-set-stocks"
+description = "Denies the island_set_stocks command without any pre-configured scope."
+commands.deny = ["island_set_stocks"]

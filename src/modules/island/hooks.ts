@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ISLAND_REQUEST_EVENT, ISLAND_SNAPSHOT_EVENT, islandApi } from "./api";
-import type { IslandQuote, IslandSnapshot, QuoteRange } from "./types";
+import type { IslandQuote, IslandSnapshot, IslandStocks, QuoteRange } from "./types";
 
 export function usePolled<T>(
   load: () => Promise<T>,
@@ -88,6 +88,7 @@ export function useStored<T>(key: string, initial: T): [T, (next: T) => void] {
         return;
       }
       window.dispatchEvent(new Event(STORED_EVENT));
+      if (Object.values(STOCK_KEYS).includes(key)) mirrorStocks();
     },
     [key],
   );
@@ -99,6 +100,55 @@ export const ISLAND_TAB_KEY = "island.tab";
 export const TICKERS_KEY = "island.tickers";
 export const PINNED_TICKER_KEY = "island.pinnedTicker";
 export const QUOTE_RANGE_KEY = "island.quoteRange";
+
+const STOCK_KEYS: Record<keyof IslandStocks, string> = {
+  tickers: TICKERS_KEY,
+  pinnedTicker: PINNED_TICKER_KEY,
+  quoteRange: QUOTE_RANGE_KEY,
+};
+
+function readStored(key: string): unknown {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? undefined : JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+// WebView2 localStorage has lost the watchlist across app updates (issue 170), so it is mirrored to settings.json.
+function mirrorStocks() {
+  const tickers = readStored(TICKERS_KEY);
+  const pinned = readStored(PINNED_TICKER_KEY);
+  const range = readStored(QUOTE_RANGE_KEY);
+  islandApi
+    .setStocks({
+      tickers: Array.isArray(tickers) ? tickers : [],
+      pinnedTicker: typeof pinned === "string" ? pinned : null,
+      quoteRange: typeof range === "string" ? (range as QuoteRange) : null,
+    })
+    .catch(() => undefined);
+}
+
+export async function restoreStocks(): Promise<void> {
+  const saved = await islandApi.stocks().catch(() => null);
+  const keys = Object.entries(STOCK_KEYS) as [keyof IslandStocks, string][];
+  if (!saved) {
+    if (keys.some(([, key]) => readStored(key) !== undefined)) mirrorStocks();
+    return;
+  }
+  let restored = false;
+  for (const [field, key] of keys) {
+    if (saved[field] == null || readStored(key) !== undefined) continue;
+    try {
+      localStorage.setItem(key, JSON.stringify(saved[field]));
+      restored = true;
+    } catch {
+      return;
+    }
+  }
+  if (restored) window.dispatchEvent(new Event(STORED_EVENT));
+}
 
 export function useQuote(symbol: string | null, range: QuoteRange): { quote: IslandQuote | null; stale: boolean } {
   const loaded = usePolled(

@@ -12,6 +12,12 @@
     "allow-island-claude-hooks",
     "allow-island-quote",
     "allow-island-set-expanded",
-    "allow-island-open-tab"
+    "allow-island-open-tab",
+    "allow-island-set-stocks",
+    "allow-island-claude-decide",
+    "allow-island-claude-send",
+    "allow-island-claude-unqueue",
+    "allow-island-claude-open",
+    "core:window:allow-start-dragging"
   ]
 }

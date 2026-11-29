@@ -5,6 +5,7 @@ import type {
   IslandQuote,
   IslandStats,
   IslandWarning,
+  IslandStocks,
   QuoteRange,
 } from "./types";
 
@@ -25,11 +26,18 @@ export const islandApi = {
   warnings: () => call<IslandWarning[]>("island_warnings"),
   claude: () => call<IslandClaude>("island_claude"),
   claudeHooks: (install: boolean) => call<void>("island_claude_hooks", { install }),
+  claudeOpen: (session: string) => call<void>("island_claude_open", { session }),
+  claudeDecide: (request: number, allow: boolean, answers?: Record<string, string>) =>
+    call<void>("island_claude_decide", { request, allow, answers: answers ?? null }),
+  claudeSend: (session: string, text: string) => call<void>("island_claude_send", { session, text }),
+  claudeUnqueue: (session: string) => call<void>("island_claude_unqueue", { session }),
   quote: (symbol: string, range: QuoteRange) => call<IslandQuote>("island_quote", { symbol, range }),
   openTab: (tab: string) => call<void>("island_open_tab", { tab }),
   setExpanded: (expanded: boolean) => call<void>("island_set_expanded", { expanded }),
   enabled: () => call<boolean>("island_enabled"),
   setEnabled: (enabled: boolean) => call<void>("island_set_enabled", { enabled }),
+  stocks: () => call<IslandStocks | null>("island_stocks"),
+  setStocks: (stocks: IslandStocks) => call<void>("island_set_stocks", { stocks }),
 };
 
 export async function sendIslandAction(action: IslandAction): Promise<void> {

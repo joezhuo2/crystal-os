@@ -510,6 +510,21 @@ fn create<R: Runtime>(app: &AppHandle<R>, id: &str, home: Url, bounds: Bounds, k
   if let Err(err) = webview2::forward_shortcuts(&webview) {
     log::warn!("[portal] could not forward shortcuts: {err}");
   }
+  #[cfg(windows)]
+  {
+    let (app, label) = (app.clone(), webview.label().to_string());
+    let watched = webview2::watch_audio(&webview, move |playing| {
+      let state = app.state::<PortalState>();
+      if playing {
+        wake(&app, &state, &label);
+      } else if state.shown.lock().unwrap().as_deref() != Some(label.as_str()) {
+        trim_when_idle(&app, &state, &label);
+      }
+    });
+    if let Err(err) = watched {
+      log::warn!("[portal] {err}");
+    }
+  }
   Ok(webview)
 }
 

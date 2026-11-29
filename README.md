@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1929%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.1-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.2-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal productivity dashboard built with React, TypeScript, your Google Calendar, and your Obsidian vault. Your data stays on your device. Tasks, calendar, finances, weather, a Pomodoro timer, and a searchable read/write view of your notes — all behind one glassmorphic interface and one command palette.
 
 <p align="center"><img src="docs/images/crystal-os-tour.gif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory (courses, topics and a review card), The Archive, The Portal and Settings" width="840"></p>
 
-Current release: **v0.21.1** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.2** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick Start](#-quick-start) • [Customization](#-customization) • [Deployment](#-deployment) • [License](#-license)
 
@@ -843,11 +843,11 @@ The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomod
 
 An optional second window (desktop): a small pill at the top centre of the primary screen that stays above other apps. Turn it on in **Settings → Dynamic island**, where each pill item, tab, warning and sound has its own switch. It is off by default.
 
-- **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it.
+- **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it. While it is open, drag the pill to move the island; the position is saved as `islandPosition` in `settings.json`. Click the orb to open that chat in Claude Desktop.
 - **Home.** A row of icons opens any installed page in Crystal OS. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
-- **Claude.** One card per Claude Code session: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`).
+- **Claude.** One card per Claude Code session: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Crystal OS starts).
 - **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search.
-- **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill.
+- **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill. The watchlist is also saved as `islandStocks` in `settings.json` and restored if WebView storage loses it.
 - **Focus.** The Pomodoro timer: click the time while paused to type minutes, search for the task it counts toward, and start, reset or skip.
 - **Notes.** Append a tagged note to a vault file.
 

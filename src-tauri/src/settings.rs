@@ -25,6 +25,10 @@ fn read_all<R: Runtime>(app: &AppHandle<R>) -> Map<String, Value> {
     .unwrap_or_default()
 }
 
+pub fn get<R: Runtime>(app: &AppHandle<R>, key: &str) -> Option<Value> {
+  read_all(app).remove(key)
+}
+
 pub fn get_string<R: Runtime>(app: &AppHandle<R>, key: &str) -> Option<String> {
   read_all(app).get(key).and_then(Value::as_str).map(str::to_string)
 }
