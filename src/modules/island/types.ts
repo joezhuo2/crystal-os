@@ -80,6 +80,23 @@ export interface IslandSession {
   error: string | null;
   toolCount: number;
   filesEdited: string[];
+  pending: IslandPending | null;
+  queued: string[];
+}
+
+export interface IslandQuestion {
+  question: string;
+  header: string;
+  options: string[];
+  multiSelect: boolean;
+}
+
+export interface IslandPending {
+  id: number;
+  kind: "permission" | "question";
+  tool: string;
+  detail: string;
+  questions: IslandQuestion[];
 }
 
 export interface IslandClaude {
@@ -90,6 +107,12 @@ export interface IslandClaude {
 
 export const QUOTE_RANGES = ["1d", "5d", "1m", "ytd", "1y", "all"] as const;
 export type QuoteRange = (typeof QUOTE_RANGES)[number];
+
+export interface IslandStocks {
+  tickers: string[];
+  pinnedTicker: string | null;
+  quoteRange: QuoteRange | null;
+}
 
 export interface IslandQuote {
   symbol: string;

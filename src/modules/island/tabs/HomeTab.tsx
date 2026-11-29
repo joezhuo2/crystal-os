@@ -13,6 +13,7 @@ import { useIslandData } from "../data";
 import { formatSignedPercent } from "../format";
 import { ISLAND_TAB_KEY, PINNED_TICKER_KEY, QUOTE_RANGE_KEY, useQuote, useStored } from "../hooks";
 import { useMoments } from "../moments";
+import { ClaudeControls } from "../ClaudeControls";
 import { Orb } from "../Orb";
 import { mostUrgentSession, STATUS_COLOR } from "../status";
 import type { IslandTab, IslandUpcoming, QuoteRange } from "../types";
@@ -180,6 +181,11 @@ export function HomeTab() {
           </span>
           {needing > 0 && <span className="ml-auto opacity-80">{sessions.length} total</span>}
         </button>
+        {urgent && urgent.status !== "done" && (
+          <div className="island-enter rounded-lg bg-white/5 p-2">
+            <ClaudeControls key={urgent.id} session={urgent} />
+          </div>
+        )}
 
         {pomodoro && (pomodoro.running || pomodoro.remaining < (pomodoro.phase === "focus" ? pomodoro.workDuration : pomodoro.breakDuration)) && (
           <button type="button" onClick={() => setTab("focus")} className={cn(CARD, "island-enter flex items-center gap-2 rounded px-1 text-[11px]")}>

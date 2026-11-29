@@ -9,6 +9,8 @@ import { GlassTip } from "@/components/ui/glass-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { contextLevel, counted, formatPercent, sessionTimesLine } from "../format";
 import { LEVEL_RED, LEVEL_YELLOW } from "../levels";
+import { ClaudeControls } from "../ClaudeControls";
+import { openClaudeChat, openOnCardClick } from "../claudeActions";
 import { Orb } from "../Orb";
 import { useIslandSettings } from "../settings";
 import { mostUrgentSession } from "../status";
@@ -70,9 +72,24 @@ function SessionCard({ session: s }: { session: IslandSession }) {
   const ToolIcon = s.tool ? toolIcon(s.tool) : null;
   const heading = s.title ? `${s.project} · ${s.title}` : s.project;
   return (
-    <div className={cn("island-enter min-w-0 space-y-1.5 rounded-xl p-3 text-xs transition-colors duration-200", s.status === "approval" ? "bg-amber-400/15" : "bg-white/5")}>
+    <div
+      onClick={openOnCardClick(s)}
+      className={cn(
+        "island-enter min-w-0 cursor-pointer space-y-1.5 rounded-xl p-3 text-xs transition-colors duration-200",
+        s.status === "approval" ? "bg-amber-400/15" : "bg-white/5 hover:bg-white/[0.08]",
+      )}
+    >
       <div className="flex min-w-0 items-center gap-2">
-        <Orb status={s.status} subagents={s.agents.length} />
+        <GlassTip label="Open chat" side="bottom">
+          <button
+            type="button"
+            aria-label={`Open the ${s.project} chat`}
+            onClick={() => openClaudeChat(s)}
+            className="inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <Orb status={s.status} subagents={s.agents.length} />
+          </button>
+        </GlassTip>
         <GlassTip label={heading} side="bottom">
           <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{heading}</div>
         </GlassTip>
@@ -124,6 +141,7 @@ function SessionCard({ session: s }: { session: IslandSession }) {
           />
         )}
       </div>
+      <ClaudeControls session={s} />
     </div>
   );
 }
