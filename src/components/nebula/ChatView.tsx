@@ -10,6 +10,7 @@ import { stripAnsi } from "@/lib/harness/sanitize";
 import { harness } from "@/lib/harness/store";
 import type { Block, ChatMessage, ChatMeta } from "@/lib/harness/types";
 import { savedPrompts, usePendingInsert } from "@/lib/harness/savedPrompts";
+import { stickBottom } from "@/lib/stickBottom";
 import NebulaTip from "./NebulaTip";
 import { useFinancialCategories, useTaskCategories, useTasks, useTransactions } from "@/contexts/AppContext";
 import { calendarWasConnected, useCalendarEvents } from "@/hooks/useGoogleCalendar";
@@ -174,17 +175,17 @@ interface Props {
 export default function ChatView({ chat, messages, running, stopping, loaded, banner }: Props) {
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const stickToBottom = useRef(true);
+  const [stick] = useState(() => stickBottom());
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    if (el) stick.follow(el);
+  }, [messages, stick]);
 
   useEffect(() => {
-    stickToBottom.current = true;
+    stick.reset();
     setDraft("");
-  }, [chat.id]);
+  }, [chat.id, stick]);
 
   const appendDraft = (body: string) => setDraft((d) => (d.trim() ? `${d.trimEnd()}\n\n${body}` : body));
 
@@ -204,7 +205,7 @@ export default function ChatView({ chat, messages, running, stopping, loaded, ba
     const text = draft.trim();
     if (!text || running) return;
     setDraft("");
-    stickToBottom.current = true;
+    stick.reset();
     void nebula.send(chat.id, text, withData ? snapshot() : undefined);
   };
 
@@ -223,10 +224,7 @@ export default function ChatView({ chat, messages, running, stopping, loaded, ba
       <div
         ref={scrollRef}
         className="flex-1 space-y-5 overflow-y-auto px-5 py-5 scrollbar-thin"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-        }}
+        onScroll={(e) => stick.scrolled(e.currentTarget)}
       >
         {!loaded ? (
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-white/40" />
