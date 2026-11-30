@@ -48,7 +48,7 @@ export function GlassTip({
     <Tooltip delayDuration={250}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipPortal>
-        <TooltipContent side={side} sideOffset={8} className={`glass-tooltip ${TONE_CLASS[tone]}`} style={style}>
+        <TooltipContent side={side} sideOffset={8} collisionPadding={8} className={`glass-tooltip ${TONE_CLASS[tone]}`} style={style}>
           <span className="glass-tooltip-label">{label}</span>
           {detail}
           {hint && <span className="glass-tooltip-hint">{hint}</span>}

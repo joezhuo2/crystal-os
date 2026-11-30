@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1929%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.2-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.3-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal productivity dashboard built with React, TypeScript, your Google Calendar, and your Obsidian vault. Your data stays on your device. Tasks, calendar, finances, weather, a Pomodoro timer, and a searchable read/write view of your notes — all behind one glassmorphic interface and one command palette.
 
 <p align="center"><img src="docs/images/crystal-os-tour.gif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory (courses, topics and a review card), The Archive, The Portal and Settings" width="840"></p>
 
-Current release: **v0.21.2** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.3** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick Start](#-quick-start) • [Customization](#-customization) • [Deployment](#-deployment) • [License](#-license)
 
@@ -794,17 +794,18 @@ The sidecar reads its server-side settings from the app config directory:
 - **Web build.** Browsers refuse to embed these sites in another page, so there the Portal keeps your app list and opens each app in a new tab.
 - The app pages draw above Crystal OS's own UI, so menus and dialogs (such as the pill right-click menu or the Quick Add dialog) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Crystal OS commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
 
-**Performance.** **Settings → Performance** has a master switch, five switches that can each be set alone, four more options, and a Portal setting. All apply at once and are saved in `localStorage`.
+**Performance.** **Settings → Performance** has a master switch, four switches and a Blur choice that can each be set alone, five more options, and a Portal setting. All apply at once and are saved in `localStorage`.
 
-- **Performance mode** (off by default) turns the five switches below, from Load views on demand to Reduce blur, on or off together. It reads as on only while every one of them is on, so changing one on its own turns it off. A browser that saved the old single flag keeps its four switches on; Reduce blur starts off, so the master reads off until you turn it on.
+- **Performance mode** (off by default) turns the four switches below, from Load views on demand to Still backdrops, on or off together and sets Blur to Off (or back to Full). It reads as on only while all four are on and Blur is Off, so changing one on its own turns it off. A browser that saved the old single flag keeps its four switches on; Blur starts at Full, so the master reads off until you turn it on.
 - **Load views on demand**. No view is fetched ahead: each loads the first time you open it. Off, the three views you open most (counted in `localStorage`, `crystal-os:tab-visits`; Engine and Horizon on a fresh install) are fetched one at a time at the first idle moment after Home has settled. The Nebula, Terminal and Portal pages are lazy chunks like the rest; the work they keep running in the background lives in their stores and in Rust, which load with the app.
 - **Free cached data sooner**. Data no view is using is dropped after the time chosen in **Free cached data after** (1 to 60 minutes, 1 by default) instead of five. Each query keeps its own `staleTime`, so a view reopened in time shows its data without refetching.
 - **Reduce transitions**. Page transitions and CSS animations jump to their end state (loading spinners and the small `data-smooth` controls keep moving). The page backdrops are not touched by this switch.
 - **Still backdrops**. The backdrops behind every page (stars, aurora, rain, nebula, terminal static, sparkles, and the image backdrops' animation) hold one frame. Work the Nebula, Terminal and Portal do in the background is never paused by it.
-- **Reduce blur**. The frosted-glass blur behind cards, panels and toasts is replaced with solid panels.
+- **Blur** (Full, Reduced or Off). Reduced scales every blur radius down to about a third through the `--blur-scale` CSS variable; Off replaces the frosted glass behind cards, panels and toasts with solid panels. The old Reduce blur switch carries over as Off.
 - **Backdrop frame rate** (Full or Half, not part of Performance mode; shown while Still backdrops is off). Half draws the animated backdrops at half their frame rate, at the same motion speed.
 - **Background refresh** (on by default, not part of Performance mode). Off, weather, calendar events and travel times stop refreshing while the window is hidden; reminders still fire.
 - **Still button borders** (not part of Performance mode). The light circling the border of default-theme buttons holds still. Still backdrops stops it too.
+- **No card glow** (not part of Performance mode). Default-theme cards stop lighting up around the cursor, and the pointer listener stops writing the glow position.
 - **Unload the command box when closed** (desktop, not part of Performance mode). The command box window is closed each time it is dismissed instead of staying loaded, which frees its memory; it then opens a moment slower.
 - **Portal unload delay** (desktop), in seconds: see **Keep loaded in background** above.
 
@@ -845,7 +846,7 @@ An optional second window (desktop): a small pill at the top centre of the prima
 
 - **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it. While it is open, drag the pill to move the island; the position is saved as `islandPosition` in `settings.json`. Click the orb to open that chat in Claude Desktop.
 - **Home.** A row of icons opens any installed page in Crystal OS. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
-- **Claude.** One card per Claude Code session: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Crystal OS starts).
+- **Claude.** One card per Claude Code session: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop; the card lists each waiting message, then shows the last one as sent. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Crystal OS starts).
 - **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search.
 - **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill. The watchlist is also saved as `islandStocks` in `settings.json` and restored if WebView storage loses it.
 - **Focus.** The Pomodoro timer: click the time while paused to type minutes, search for the task it counts toward, and start, reset or skip.

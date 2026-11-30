@@ -41,7 +41,7 @@ import { findConflict } from "@/lib/keymapConflicts";
 import { SEARCH_ACTION_ID } from "@/lib/keymaps/general";
 import { isDesktop } from "@/lib/platform";
 import { themeSettings, useThemeSettings, type Theme } from "@/lib/themeSettings";
-import { MAX_CACHE_MINUTES, MAX_UNLOAD_DELAY, perfSettings, usePerfSettings } from "@/lib/perfSettings";
+import { type BlurLevel, MAX_CACHE_MINUTES, MAX_UNLOAD_DELAY, perfSettings, usePerfSettings } from "@/lib/perfSettings";
 import { privacySettings, usePrivacyMode } from "@/lib/privacySettings";
 import { changelogSettings, useShowChangelog } from "@/lib/changelogSettings";
 import { atmosphere, useAtmosphere } from "@/lib/atmosphereStore";
@@ -1520,7 +1520,7 @@ export default function SettingsPage() {
         <Section id="performance" icon={Gauge} title="Performance">
           <Row
             title="Performance mode"
-            description="Turns the five switches below, from Load views on demand to Reduce blur, on or off together. It shows as on only while every one of them is on; change any of them on its own to fine-tune. The Nebula, Terminal and Portal keep running in the background as usual."
+            description="Turns the four switches below, from Load views on demand to Still backdrops, on or off together and sets Blur to Off or back to Full. It shows as on only while all four are on and Blur is Off; change any of them on its own to fine-tune. The Nebula, Terminal and Portal keep running in the background as usual."
           >
             <Switch checked={perf.performanceMode} onCheckedChange={perfSettings.setPerformanceMode} />
           </Row>
@@ -1580,10 +1580,19 @@ export default function SettingsPage() {
             </Row>
           )}
           <Row
-            title="Reduce blur"
-            description="Replaces the frosted-glass blur behind panels, menus and dialogs with solid panels, which takes a large share of the drawing work off the GPU."
+            title="Blur"
+            description="The frosted-glass blur behind panels, menus and dialogs. Reduced keeps the glass with a much smaller blur; Off replaces it with solid panels, which takes a large share of the drawing work off the GPU."
           >
-            <Switch checked={perf.reduceBlur} onCheckedChange={(on) => perfSettings.setSwitch("reduceBlur", on)} />
+            <Select value={perf.blur} onValueChange={(v) => perfSettings.setBlur(v as BlurLevel)}>
+              <SelectTrigger className="h-8 w-28" aria-label="Blur">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="full">Full</SelectItem>
+                <SelectItem value="reduced">Reduced</SelectItem>
+                <SelectItem value="off">Off</SelectItem>
+              </SelectContent>
+            </Select>
           </Row>
           <Row
             title="Refresh in the background"
@@ -1596,6 +1605,12 @@ export default function SettingsPage() {
             description="The light circling the border of buttons in the default theme holds still, so buttons on screen stop asking the GPU for a new frame. Still backdrops stops it too."
           >
             <Switch checked={perf.stillButtons} onCheckedChange={(on) => perfSettings.setSwitch("stillButtons", on)} />
+          </Row>
+          <Row
+            title="No card glow"
+            description="Cards in the default theme stop lighting up around the cursor, so moving the mouse over them no longer redraws them."
+          >
+            <Switch checked={perf.noCardGlow} onCheckedChange={(on) => perfSettings.setSwitch("noCardGlow", on)} />
           </Row>
           {desktop && (
             <Row
