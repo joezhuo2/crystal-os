@@ -74,6 +74,8 @@ let started = false;
  * Starts tracking, once. Also:
  * - puts `app-hidden` / `perf-still` / `perf-backdrop-still` on <html>, which pause or stop CSS
  *   animations (index.css), `perf-no-blur`, which swaps frosted glass for solid panels,
+ *   `perf-reduced-blur`, which shrinks every blur radius, `perf-no-card-glow`, which stops cards
+ *   lighting up under the cursor,
  *   `perf-still-buttons`, which stops the button border ring, and `privacy-mode`, which
  *   blurs private content;
  * - tells React Query the app is unfocused while hidden, which stops
@@ -89,7 +91,9 @@ export function startAppActivity() {
     root.classList.toggle("app-hidden", !state.visible);
     root.classList.toggle("perf-still", perfSettings.getState().reduceTransitions);
     root.classList.toggle("perf-backdrop-still", perfSettings.getState().stillBackdrops);
-    root.classList.toggle("perf-no-blur", perfSettings.getState().reduceBlur);
+    root.classList.toggle("perf-no-blur", perfSettings.getState().blur === "off");
+    root.classList.toggle("perf-reduced-blur", perfSettings.getState().blur === "reduced");
+    root.classList.toggle("perf-no-card-glow", perfSettings.getState().noCardGlow);
     root.classList.toggle("perf-still-buttons", perfSettings.getState().stillButtons);
     root.classList.toggle("privacy-mode", privacySettings.blurred());
     root.dataset.theme = themeSettings.getState().theme;

@@ -28,11 +28,12 @@ const allOff = {
   cacheMinutes: DEFAULT_CACHE_MINUTES,
   reduceTransitions: false,
   stillBackdrops: false,
-  reduceBlur: false,
+  blur: "full",
   backgroundRefresh: true,
   backdropFrameScale: 1,
   stillButtons: false,
   unloadCommandBox: false,
+  noCardGlow: false,
   unloadDelay: DEFAULT_UNLOAD_DELAY,
 };
 
@@ -59,11 +60,12 @@ describe("perf settings", () => {
       cacheMinutes: DEFAULT_CACHE_MINUTES,
       reduceTransitions: true,
       stillBackdrops: true,
-      reduceBlur: true,
+      blur: "off",
       backgroundRefresh: true,
       backdropFrameScale: 1,
       stillButtons: false,
       unloadCommandBox: false,
+      noCardGlow: false,
       unloadDelay: 300,
     });
   });
@@ -114,7 +116,7 @@ describe("perf settings", () => {
       freeCache: true,
       reduceTransitions: true,
       stillBackdrops: true,
-      reduceBlur: false,
+      blur: "full",
       backgroundRefresh: true,
       performanceMode: false,
     });
@@ -125,14 +127,14 @@ describe("perf settings", () => {
   });
 
   it("keeps blur, background refresh and the backdrop frame rate across a reload", () => {
-    perfSettings.setSwitch("reduceBlur", true);
+    perfSettings.setBlur("off");
     perfSettings.setSwitch("backgroundRefresh", false);
     perfSettings.setBackdropFrameScale("0.5");
     expect(localStorage.getItem(REDUCE_BLUR_KEY)).toBe("1");
     expect(localStorage.getItem(BACKGROUND_REFRESH_KEY)).toBe("0");
     expect(localStorage.getItem(BACKDROP_FRAME_SCALE_KEY)).toBe("0.5");
     perfSettings._reset();
-    expect(perfSettings.getState()).toEqual({ ...allOff, reduceBlur: true, backgroundRefresh: false, backdropFrameScale: 0.5 });
+    expect(perfSettings.getState()).toEqual({ ...allOff, blur: "off", backgroundRefresh: false, backdropFrameScale: 0.5 });
   });
 
   it("the master leaves background refresh and the backdrop frame rate alone", () => {
@@ -193,6 +195,26 @@ describe("perf settings", () => {
     perfSettings._reset();
     expect(perfSettings.getState().unloadDelay).toBe(DEFAULT_UNLOAD_DELAY);
     expect(perfSettings.getState().cacheMinutes).toBe(DEFAULT_CACHE_MINUTES);
+  });
+
+  it("stores the reduced blur level and reads it back, outside the master", () => {
+    perfSettings.setBlur("reduced");
+    expect(localStorage.getItem(REDUCE_BLUR_KEY)).toBe("reduced");
+    perfSettings._reset();
+    expect(perfSettings.getState().blur).toBe("reduced");
+    perfSettings.setPerformanceMode(true);
+    expect(perfSettings.getState().blur).toBe("off");
+    perfSettings.setBlur("reduced");
+    expect(perfSettings.getState().performanceMode).toBe(false);
+  });
+
+  it("keeps the card glow switch across a reload, outside the master", () => {
+    perfSettings.setSwitch("noCardGlow", true);
+    perfSettings._reset();
+    expect(perfSettings.getState()).toEqual({ ...allOff, noCardGlow: true });
+    perfSettings.setPerformanceMode(true);
+    perfSettings.setPerformanceMode(false);
+    expect(perfSettings.getState().noCardGlow).toBe(true);
   });
 
   it("notifies subscribers only on real changes", () => {

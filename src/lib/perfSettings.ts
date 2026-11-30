@@ -18,6 +18,9 @@ export const BACKGROUND_REFRESH_KEY = "crystal-os-perf-background-refresh";
 export const BACKDROP_FRAME_SCALE_KEY = "crystal-os-perf-backdrop-frame-scale";
 export const STILL_BUTTONS_KEY = "crystal-os-perf-still-buttons";
 export const UNLOAD_COMMAND_BOX_KEY = "crystal-os-perf-unload-command-box";
+export const NO_CARD_GLOW_KEY = "crystal-os-perf-no-card-glow";
+
+export type BlurLevel = "full" | "reduced" | "off";
 
 /** Seconds a Portal app with "Keep loaded" off may stay hidden before it is unloaded. */
 export const DEFAULT_UNLOAD_DELAY = 60;
@@ -41,11 +44,12 @@ export interface PerfSettings {
   reduceTransitions: boolean;
   /** The page backdrops hold still. */
   stillBackdrops: boolean;
-  reduceBlur: boolean;
+  blur: BlurLevel;
   backgroundRefresh: boolean;
   backdropFrameScale: number;
   stillButtons: boolean;
   unloadCommandBox: boolean;
+  noCardGlow: boolean;
   /** Seconds, 0 to MAX_UNLOAD_DELAY. */
   unloadDelay: number;
 }
@@ -55,23 +59,30 @@ type Switch =
   | "freeCache"
   | "reduceTransitions"
   | "stillBackdrops"
-  | "reduceBlur"
   | "backgroundRefresh"
   | "stillButtons"
-  | "unloadCommandBox";
+  | "unloadCommandBox"
+  | "noCardGlow";
 
 const SWITCH_KEYS: Record<Switch, string> = {
   lazyViews: LAZY_VIEWS_KEY,
   freeCache: FREE_CACHE_KEY,
   reduceTransitions: REDUCE_TRANSITIONS_KEY,
   stillBackdrops: STILL_BACKDROPS_KEY,
-  reduceBlur: REDUCE_BLUR_KEY,
   backgroundRefresh: BACKGROUND_REFRESH_KEY,
   stillButtons: STILL_BUTTONS_KEY,
   unloadCommandBox: UNLOAD_COMMAND_BOX_KEY,
+  noCardGlow: NO_CARD_GLOW_KEY,
 };
 
-const SWITCHES: Switch[] = ["lazyViews", "freeCache", "reduceTransitions", "stillBackdrops", "reduceBlur"];
+const SWITCHES: Switch[] = ["lazyViews", "freeCache", "reduceTransitions", "stillBackdrops"];
+
+const BLUR_STORED: Record<BlurLevel, string> = { full: "0", reduced: "reduced", off: "1" };
+
+function readBlur(): BlurLevel {
+  const v = read(REDUCE_BLUR_KEY);
+  return v === "1" ? "off" : v === "reduced" ? "reduced" : "full";
+}
 
 /** Whole seconds within range. Anything unreadable falls back to the default. */
 export function clampUnloadDelay(value: unknown): number {
@@ -118,7 +129,7 @@ export function readUnloadCommandBox(): boolean {
 }
 
 function withMode(s: Omit<PerfSettings, "performanceMode">): PerfSettings {
-  return { ...s, performanceMode: SWITCHES.every((k) => s[k]) };
+  return { ...s, performanceMode: SWITCHES.every((k) => s[k]) && s.blur === "off" };
 }
 
 function load(): PerfSettings {
@@ -137,11 +148,12 @@ function load(): PerfSettings {
     cacheMinutes: minutes === null ? DEFAULT_CACHE_MINUTES : clampCacheMinutes(minutes),
     reduceTransitions: flag(REDUCE_TRANSITIONS_KEY),
     stillBackdrops: flag(STILL_BACKDROPS_KEY),
-    reduceBlur: read(REDUCE_BLUR_KEY) === "1",
+    blur: readBlur(),
     backgroundRefresh: read(BACKGROUND_REFRESH_KEY) !== "0",
     backdropFrameScale: frameScale === null ? 1 : clampBackdropFrameScale(frameScale),
     stillButtons: read(STILL_BUTTONS_KEY) === "1",
     unloadCommandBox: readUnloadCommandBox(),
+    noCardGlow: read(NO_CARD_GLOW_KEY) === "1",
     unloadDelay: delay === null ? DEFAULT_UNLOAD_DELAY : clampUnloadDelay(delay),
   });
 }
@@ -164,18 +176,26 @@ export const perfSettings = {
     };
   },
 
-  /** Turns the five frugal switches on or off together. */
+  /** Turns the four frugal switches on or off together, with blur off or full. */
   setPerformanceMode(on: boolean) {
-    if (on === state.performanceMode && SWITCHES.every((k) => state[k] === on)) return;
+    const blur: BlurLevel = on ? "off" : "full";
+    if (on === state.performanceMode && SWITCHES.every((k) => state[k] === on) && state.blur === blur) return;
     write(PERF_MODE_KEY, on ? "1" : "0");
     for (const k of SWITCHES) write(SWITCH_KEYS[k], on ? "1" : "0");
-    set(withMode({ ...state, lazyViews: on, freeCache: on, reduceTransitions: on, stillBackdrops: on, reduceBlur: on }));
+    write(REDUCE_BLUR_KEY, BLUR_STORED[blur]);
+    set(withMode({ ...state, lazyViews: on, freeCache: on, reduceTransitions: on, stillBackdrops: on, blur }));
   },
 
   setSwitch(key: Switch, on: boolean) {
     if (state[key] === on) return;
     write(SWITCH_KEYS[key], on ? "1" : "0");
     set(withMode({ ...state, [key]: on }));
+  },
+
+  setBlur(blur: BlurLevel) {
+    if (blur === state.blur || !(blur in BLUR_STORED)) return;
+    write(REDUCE_BLUR_KEY, BLUR_STORED[blur]);
+    set(withMode({ ...state, blur }));
   },
 
   setCacheMinutes(value: unknown) {

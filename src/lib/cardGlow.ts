@@ -1,3 +1,4 @@
+import { perfSettings } from "@/lib/perfSettings";
 import { themeSettings } from "@/lib/themeSettings";
 
 export function installCardGlow() {
@@ -7,7 +8,7 @@ export function installCardGlow() {
   const apply = () => {
     raf = 0;
     const target = event?.target;
-    if (!event || !(target instanceof Element) || themeSettings.getState().theme !== "default") return;
+    if (!event || !(target instanceof Element) || themeSettings.getState().theme !== "default" || perfSettings.getState().noCardGlow) return;
     const card = target.closest<HTMLElement>('.glass-card, .glass-card-hover, [class*="home-card-"]');
     if (!card) return;
     const rect = card.getBoundingClientRect();

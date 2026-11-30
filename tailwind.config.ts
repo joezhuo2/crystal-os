@@ -15,6 +15,12 @@ export default {
       },
     },
     extend: {
+      backdropBlur: Object.fromEntries(
+        Object.entries({ none: 0, sm: 4, DEFAULT: 8, md: 12, lg: 16, xl: 24, "2xl": 40, "3xl": 64 }).map(([k, px]) => [
+          k,
+          `calc(${px}px * var(--blur-scale, 1))`,
+        ]),
+      ),
       fontFamily: {
         sans: ["Inter Variable", "Inter", "system-ui", "-apple-system", "sans-serif"],
       },
