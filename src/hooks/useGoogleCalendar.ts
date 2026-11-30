@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiRequest, shouldRetry } from "@/lib/apiRequest";
 import { deletesEvent, isPendingDelete, scheduleDelete } from "@/lib/pendingEventDeletes";
+import { perfSettings } from "@/lib/perfSettings";
 
 const API_BASE = "/api/calendar";
 
@@ -147,11 +148,61 @@ export function calendarWasConnected(): boolean {
 }
 
 function rememberConnected(connected: boolean) {
+  if (!connected) clearCalendarCache();
   try {
     if (connected) localStorage.setItem(CONNECTED_KEY, "1");
     else localStorage.removeItem(CONNECTED_KEY);
   } catch {
     /* storage blocked: Home just keeps checking */
+  }
+}
+
+const EVENTS_CACHE_KEY = "crystal-os:calendar-events-cache";
+const EVENTS_CACHE_LIMIT = 12;
+
+type EventsCache = Record<string, { at: number; data: { events: CalendarEvent[] } }>;
+
+let eventsCache: EventsCache | null = null;
+
+function loadEventsCache(): EventsCache {
+  if (eventsCache) return eventsCache;
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(EVENTS_CACHE_KEY) ?? "{}");
+    eventsCache = parsed && typeof parsed === "object" ? (parsed as EventsCache) : {};
+  } catch {
+    eventsCache = {};
+  }
+  return eventsCache;
+}
+
+const cacheKey = (p: EventsQuery) => `${p.calendarId}|${p.timeMin}|${p.timeMax}`;
+
+/** The last events fetched for this range, kept on disk so the calendar shows at once on launch. */
+export function cachedCalendarEvents(params: EventsQuery) {
+  if (!perfSettings.getState().cacheCalendar) return undefined;
+  const hit = loadEventsCache()[cacheKey(params)];
+  return hit && Array.isArray(hit.data?.events) && typeof hit.at === "number" ? hit : undefined;
+}
+
+function saveCalendarEvents(params: EventsQuery, data: { events: CalendarEvent[] }) {
+  if (!perfSettings.getState().cacheCalendar) return;
+  const next = Object.entries({ ...loadEventsCache(), [cacheKey(params)]: { at: Date.now(), data } })
+    .sort((a, b) => b[1].at - a[1].at)
+    .slice(0, EVENTS_CACHE_LIMIT);
+  eventsCache = Object.fromEntries(next);
+  try {
+    localStorage.setItem(EVENTS_CACHE_KEY, JSON.stringify(eventsCache));
+  } catch {
+    /* storage full or blocked: the in-memory copy still serves this session */
+  }
+}
+
+export function clearCalendarCache() {
+  eventsCache = {};
+  try {
+    localStorage.removeItem(EVENTS_CACHE_KEY);
+  } catch {
+    /* storage blocked: nothing was saved */
   }
 }
 
@@ -164,6 +215,9 @@ export function useCalendarStatus(enabled = true) {
       rememberConnected(status.connected);
       return status;
     },
+    // With cached events, assume the last known connection so they show before the sidecar answers.
+    placeholderData: () =>
+      perfSettings.getState().cacheCalendar && calendarWasConnected() ? { configured: true, connected: true } : undefined,
     staleTime: 60 * 1000,
     retry: 0,
     enabled,
@@ -200,11 +254,17 @@ export function calendarEventsQuery(params: EventsQuery) {
         timeMax: params.timeMax,
       });
       // An event whose delete is waiting out its Undo stays hidden.
-      return request<{ events: CalendarEvent[] }>(`${API_BASE}/events?${qs}`).then((data) => ({
-        ...data,
-        events: data.events.filter((e) => !isPendingDelete(e)),
-      }));
+      return request<{ events: CalendarEvent[] }>(`${API_BASE}/events?${qs}`).then((data) => {
+        const result = { ...data, events: data.events.filter((e) => !isPendingDelete(e)) };
+        saveCalendarEvents(params, result);
+        return result;
+      });
     },
+    initialData: () => {
+      const hit = cachedCalendarEvents(params);
+      return hit && { ...hit.data, events: hit.data.events.filter((e) => !isPendingDelete(e)) };
+    },
+    initialDataUpdatedAt: () => cachedCalendarEvents(params)?.at,
     staleTime: 30 * 1000,
     retry: shouldRetry,
   };
@@ -346,6 +406,7 @@ export function useDisconnectCalendar() {
         { method: "POST" },
       ),
     onSuccess: () => {
+      clearCalendarCache();
       queryClient.invalidateQueries({ queryKey: ["gcal"] });
     },
   });

@@ -41,6 +41,7 @@ import { findConflict } from "@/lib/keymapConflicts";
 import { SEARCH_ACTION_ID } from "@/lib/keymaps/general";
 import { isDesktop } from "@/lib/platform";
 import { themeSettings, useThemeSettings, type Theme } from "@/lib/themeSettings";
+import { clearCalendarCache } from "@/hooks/useGoogleCalendar";
 import { type BlurLevel, MAX_CACHE_MINUTES, MAX_UNLOAD_DELAY, perfSettings, usePerfSettings } from "@/lib/perfSettings";
 import { privacySettings, usePrivacyMode } from "@/lib/privacySettings";
 import { changelogSettings, useShowChangelog } from "@/lib/changelogSettings";
@@ -1601,6 +1602,18 @@ export default function SettingsPage() {
             <Switch checked={perf.backgroundRefresh} onCheckedChange={(on) => perfSettings.setSwitch("backgroundRefresh", on)} />
           </Row>
           <Row
+            title="Cache calendar events"
+            description="Keeps the last Google Calendar events fetched on this device, so The Horizon, Home and reminders show them at once on launch while fresh ones load in the background. Off deletes the saved copy."
+          >
+            <Switch
+              checked={perf.cacheCalendar}
+              onCheckedChange={(on) => {
+                perfSettings.setSwitch("cacheCalendar", on);
+                if (!on) clearCalendarCache();
+              }}
+            />
+          </Row>
+          <Row
             title="Still button borders"
             description="The light circling the border of buttons in the default theme holds still, so buttons on screen stop asking the GPU for a new frame. Still backdrops stops it too."
           >
@@ -1623,7 +1636,7 @@ export default function SettingsPage() {
           {desktop && (
             <Row
               title="Portal unload delay"
-              description={`How long a Portal app with "Keep loaded in background" turned off (right-click its tab) can stay hidden before it is closed to free memory. 0 closes it as soon as you switch away. Up to ${MAX_UNLOAD_DELAY} seconds.`}
+              description={`How long a Portal app with "Keep loaded in background" turned off (right-click its tab), or an Arcade game, can stay hidden before it is closed to free memory. 0 closes it as soon as you switch away. Up to ${MAX_UNLOAD_DELAY} seconds.`}
             >
               <NumberInput
                 value={perf.unloadDelay}

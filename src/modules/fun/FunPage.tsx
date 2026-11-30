@@ -14,12 +14,21 @@ import { isDesktop } from "@/lib/platform";
 import type { PortalApp } from "@/lib/portalApps";
 import { PhaseIcon } from "@/modules/observatory/IconAction";
 import { useActionPhase } from "@/modules/observatory/useActionPhase";
-import { GAME_PREFIX, hidePortal, navigatePortalApp, onPortalShare, removePortalApp, showPortalApp } from "@/lib/portalNative";
+import { GAME_PREFIX, hidePortal, navigatePortalApp, onPortalShare, removePortalApp, showPortalApp, unloadPortalApp } from "@/lib/portalNative";
+import { createPortalUnloader } from "@/lib/portalLifecycle";
+import { perfSettings } from "@/lib/perfSettings";
 import { toLocalDateStr } from "@/lib/utils";
 
 const MOUNT_TRACK_MS = 400;
 
 const webviewOf = (game: PortalApp): PortalApp => ({ ...game, id: GAME_PREFIX + game.id });
+
+// Each game is its own WebView2 process; close hidden ones after the Portal's unload delay.
+const gameUnloader = createPortalUnloader({
+  getApps: () => fun.getState().games.map((g) => ({ ...webviewOf(g), keepLoaded: false as const })),
+  getDelay: () => perfSettings.getState().unloadDelay,
+  unload: unloadPortalApp,
+});
 
 function errorText(err: unknown) {
   return err instanceof Error ? err.message : String(err);
@@ -82,7 +91,9 @@ export default function FunPage() {
       const key = `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
       if (key === lastKey) return;
       lastKey = key;
-      showPortalApp(webviewOf(active), bounds).catch((err) => {
+      showPortalApp(webviewOf(active), bounds)
+        .then(() => gameUnloader.markLoaded(webviewOf(active).id))
+        .catch((err) => {
         if (!cancelled) setError({ id: active.id, message: errorText(err) });
       });
     };
@@ -110,6 +121,12 @@ export default function FunPage() {
       hidePortal().catch(() => undefined);
     };
   }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    gameUnloader.setViewing(activeId && GAME_PREFIX + activeId);
+    return () => gameUnloader.setViewing(null);
+  }, [desktop, activeId]);
 
   const select = (game: PortalApp) => {
     if (!desktop) window.open(game.url, "_blank", "noopener,noreferrer");
