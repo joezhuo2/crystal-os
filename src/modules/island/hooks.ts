@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ISLAND_REQUEST_EVENT, ISLAND_SNAPSHOT_EVENT, islandApi } from "./api";
-import type { IslandQuote, IslandSnapshot, IslandStocks, QuoteRange } from "./types";
+import type { IslandClaude, IslandQuote, IslandSnapshot, IslandStocks, QuoteRange } from "./types";
 
 export function usePolled<T>(
   load: () => Promise<T>,
@@ -43,7 +43,42 @@ export interface IslandIntervals {
 
 export function islandIntervals(expanded: boolean, hidden: boolean): IslandIntervals {
   if (hidden) return { stats: null, warnings: null, claude: null };
-  return expanded ? { stats: 2000, warnings: 5000, claude: 1500 } : { stats: 5000, warnings: 15_000, claude: 5000 };
+  return expanded ? { stats: 2000, warnings: 5000, claude: 2000 } : { stats: 5000, warnings: 15_000, claude: null };
+}
+
+const ISLAND_CLAUDE_EVENT = "island://claude";
+
+export function useIslandClaude(intervalMs: number | null): IslandClaude | null {
+  const [claude, setClaude] = useState<IslandClaude | null>(null);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    import("@tauri-apps/api/event").then(async ({ listen }) => {
+      const stop = await listen<IslandClaude>(ISLAND_CLAUDE_EVENT, (e) => setClaude(e.payload));
+      if (cancelled) return stop();
+      unlisten = stop;
+      islandApi.claude().then((next) => !cancelled && setClaude(next), () => undefined);
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (intervalMs === null) return;
+    let alive = true;
+    const tick = () => islandApi.claude().then((next) => alive && setClaude(next), () => undefined);
+    tick();
+    const timer = window.setInterval(tick, intervalMs);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [intervalMs]);
+
+  return claude;
 }
 
 const ISLAND_VISIBILITY_EVENT = "island://visibility";

@@ -5,7 +5,7 @@ use tauri::{
   AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
-const LABEL: &str = "island";
+pub(crate) const LABEL: &str = "island";
 const MARKER: &str = "window.__CRYSTAL_ISLAND__ = true;\
 (function () {\
   var mark = function () {\
