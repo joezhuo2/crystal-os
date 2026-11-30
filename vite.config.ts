@@ -100,6 +100,10 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, "index.html"),
+          lite: path.resolve(__dirname, "lite.html"),
+        },
         output: {
           assetFileNames: (asset) =>
             asset.names?.includes("eng.traineddata.gz") ? "assets/tesseract/[name][extname]" : "assets/[name]-[hash][extname]",
