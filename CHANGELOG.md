@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.5] - 2026-11-30 - Arcade games free their memory, the calendar shows at once, and the Add Task button stays readable.
+
+### Added
+
+- **Cache calendar events.** A new Performance switch, on by default, keeps the last Google Calendar events on this device, so The Horizon, Home and reminders show them at once on launch while fresh ones load. Turning it off or disconnecting deletes the saved copy.
+- **Reconnect button.** The Horizon has an icon button next to Disconnect that checks the connection and reloads every event from Google.
+
+### Fixed
+
+- **Arcade memory and CPU.** Every game you opened kept its own browser process running in the background. A game you leave is now closed after the **Portal unload delay** and reloads when you go back, still signed in.
+- **Invisible Add Task text.** Hovering the Add Task button in The Engine (and the matching buttons in The Vault) no longer hides its text, including with Blur set to Off.
+
 ## [v0.21.4] - 2026-11-29 - The dynamic island and the hidden main window use less CPU and memory while idle.
 
 ### Changed
