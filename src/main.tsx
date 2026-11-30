@@ -49,6 +49,7 @@ if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
   };
   applyTheme();
   window.addEventListener("storage", applyTheme);
+  installSmoothScroll();
   createRoot(document.getElementById("root")!).render(<IslandApp />);
 } else {
   // Outside React: the Pomodoro store and tray outlive every view and sign-in.
