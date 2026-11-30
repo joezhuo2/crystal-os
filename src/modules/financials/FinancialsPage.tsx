@@ -34,7 +34,7 @@ const CASH_FLOW_SERIES: Series<"income" | "expense" | "net">[] = [
 
 const SAVINGS_SERIES: Series<"savings">[] = [{ key: "savings", name: "Savings", color: "hsl(160 84% 39%)" }];
 
-const GLASS_BUTTON = "glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:text-primary-foreground hover:bg-primary transition-colors flex items-center gap-1";
+const GLASS_BUTTON = "glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:text-primary-foreground hover:bg-primary hover:bg-none transition-colors flex items-center gap-1";
 const PAGE_SIZE = 100;
 const ALL = "__all";
 

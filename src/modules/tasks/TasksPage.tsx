@@ -1139,7 +1139,7 @@ export default function TasksPage({ onNavigate }: { onNavigate?: (tab: TabId) =>
         </GlideEffect>
         <CategoryManagerButton mode="task" />
         <TaskViewMenu />
-        <button onClick={() => setShowTaskForm(true)} className="ml-auto glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:text-primary-foreground hover:bg-primary transition-colors flex items-center gap-1">
+        <button onClick={() => setShowTaskForm(true)} className="ml-auto glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:text-primary-foreground hover:bg-primary hover:bg-none transition-colors flex items-center gap-1">
           <Plus className="w-3.5 h-3.5" /> Add Task
         </button>
       </div>
