@@ -256,7 +256,7 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
               }}
               data-home-tile={id}
               onPointerDown={onPointerDown(id)}
-              className={`home-tile grid relative ${SPAN_CLASS[size]} ${
+              className={`home-tile grid grid-cols-1 relative ${SPAN_CLASS[size]} ${
                 dragging ? "z-30 cursor-grabbing opacity-90 drop-shadow-2xl" : ""
               } ${editing ? "home-tile-editing" : ""}`}
             >
@@ -265,7 +265,7 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
                   if (el) layers.current.set(id, el);
                   else layers.current.delete(id);
                 }}
-                className="grid"
+                className="grid grid-cols-1"
               >
                 {widget.render()}
               </div>
