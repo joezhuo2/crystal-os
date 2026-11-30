@@ -35,6 +35,39 @@ export function usePolled<T>(
   return value;
 }
 
+export interface IslandIntervals {
+  stats: number | null;
+  warnings: number | null;
+  claude: number | null;
+}
+
+export function islandIntervals(expanded: boolean, hidden: boolean): IslandIntervals {
+  if (hidden) return { stats: null, warnings: null, claude: null };
+  return expanded ? { stats: 2000, warnings: 5000, claude: 1500 } : { stats: 5000, warnings: 15_000, claude: 5000 };
+}
+
+const ISLAND_VISIBILITY_EVENT = "island://visibility";
+
+export function useIslandHidden(): boolean {
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    import("@tauri-apps/api/event").then(async ({ listen }) => {
+      const stop = await listen<boolean>(ISLAND_VISIBILITY_EVENT, (e) => setHidden(!e.payload));
+      if (cancelled) return stop();
+      unlisten = stop;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  return hidden;
+}
+
 export function useIslandSnapshot(): IslandSnapshot | null {
   const [snapshot, setSnapshot] = useState<IslandSnapshot | null>(null);
 

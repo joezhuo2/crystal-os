@@ -26,6 +26,7 @@ const POLL_COLLAPSED: Duration = Duration::from_millis(125);
 const POLL_HIDDEN: Duration = Duration::from_secs(1);
 const IN_EVENT: &str = "island://pointer-in";
 const OUT_EVENT: &str = "island://pointer-out";
+const VISIBILITY_EVENT: &str = "island://visibility";
 
 static EXPANDED_NOW: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
@@ -163,12 +164,14 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
   if HIDDEN.fetch_xor(true, Ordering::SeqCst) {
     show_quietly(&window, true);
     set_expanded(&window, EXPANDED_NOW.load(Ordering::SeqCst));
+    let _ = window.emit(VISIBILITY_EVENT, true);
   } else {
     if EXPANDED_NOW.load(Ordering::SeqCst) {
       set_expanded(&window, false);
       let _ = window.emit(OUT_EVENT, ());
     }
     show_quietly(&window, false);
+    let _ = window.emit(VISIBILITY_EVENT, false);
   }
 }
 
@@ -176,6 +179,7 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = app.get_webview_window(LABEL) {
     HIDDEN.store(false, Ordering::SeqCst);
     show_quietly(&window, true);
+    let _ = window.emit(VISIBILITY_EVENT, true);
     return;
   }
   let app = app.clone();
