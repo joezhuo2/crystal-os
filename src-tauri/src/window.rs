@@ -35,12 +35,12 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
   if !window.is_visible().unwrap_or(false) || minimized {
     let _ = window.center();
   }
+  // Gives the main page and the Portal app on screen their caches back before
+  // they are painted; the others stay trimmed until they are shown.
+  crate::portal::set_all_memory_saving(app, false);
   let _ = window.show();
   let _ = window.set_focus();
   let _ = app.emit(VISIBILITY_EVENT, true);
-  // Gives the Portal app on screen its caches back before it is painted; the
-  // others stay trimmed until they are shown.
-  crate::portal::set_all_memory_saving(app, false);
   // The window alone taking focus leaves keys going nowhere until a click, so
   // hand focus to the Portal app on screen or the main webview.
   crate::portal::focus_content(app);

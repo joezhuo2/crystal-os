@@ -6,9 +6,13 @@ use std::{
   io::{Read, Write},
   net::{TcpListener, TcpStream},
   path::PathBuf,
-  sync::{mpsc, Mutex, OnceLock},
+  sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc, Mutex, OnceLock,
+  },
   time::{Duration, SystemTime, UNIX_EPOCH},
 };
+use tauri::Emitter;
 
 const ENDPOINT: &str = "http://127.0.0.1:47641/events";
 const ADDRESS: &str = "127.0.0.1:47641";
@@ -34,6 +38,11 @@ const MAX_MESSAGE: usize = 4_000;
 const STALE_TTL_MS: u64 = 2 * 60 * 60 * 1000;
 const MAX_SESSIONS: usize = 100;
 const MAX_BODY: usize = 65_536;
+const CLAUDE_EVENT: &str = "island://claude";
+const COALESCE: Duration = Duration::from_millis(100);
+
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+static NOTIFY_PENDING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -447,6 +456,8 @@ struct Waiter {
 struct Shared {
   activity: Activity,
   listening: bool,
+  listen_error: Option<String>,
+  hooks_installed: Option<bool>,
   waiters: HashMap<u64, Waiter>,
   next_id: u64,
 }
@@ -454,6 +465,41 @@ struct Shared {
 fn shared() -> &'static Mutex<Shared> {
   static SHARED: OnceLock<Mutex<Shared>> = OnceLock::new();
   SHARED.get_or_init(Default::default)
+}
+
+fn snapshot() -> IslandClaude {
+  let Ok(mut s) = shared().lock() else {
+    return IslandClaude { error: Some("Claude activity state is unavailable".into()), ..Default::default() };
+  };
+  let hooks_installed = *s.hooks_installed.get_or_insert_with(|| installed_in(&config_dir()));
+  IslandClaude { sessions: s.activity.visible(now()), hooks_installed, error: s.listen_error.clone() }
+}
+
+fn claim(pending: &AtomicBool) -> bool {
+  !pending.swap(true, Ordering::SeqCst)
+}
+
+fn notify() {
+  let Some(app) = APP.get() else { return };
+  if !claim(&NOTIFY_PENDING) {
+    return;
+  }
+  let app = app.clone();
+  std::thread::spawn(move || {
+    std::thread::sleep(COALESCE);
+    NOTIFY_PENDING.store(false, Ordering::SeqCst);
+    let _ = app.emit_to(super::window::LABEL, CLAUDE_EVENT, snapshot());
+  });
+}
+
+fn notify_after(delay: Duration) {
+  if APP.get().is_none() {
+    return;
+  }
+  std::thread::spawn(move || {
+    std::thread::sleep(delay);
+    notify();
+  });
 }
 
 fn questions_in(input: &Value) -> Vec<IslandQuestion> {
@@ -528,7 +574,11 @@ fn process(event: HookEvent) -> Result<Value, ()> {
   let (id, rx) = {
     let mut s = shared().lock().map_err(|_| ())?;
     s.activity.apply(event, now()).map_err(|_| ())?;
+    notify();
     let Some(t) = s.activity.sessions.get_mut(&session) else { return Ok(json!({})) };
+    if t.session.finished_at.is_some() {
+      notify_after(Duration::from_millis(FINISHED_TTL_MS + 50));
+    }
     let Some(kind) = kind else {
       if t.session.queued.is_empty() || !matches!(name.as_str(), "PreToolUse" | "PostToolUse" | "Stop" | "UserPromptSubmit") {
         return Ok(json!({}));
@@ -556,6 +606,7 @@ fn process(event: HookEvent) -> Result<Value, ()> {
   };
   let reply = rx.recv_timeout(HOLD).unwrap_or_else(|_| json!({}));
   if let Ok(mut s) = shared().lock() {
+    notify();
     s.waiters.remove(&id);
     if let Some(t) = s.activity.sessions.get_mut(&session) {
       if t.session.pending.as_ref().is_some_and(|p| p.id == id) {
@@ -750,21 +801,20 @@ fn start_listener() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn island_claude() -> IslandClaude {
-  let mut error = None;
-  let sessions = {
-    let Ok(mut s) = shared().lock() else {
-      return IslandClaude { error: Some("Claude activity state is unavailable".into()), ..Default::default() };
-    };
+pub async fn island_claude(app: tauri::AppHandle) -> IslandClaude {
+  let _ = APP.set(app);
+  if let Ok(mut s) = shared().lock() {
     if !s.listening {
       match start_listener() {
-        Ok(()) => s.listening = true,
-        Err(e) => error = Some(e),
+        Ok(()) => {
+          s.listening = true;
+          s.listen_error = None;
+        }
+        Err(e) => s.listen_error = Some(e),
       }
     }
-    s.activity.visible(now())
-  };
-  IslandClaude { sessions, hooks_installed: installed_in(&config_dir()), error }
+  }
+  snapshot()
 }
 
 #[tauri::command]
@@ -794,7 +844,9 @@ fn queue_message(activity: &mut Activity, session: &str, text: &str) -> Result<(
 #[tauri::command]
 pub async fn island_claude_send(session: String, text: String) -> Result<(), String> {
   let mut s = shared().lock().map_err(|_| "Claude activity state is unavailable")?;
-  queue_message(&mut s.activity, &session, &text)
+  queue_message(&mut s.activity, &session, &text)?;
+  notify();
+  Ok(())
 }
 
 fn claude_exe() -> Option<PathBuf> {
@@ -860,12 +912,18 @@ pub async fn island_claude_unqueue(session: String) -> Result<(), String> {
   if let Some(t) = s.activity.sessions.get_mut(&session) {
     t.session.queued.clear();
   }
+  notify();
   Ok(())
 }
 
 #[tauri::command]
 pub async fn island_claude_hooks(install: bool) -> Result<(), String> {
-  configure_in(&config_dir(), install)
+  let result = configure_in(&config_dir(), install);
+  if let Ok(mut s) = shared().lock() {
+    s.hooks_installed = None;
+  }
+  notify();
+  result
 }
 
 #[cfg(test)]
@@ -874,6 +932,16 @@ mod tests {
 
   fn event(name: &str) -> HookEvent {
     HookEvent { session_id: "s-1".into(), hook_event_name: name.into(), cwd: "C:\\work\\proj".into(), ..Default::default() }
+  }
+
+  #[test]
+  fn a_burst_of_changes_schedules_one_event() {
+    let pending = AtomicBool::new(false);
+    assert!(claim(&pending));
+    assert!(!claim(&pending));
+    assert!(!claim(&pending));
+    pending.store(false, Ordering::SeqCst);
+    assert!(claim(&pending));
   }
 
   #[test]

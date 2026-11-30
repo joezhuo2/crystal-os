@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1929%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.3-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.4-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal productivity dashboard built with React, TypeScript, your Google Calendar, and your Obsidian vault. Your data stays on your device. Tasks, calendar, finances, weather, a Pomodoro timer, and a searchable read/write view of your notes — all behind one glassmorphic interface and one command palette.
 
 <p align="center"><img src="docs/images/crystal-os-tour.gif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory (courses, topics and a review card), The Archive, The Portal and Settings" width="840"></p>
 
-Current release: **v0.21.3** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.4** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick Start](#-quick-start) • [Customization](#-customization) • [Deployment](#-deployment) • [License](#-license)
 
@@ -853,6 +853,8 @@ An optional second window (desktop): a small pill at the top centre of the prima
 - **Notes.** Append a tagged note to a vault file.
 
 The island window cannot read the main window's data, so the main window sends it snapshots and runs its actions (`src/modules/island/bridge.tsx`). The Rust side is in `src-tauri/src/island/`. It does not hide for fullscreen apps; use `Alt+Shift+I`.
+
+The island is built to cost little while it is only a pill: it refreshes system stats every 5 seconds and warnings every 15 seconds while collapsed (2 and 5 seconds while open), stops refreshing while hidden, reads disk space at most every 90 seconds, and gets Claude Code activity pushed from the hook listener instead of asking for it. The island and the command box load a small page of their own (`lite.html`, `src/lite.tsx`) rather than the whole app.
 
 **Vault.** The desktop app reads your Obsidian vault natively; it does not use `OBSIDIAN_VAULT_PATH` or the sidecar's `/api/obsidian` routes. On first launch, The Archive shows **Choose vault folder**, which opens the system folder picker. The choice is saved as `vaultPath` in `settings.json`; change it later with **Change folder** in Settings.
 

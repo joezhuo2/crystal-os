@@ -1,0 +1,332 @@
+@layer base {
+  :root {
+    /* Keeps any remaining native chrome (number spinners, scrollbars, the
+       browser's own pickers) dark instead of the default white. */
+    color-scheme: dark;
+
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+
+    --card: 217 33% 17%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 217 33% 15%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 217 33% 22%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 217 33% 20%;
+    --muted-foreground: 215 20% 55%;
+
+    --accent: 160 84% 39%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 217 33% 24%;
+    --input: 217 33% 24%;
+    --ring: 239 84% 67%;
+
+    --radius: 0.75rem;
+
+    --glass-bg: 0 0% 100%;
+    --glass-border: 0 0% 100%;
+    --glow-indigo: 239 84% 67%;
+    --glow-emerald: 160 84% 39%;
+
+    --sidebar-background: 222 47% 9%;
+    --sidebar-foreground: 210 40% 85%;
+    --sidebar-primary: 239 84% 67%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 33% 17%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 217 33% 20%;
+    --sidebar-ring: 239 84% 67%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* The whole window is a fixed shell: individual panels (left sidebar,
+     the tab's <main> content area, the Terminal/Portal pages) own their own
+     scrolling. Without this, any content taller or wider than the viewport
+     grows html/body and the entire app scrolls into empty space. */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* No rubber-band overscroll on any scroller. WebView2 stretches a scroller past
+     its end when a touchpad gesture that was already moving reaches the edge,
+     and hands a fresh gesture on to the next scroller out. `none` stops both,
+     so every panel stops dead at its bounds.
+     Only real scrollers get it. Anything with `overflow: hidden` (every
+     `truncate` label, every clipped card) is a scroll container too, and with
+     `none` it swallows the wheel instead of passing it to the list or page
+     behind it. */
+  html,
+  body,
+  textarea,
+  .overflow-auto,
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-scroll,
+  .overflow-x-scroll,
+  .overflow-y-scroll,
+  [data-radix-scroll-area-viewport] {
+    overscroll-behavior: none;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  /* Skeleton placeholder: a tinted glass block with a highlight sweeping across it. */
+  .skeleton-shimmer {
+    @apply relative overflow-hidden;
+    background: hsl(var(--glass-bg) / 0.07);
+  }
+
+  .skeleton-shimmer::after {
+    @apply absolute inset-0 animate-shimmer;
+    content: "";
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      hsl(var(--glow-indigo) / 0.12) 50%,
+      transparent 100%
+    );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer::after {
+      @apply animate-none;
+      background: hsl(var(--glow-indigo) / 0.06);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Glass tooltip (components/ui/glass-tooltip.tsx): replaces the browser's
+ * `title` box. `[data-side]` lifts it over the default TooltipContent
+ * utilities (bg-popover, border, shadow-md, text-sm, ...).
+ * ------------------------------------------------------------------ */
+@layer components {
+  .glass-tooltip-indigo {
+    --tip-a: hsl(239 84% 67%);
+    --tip-b: hsl(270 80% 72%);
+  }
+
+  .glass-tooltip-emerald {
+    --tip-a: hsl(160 84% 45%);
+    --tip-b: hsl(188 86% 53%);
+  }
+
+  .glass-tooltip-amethyst {
+    --tip-a: #a855f7;
+    --tip-b: #f0abfc;
+  }
+
+  /* The Orbit's ice and mauve, spelled out: the tip renders into <body>,
+     outside .home-space-orbit where the --orbit-* variables live. */
+  .glass-tooltip-orbit {
+    --tip-a: hsl(190 95% 82%);
+    --tip-b: hsl(285 34% 74%);
+  }
+
+  /* The Portal's peach and rose, spelled out: the tip renders into <body>,
+     outside .home-space-portal where the --portal-* variables live. */
+  .glass-tooltip-portal {
+    --tip-a: #f4b89a;
+    --tip-b: #d8a0a8;
+  }
+
+  .glass-tooltip[data-side] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    max-width: min(22rem, var(--radix-tooltip-content-available-width, 22rem));
+    overflow-wrap: anywhere;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.65rem;
+    font-size: 0.6875rem;
+    color: hsl(var(--muted-foreground));
+    border: 1px solid transparent;
+    background:
+      linear-gradient(color-mix(in srgb, var(--tip-a) 16%, hsl(222 47% 9%)), color-mix(in srgb, var(--tip-b) 9%, hsl(222 47% 9%))) padding-box,
+      linear-gradient(100deg, var(--tip-a), var(--tip-b)) border-box;
+    box-shadow:
+      0 0 18px color-mix(in srgb, var(--tip-a) 30%, transparent),
+      0 8px 24px rgb(0 0 0 / 0.45);
+  }
+
+  .glass-tooltip-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 0 10px color-mix(in srgb, var(--tip-b) 55%, transparent);
+  }
+}
+
+@property --star-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@layer base {
+  html[data-theme="default"],
+  html[data-theme="default"] .home-space {
+    --nav-active-bg: hsl(0 0% 100% / 0.18);
+    --nav-active-border: hsl(0 0% 100% / 0.32);
+    --nav-active-fg: hsl(0 0% 100%);
+    --background: 0 0% 0%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 6%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 5%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 6%;
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 10%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 82%;
+    --accent-foreground: 0 0% 6%;
+    --border: 0 0% 20%;
+    --input: 0 0% 20%;
+    --ring: 0 0% 80%;
+    --glow-indigo: 0 0% 100%;
+    --glow-emerald: 0 0% 80%;
+    --sidebar-background: 0 0% 3%;
+    --sidebar-foreground: 0 0% 85%;
+    --sidebar-primary: 0 0% 98%;
+    --sidebar-primary-foreground: 0 0% 6%;
+    --sidebar-accent: 0 0% 12%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 16%;
+    --sidebar-ring: 0 0% 80%;
+    --so-accent: #fafafa;
+  }
+}
+
+@layer utilities {
+  html[data-theme="default"] .star-border {
+    position: relative;
+    isolation: isolate;
+  }
+
+  html[data-theme="default"] .star-border-fill {
+    background-color: hsl(0 0% 7%);
+    color: hsl(0 0% 98%);
+  }
+
+  html[data-theme="default"] .star-border-fill:hover:not(:disabled) {
+    background-color: hsl(0 0% 13%);
+  }
+
+  html[data-theme="default"] .star-border::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--star-angle), transparent 0 72%, rgb(255 255 255 / 0.9) 92%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: star-border-spin 4s linear infinite;
+  }
+
+  html[data-theme="default"] .star-border:has(> .star-border-ring)::after {
+    content: none;
+  }
+
+  .star-border-ring {
+    display: none;
+  }
+
+  html[data-theme="default"] .star-border-ring {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    overflow: hidden;
+    container-type: size;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+
+  html[data-theme="default"] .star-border-ring::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(142cqmax + 4px);
+    height: calc(142cqmax + 4px);
+    margin: calc(-71cqmax - 2px);
+    background: conic-gradient(transparent 0 72%, rgb(255 255 255 / 0.9) 92%, transparent 100%);
+    animation: star-border-rotate 4s linear infinite;
+  }
+
+  html[data-theme="default"] .star-border:disabled::after,
+  html[data-theme="default"] .star-border:disabled > .star-border-ring {
+    display: none;
+  }
+
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border::after,
+  html[data-theme="default"]:is(.perf-backdrop-still, .perf-still-buttons) .star-border-ring::before {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html[data-theme="default"] .star-border::after,
+    html[data-theme="default"] .star-border-ring::before {
+      animation: none;
+    }
+  }
+}
+
+@keyframes star-border-spin {
+  to {
+    --star-angle: 360deg;
+  }
+}
+
+@keyframes star-border-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@layer utilities {
+  html[data-theme="default"] .glass-tooltip[data-side] {
+    --tip-a: #d4d4d4 !important;
+    --tip-b: #737373 !important;
+    background:
+      linear-gradient(hsl(0 0% 10%), hsl(0 0% 7%)) padding-box,
+      linear-gradient(100deg, var(--tip-a), var(--tip-b)) border-box;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  }
+
+  html[data-theme="default"] .glass-tooltip-label {
+    text-shadow: none;
+  }
+}

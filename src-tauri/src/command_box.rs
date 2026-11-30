@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder, Windo
 
 const LABEL: &str = "command";
 
-/// Tells src/main.tsx to render the box instead of the app.
+/// Tells src/lite.tsx to render the box instead of the island.
 const MARKER: &str = "window.__CRYSTAL_COMMAND_BOX__ = true;";
 
 /// Shows the box, or hides it when it is already up.
@@ -26,7 +26,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
   // deadlocks on Windows.
   let app = app.clone();
   std::thread::spawn(move || {
-    let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
+    let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("lite.html".into()))
       .title("Crystal OS command")
       .initialization_script(MARKER)
       .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)

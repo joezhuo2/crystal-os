@@ -118,6 +118,7 @@ function Island() {
   };
 
   return (
+    <IslandDataProvider expanded={open}>
     <div
       className="relative h-screen w-screen overflow-hidden"
       onPointerEnter={expand}
@@ -177,15 +178,14 @@ function Island() {
         )}
       </div>
     </div>
+    </IslandDataProvider>
   );
 }
 
 export function IslandApp() {
   return (
     <TooltipProvider>
-      <IslandDataProvider>
-        <Island />
-      </IslandDataProvider>
+      <Island />
     </TooltipProvider>
   );
 }

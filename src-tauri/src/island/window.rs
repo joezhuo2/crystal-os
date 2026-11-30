@@ -5,7 +5,7 @@ use tauri::{
   AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
-const LABEL: &str = "island";
+pub(crate) const LABEL: &str = "island";
 const MARKER: &str = "window.__CRYSTAL_ISLAND__ = true;\
 (function () {\
   var mark = function () {\
@@ -21,9 +21,12 @@ const SAVE_AFTER: Duration = Duration::from_millis(500);
 const PILL: (f64, f64) = (300.0, 36.0);
 const PANEL: (f64, f64) = (440.0, 400.0);
 const TOP_MARGIN: f64 = 6.0;
-const POLL: Duration = Duration::from_millis(50);
+const POLL_EXPANDED: Duration = Duration::from_millis(50);
+const POLL_COLLAPSED: Duration = Duration::from_millis(125);
+const POLL_HIDDEN: Duration = Duration::from_secs(1);
 const IN_EVENT: &str = "island://pointer-in";
 const OUT_EVENT: &str = "island://pointer-out";
+const VISIBILITY_EVENT: &str = "island://visibility";
 
 static EXPANDED_NOW: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
@@ -82,12 +85,22 @@ fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> b
   x >= left && x < left + pill_width && y >= 0.0 && y < PILL.1 * scale
 }
 
+fn poll_interval(hidden: bool, expanded: bool) -> Duration {
+  if hidden {
+    POLL_HIDDEN
+  } else if expanded {
+    POLL_EXPANDED
+  } else {
+    POLL_COLLAPSED
+  }
+}
+
 fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   std::thread::spawn(move || {
     let mut last = window.outer_position().ok();
     let mut moved_at: Option<Instant> = None;
     while GENERATION.load(Ordering::SeqCst) == generation {
-      std::thread::sleep(POLL);
+      std::thread::sleep(poll_interval(HIDDEN.load(Ordering::SeqCst), EXPANDED_NOW.load(Ordering::SeqCst)));
       if HIDDEN.load(Ordering::SeqCst) {
         continue;
       }
@@ -151,12 +164,14 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
   if HIDDEN.fetch_xor(true, Ordering::SeqCst) {
     show_quietly(&window, true);
     set_expanded(&window, EXPANDED_NOW.load(Ordering::SeqCst));
+    let _ = window.emit(VISIBILITY_EVENT, true);
   } else {
     if EXPANDED_NOW.load(Ordering::SeqCst) {
       set_expanded(&window, false);
       let _ = window.emit(OUT_EVENT, ());
     }
     show_quietly(&window, false);
+    let _ = window.emit(VISIBILITY_EVENT, false);
   }
 }
 
@@ -164,11 +179,12 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = app.get_webview_window(LABEL) {
     HIDDEN.store(false, Ordering::SeqCst);
     show_quietly(&window, true);
+    let _ = window.emit(VISIBILITY_EVENT, true);
     return;
   }
   let app = app.clone();
   std::thread::spawn(move || {
-    let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
+    let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("lite.html".into()))
       .title("Crystal OS island")
       .initialization_script(MARKER)
       .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)
@@ -233,7 +249,15 @@ pub fn island_open_tab<R: Runtime>(app: AppHandle<R>, tab: String) {
 
 #[cfg(test)]
 mod tests {
-  use super::hit;
+  use super::{hit, poll_interval, POLL_COLLAPSED, POLL_EXPANDED, POLL_HIDDEN};
+
+  #[test]
+  fn pointer_polls_fast_only_while_expanded() {
+    assert_eq!(poll_interval(false, true), POLL_EXPANDED);
+    assert_eq!(poll_interval(false, false), POLL_COLLAPSED);
+    assert_eq!(poll_interval(true, true), POLL_HIDDEN);
+    assert_eq!(poll_interval(true, false), POLL_HIDDEN);
+  }
 
   #[test]
   fn collapsed_hit_area_is_the_centred_pill() {
