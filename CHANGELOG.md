@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.4] - 2026-11-29 - The dynamic island and the hidden main window use less CPU and memory while idle.
+
+### Changed
+
+- **Lighter island while collapsed.** While the island is only a pill it refreshes system stats every 5 seconds and warnings every 15 seconds, instead of every 2 and 5. It refreshes at once when you open it, and stops while it is hidden.
+- **Claude activity is pushed, not polled.** The island no longer asks for Claude Code activity every 1.5 seconds or re-reads `settings.json` each time; the hook listener sends an update when something changes.
+- **Disk space is read less often.** The list of disks and their free space is read at most every 90 seconds instead of on every stats refresh, so a newly connected drive can take up to 90 seconds to appear.
+- **Fewer cursor checks.** The island checks the cursor 8 times a second while collapsed and once a second while hidden, instead of 20; it still checks 20 times a second while open.
+- **Smaller island and command box.** Both load a small page of their own instead of the whole app and its stylesheet.
+
+### Fixed
+
+- **Memory when started hidden.** When Crystal OS starts in the tray, the main window's memory is trimmed straight away, as it already was when you hid the window yourself.
+
 ## [v0.21.3] - 2026-11-29 - See your queued Claude messages, smooth scrolling in the island, and more Performance options.
 
 ### Added

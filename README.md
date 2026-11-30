@@ -854,6 +854,8 @@ An optional second window (desktop): a small pill at the top centre of the prima
 
 The island window cannot read the main window's data, so the main window sends it snapshots and runs its actions (`src/modules/island/bridge.tsx`). The Rust side is in `src-tauri/src/island/`. It does not hide for fullscreen apps; use `Alt+Shift+I`.
 
+The island is built to cost little while it is only a pill: it refreshes system stats every 5 seconds and warnings every 15 seconds while collapsed (2 and 5 seconds while open), stops refreshing while hidden, reads disk space at most every 90 seconds, and gets Claude Code activity pushed from the hook listener instead of asking for it. The island and the command box load a small page of their own (`lite.html`, `src/lite.tsx`) rather than the whole app.
+
 **Vault.** The desktop app reads your Obsidian vault natively; it does not use `OBSIDIAN_VAULT_PATH` or the sidecar's `/api/obsidian` routes. On first launch, The Archive shows **Choose vault folder**, which opens the system folder picker. The choice is saved as `vaultPath` in `settings.json`; change it later with **Change folder** in Settings.
 
 - **Live updates.** A file watcher (`notify`, debounced 250 ms) emits `vault://changed` whenever a note is added, edited, renamed, or deleted. The one vault listing refetches, plus the open note if it was among the changed files. Edits made in Obsidian show up without a refresh. Only changed notes are re-read.
