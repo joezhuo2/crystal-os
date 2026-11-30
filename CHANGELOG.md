@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.3] - 2026-11-29 - See your queued Claude messages, smooth scrolling in the island, and more Performance options.
+
+### Added
+
+- **Queued and sent Claude messages.** The island's Claude card lists each message waiting for Claude's next step, then shows the last one as sent once Claude has it.
+- **Blur choice.** **Settings → Performance → Blur** offers Full, Reduced or Off. Reduced keeps the frosted glass with a much smaller blur; Off is the old **Reduce blur** switch, and a saved Reduce blur carries over as Off.
+- **No card glow.** A new Performance switch stops default-theme cards lighting up around the cursor.
+
+### Changed
+
+- **Send button.** The island's Send button is an icon, and briefly turns into a check in the theme colour once the message is sent.
+- **Smooth scrolling in the island.** Scrolling sections in the island glide like the rest of the app.
+
+### Fixed
+
+- **Long names in The Courier.** A long sender name no longer widens the Home widget into its neighbours; it is cut off with an ellipsis.
+- **Cut-off tooltips.** Long tooltips, such as a long Claude step, wrap inside the window instead of running off its edge.
+
 ## [v0.21.2] - 2026-11-29 - Steer Claude Code from the island, move the island, and fixes for hiding it, saved stocks and Portal audio.
 
 ### Added
