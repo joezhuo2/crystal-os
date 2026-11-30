@@ -182,6 +182,8 @@ pub fn run() {
       // in the tray; any other launch shows it.
       if !std::env::args().any(|arg| arg == autostart::HIDDEN_ARG) {
         window::show(_app.handle());
+      } else {
+        window::hide(_app.handle());
       }
 
       // Not fatal: the window and hotkey still work without a tray.
