@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, Clock, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,14 @@ function Decision({ pending, onError }: { pending: IslandPending; onError: (text
 export function ClaudeControls({ session }: { session: IslandSession }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<{ text: string; at: number } | null>(null);
+  const [flash, setFlash] = useState(false);
+
+  useEffect(() => {
+    if (!flash) return;
+    const id = window.setTimeout(() => setFlash(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [flash]);
 
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -86,10 +95,17 @@ export function ClaudeControls({ session }: { session: IslandSession }) {
     if (!text) return;
     setError(null);
     islandApi.claudeSend(session.id, text).then(
-      () => setDraft(""),
+      () => {
+        setDraft("");
+        setLast({ text, at: Date.now() });
+        setFlash(true);
+      },
       (err) => setError(String(err)),
     );
   };
+
+  // A poll already in flight when the message was queued can still miss it, so it counts as waiting for one poll.
+  const delivered = last && !session.queued.includes(last.text) && Date.now() - last.at > 2000 ? last.text : null;
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -103,22 +119,46 @@ export function ClaudeControls({ session }: { session: IslandSession }) {
           placeholder="Message Claude…"
           className="h-7 bg-white/5 px-2 text-xs md:text-xs"
         />
-        <Button type="submit" size="sm" variant="outline" className="h-7 px-3 text-xs" disabled={!draft.trim()}>
-          Send
+        <Button
+          type="submit"
+          size="icon"
+          variant="outline"
+          className="h-7 w-7 shrink-0"
+          aria-label={flash ? "Message sent" : "Send message"}
+          disabled={!draft.trim() && !flash}
+        >
+          {flash ? <Check key="sent" className="island-enter size-3.5 text-primary" aria-hidden /> : <SendHorizontal key="send" className="size-3.5" aria-hidden />}
         </Button>
       </form>
       {session.queued.length > 0 && (
-        <p className="island-enter flex items-center gap-2 text-[11px] text-white/60" role="status">
-          <span className="min-w-0 flex-1 truncate">
-            {session.queued.length} queued · sent at Claude's next step
-          </span>
-          <button
-            type="button"
-            onClick={() => islandApi.claudeUnqueue(session.id).catch(() => undefined)}
-            className="shrink-0 rounded px-1 text-white/70 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
-          >
-            Clear
-          </button>
+        <div className="island-enter space-y-0.5 text-[11px] text-white/60" role="status">
+          <p className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate">Waiting for Claude's next step</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLast(null);
+                islandApi.claudeUnqueue(session.id).catch(() => undefined);
+              }}
+              className="shrink-0 rounded px-1 text-white/70 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Clear
+            </button>
+          </p>
+          <ul className="space-y-0.5">
+            {session.queued.map((text, i) => (
+              <li key={i} className="island-enter flex min-w-0 items-center gap-1.5 text-white/75">
+                <Clock className="size-3 shrink-0 text-white/50" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {delivered && (
+        <p key={delivered} className="island-enter flex min-w-0 items-center gap-1.5 text-[11px] text-white/60" role="status">
+          <Check className="size-3 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">Sent to Claude: {delivered}</span>
         </p>
       )}
       {error && (
