@@ -1623,7 +1623,7 @@ export default function SettingsPage() {
           {desktop && (
             <Row
               title="Portal unload delay"
-              description={`How long a Portal app with "Keep loaded in background" turned off (right-click its tab) can stay hidden before it is closed to free memory. 0 closes it as soon as you switch away. Up to ${MAX_UNLOAD_DELAY} seconds.`}
+              description={`How long a Portal app with "Keep loaded in background" turned off (right-click its tab), or an Arcade game, can stay hidden before it is closed to free memory. 0 closes it as soon as you switch away. Up to ${MAX_UNLOAD_DELAY} seconds.`}
             >
               <NumberInput
                 value={perf.unloadDelay}
