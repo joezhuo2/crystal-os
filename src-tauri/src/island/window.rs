@@ -21,7 +21,9 @@ const SAVE_AFTER: Duration = Duration::from_millis(500);
 const PILL: (f64, f64) = (300.0, 36.0);
 const PANEL: (f64, f64) = (440.0, 400.0);
 const TOP_MARGIN: f64 = 6.0;
-const POLL: Duration = Duration::from_millis(50);
+const POLL_EXPANDED: Duration = Duration::from_millis(50);
+const POLL_COLLAPSED: Duration = Duration::from_millis(125);
+const POLL_HIDDEN: Duration = Duration::from_secs(1);
 const IN_EVENT: &str = "island://pointer-in";
 const OUT_EVENT: &str = "island://pointer-out";
 
@@ -82,12 +84,22 @@ fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> b
   x >= left && x < left + pill_width && y >= 0.0 && y < PILL.1 * scale
 }
 
+fn poll_interval(hidden: bool, expanded: bool) -> Duration {
+  if hidden {
+    POLL_HIDDEN
+  } else if expanded {
+    POLL_EXPANDED
+  } else {
+    POLL_COLLAPSED
+  }
+}
+
 fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   std::thread::spawn(move || {
     let mut last = window.outer_position().ok();
     let mut moved_at: Option<Instant> = None;
     while GENERATION.load(Ordering::SeqCst) == generation {
-      std::thread::sleep(POLL);
+      std::thread::sleep(poll_interval(HIDDEN.load(Ordering::SeqCst), EXPANDED_NOW.load(Ordering::SeqCst)));
       if HIDDEN.load(Ordering::SeqCst) {
         continue;
       }
@@ -233,7 +245,15 @@ pub fn island_open_tab<R: Runtime>(app: AppHandle<R>, tab: String) {
 
 #[cfg(test)]
 mod tests {
-  use super::hit;
+  use super::{hit, poll_interval, POLL_COLLAPSED, POLL_EXPANDED, POLL_HIDDEN};
+
+  #[test]
+  fn pointer_polls_fast_only_while_expanded() {
+    assert_eq!(poll_interval(false, true), POLL_EXPANDED);
+    assert_eq!(poll_interval(false, false), POLL_COLLAPSED);
+    assert_eq!(poll_interval(true, true), POLL_HIDDEN);
+    assert_eq!(poll_interval(true, false), POLL_HIDDEN);
+  }
 
   #[test]
   fn collapsed_hit_area_is_the_centred_pill() {
