@@ -67,12 +67,16 @@ pub struct IslandProcess {
 }
 
 const CACHE_TTL: Duration = Duration::from_millis(1000);
+const DISK_TTL: Duration = Duration::from_secs(90);
+
+type DiskCache = Option<(Instant, Vec<IslandDisk>)>;
 
 struct Sampler {
   sys: System,
   networks: Networks,
   last_net: Instant,
   last: Option<(Instant, IslandStats)>,
+  disks: DiskCache,
   #[cfg(windows)]
   gpu: Option<win::Gpu>,
 }
@@ -86,6 +90,7 @@ impl Sampler {
       networks: Networks::new_with_refreshed_list(),
       last_net: Instant::now(),
       last: None,
+      disks: None,
       #[cfg(windows)]
       gpu: win::Gpu::new(),
     }
@@ -127,7 +132,7 @@ impl Sampler {
       ram_used,
       ram_total,
       gpus,
-      disks: disks(),
+      disks: cached_disks(&mut self.disks, Instant::now(), disks),
       net_down: rate(down, secs),
       net_up: rate(up, secs),
       battery: battery(),
@@ -147,6 +152,17 @@ fn percent(used: u64, total: u64) -> f32 {
 
 fn rate(bytes: u64, secs: f64) -> u64 {
   (bytes as f64 / secs) as u64
+}
+
+fn cached_disks(cache: &mut DiskCache, now: Instant, load: impl FnOnce() -> Vec<IslandDisk>) -> Vec<IslandDisk> {
+  match cache {
+    Some((at, list)) if now.saturating_duration_since(*at) < DISK_TTL => list.clone(),
+    _ => {
+      let list = load();
+      *cache = Some((now, list.clone()));
+      list
+    }
+  }
 }
 
 fn disks() -> Vec<IslandDisk> {
@@ -787,5 +803,16 @@ mod tests {
   #[test]
   fn rate_is_bytes_per_second() {
     assert_eq!(rate(4000, 2.0), 2000);
+  }
+
+  #[test]
+  fn disks_are_reread_only_after_the_ttl() {
+    let disk = |used| IslandDisk { used, ..Default::default() };
+    let start = Instant::now();
+    let mut cache = None;
+    assert_eq!(cached_disks(&mut cache, start, || vec![disk(1)])[0].used, 1);
+    let held = cached_disks(&mut cache, start + DISK_TTL - Duration::from_secs(1), || vec![disk(2)]);
+    assert_eq!(held[0].used, 1);
+    assert_eq!(cached_disks(&mut cache, start + DISK_TTL, || vec![disk(3)])[0].used, 3);
   }
 }
