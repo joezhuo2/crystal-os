@@ -34,6 +34,7 @@ const allOff = {
   stillButtons: false,
   unloadCommandBox: false,
   noCardGlow: false,
+  cacheCalendar: true,
   unloadDelay: DEFAULT_UNLOAD_DELAY,
 };
 
@@ -66,6 +67,7 @@ describe("perf settings", () => {
       stillButtons: false,
       unloadCommandBox: false,
       noCardGlow: false,
+      cacheCalendar: true,
       unloadDelay: 300,
     });
   });

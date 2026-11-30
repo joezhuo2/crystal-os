@@ -21,12 +21,14 @@ import {
   Pencil,
   Plus,
   Repeat,
+  RotateCw,
   Trash2,
   Unplug,
   UserPlus,
   X,
   Copy,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { toast } from "sonner";
 import { addDays, toLocalDateStr } from "@/lib/utils";
@@ -1211,6 +1213,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
 
   const calendars = useCalendarList(connected);
   const disconnect = useDisconnectCalendar();
+  const queryClient = useQueryClient();
 
   const selectCalendar = (id: string) => {
     setCalendarId(id);
@@ -1558,6 +1561,16 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
               className="glass-card-hover px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors"
             >
               <UserPlus className="w-3.5 h-3.5" />
+            </button>
+          </GlassTip>
+          <GlassTip label="Reconnect" hint="Check the connection and reload events from Google" side="bottom" colors={HORIZON_TIP}>
+            <button
+              onClick={() => queryClient.invalidateQueries({ queryKey: ["gcal"] })}
+              disabled={eventsQuery.isFetching}
+              aria-label="Reconnect Google Calendar"
+              className="glass-card-hover px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-primary transition-colors"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
             </button>
           </GlassTip>
           <GlassTip label="Disconnect Google Calendar" side="bottom" colors={HORIZON_TIP}>
