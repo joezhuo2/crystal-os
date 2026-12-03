@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { modalMotion } from "@/lib/motion";
 import { useAppActions, useFinancialCategories, useTaskCategories, type FinancialCategory } from "@/contexts/AppContext";
 import { NumberInput } from "@/components/ui/number-input";
 import { useDebouncedValue } from "@/lib/utils";
@@ -136,11 +137,7 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
         onClick={onClose}
       />
       <m.div
-        initial={{ scale: 0.96, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.96, opacity: 0 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
-        style={{ willChange: "transform, opacity" }}
+        {...modalMotion}
         className="glass-card relative p-6 w-full max-w-md max-h-[80vh] overflow-y-auto scrollbar-thin"
       >
         <div className="flex items-center justify-between mb-5">
@@ -195,7 +192,7 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
                 <button
                   key={c}
                   onClick={() => { setColor(c); setHexInput(""); }}
-                  className={`w-7 h-7 rounded-full transition-all ${
+                  className={`w-7 h-7 rounded-full transition-[transform,box-shadow] ${
                     color === c && !hexInput ? "ring-2 ring-foreground ring-offset-2 ring-offset-background scale-110" : "hover:scale-105"
                   }`}
                   style={{ background: c }}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { modalMotion } from "@/lib/motion";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { toast } from "sonner";
 import {
@@ -231,10 +232,7 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
     >
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <m.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+        {...modalMotion}
         className="glass-card p-6 space-y-4 w-full max-w-md relative z-10"
       >
         <div className="flex items-center justify-between">

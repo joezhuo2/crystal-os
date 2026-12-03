@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { modalMotion } from "@/lib/motion";
 import { useAppActions, useLoadError, useTaskCategories, useTasks, type Task, type Priority } from "@/contexts/AppContext";
 import { appUi } from "@/lib/appUi";
 import { m, AnimatePresence } from "framer-motion";
@@ -710,10 +711,7 @@ export function TaskForm({ onClose, editingTask }: { onClose: () => void; editin
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       {/* Modal */}
       <m.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+        {...modalMotion}
         className="glass-card p-6 space-y-4 w-full max-w-md relative z-10 max-h-[calc(100vh-2rem)] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
@@ -1130,7 +1128,7 @@ export default function TasksPage({ onNavigate }: { onNavigate?: (tab: TabId) =>
     <TopicNavigateContext.Provider value={onNavigate}>
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
-        <GlideEffect className="flex glass-card p-0.5 rounded-lg [--cd-glide-bg:hsl(var(--primary))] [--cd-glide-shadow:none] [--cd-glide-radius:0.375rem]">
+        <GlideEffect className="flex glass-card p-0.5 rounded-lg [--cd-spring:cubic-bezier(0.2,0.8,0.2,1)] [--cd-glide-bg:hsl(var(--primary))] [--cd-glide-shadow:none] [--cd-glide-radius:0.375rem]">
           {VIEWS.map(({ id, label, Icon }) => (
             <button key={id} data-active={selected === id || undefined} onClick={() => switchView(id)} className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${selected === id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
               <Icon className="w-3.5 h-3.5 inline mr-1" />{label}
