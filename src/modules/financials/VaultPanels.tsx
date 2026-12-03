@@ -37,9 +37,9 @@ function Meter({ label, value, max, color }: { label: string; value: number; max
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.min(value, max)}
-      className="h-2 w-full overflow-hidden rounded-full bg-white/10"
+      className="relative h-2 w-full overflow-hidden rounded-full bg-white/10"
     >
-      <div className="h-full transition-[width] duration-500" style={{ width: `${ratio * 100}%`, background: color }} />
+      <div className="absolute inset-0 transition-[clip-path] duration-500" style={{ clipPath: `inset(0 ${100 - ratio * 100}% 0 0)`, background: color }} />
     </div>
   );
 }

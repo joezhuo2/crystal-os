@@ -311,9 +311,6 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
               {data.notes.map((note, i) => (
                 <m.button
                   key={note.path}
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.05 }}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedNotePath(note.path);
@@ -440,9 +437,6 @@ function TodayHorizon({ onClick }: { onClick?: () => void }) {
                 {todayEvents.map((event, i) => (
                   <m.div
                     key={event.id}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.04 }}
                     className="flex items-center gap-3"
                   >
                     <CalendarClock className="w-3.5 h-3.5 text-primary/60 shrink-0" />
@@ -590,9 +584,6 @@ function EngineWidget({ onClick }: { onClick?: () => void }) {
                 {topRows.map(({ task, label }, i) => (
                   <m.div
                     key={task.id}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.04 }}
                     className="flex items-center gap-3"
                   >
                     <GlassTip label="Complete task" tone="emerald" side="left">

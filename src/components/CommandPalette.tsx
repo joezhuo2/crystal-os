@@ -587,8 +587,6 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
   );
 
   // ---------- Render ----------
-  // Opacity sits on the panel itself, never on an ancestor of it: that would
-  // cut off the panel's backdrop blur until the fade ended.
   return (
     <div
       className="search-overlay fixed inset-0 z-50"
@@ -608,17 +606,10 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
         className="search-overlay-backdrop absolute inset-0"
         onMouseDown={close}
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
+        animate={{ opacity: 1, transition: { duration: 0.15 } }}
+        exit={{ opacity: 0, transition: { duration: 0 } }}
       />
-      <m.div
-        className="search-overlay-panel relative mx-auto mt-[18vh] w-[min(640px,calc(100%-2rem))] rounded-xl overflow-hidden"
-        initial={{ opacity: 0, scale: 0.98, y: -8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.98, y: -8 }}
-        transition={{ duration: 0.15, ease: "easeOut" }}
-      >
+      <div className="search-overlay-panel relative mx-auto mt-[18vh] w-[min(640px,calc(100%-2rem))] rounded-xl overflow-hidden">
       <Command
         className="bg-transparent"
         filter={(value) => {
@@ -1479,7 +1470,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                 <span className="search-overlay-brand font-medium text-xs">Crystal OS</span>
               </div>
       </Command>
-      </m.div>
+      </div>
     </div>
   );
 }

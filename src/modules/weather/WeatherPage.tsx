@@ -244,9 +244,6 @@ function SevenDayForecast({ forecasts }: { forecasts: DayForecast[] }) {
         {forecasts.map((day, i) => (
           <m.div
             key={day.dayName}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.05 }}
             className="flex items-center gap-3 py-2.5 px-2 rounded-lg hover:bg-background/30 transition-colors"
           >
             {/* Day name */}
@@ -360,9 +357,6 @@ function HourlyForecastSection({ hourly }: { hourly: HourlyForecast[] }) {
       detail={<HourDetail hour={h} />}
     >
       <m.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: i * 0.02 }}
         tabIndex={0}
         aria-label={`${formatHour(h.timestamp)}: ${Math.round(h.temperature)}°, ${h.condition}`}
         className="flex flex-col items-center gap-1.5 p-2 rounded-lg bg-background/20 flex-1 min-w-0 cursor-default transition-colors hover:bg-background/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

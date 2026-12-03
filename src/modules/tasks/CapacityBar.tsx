@@ -66,14 +66,14 @@ function Track({ capacity, thin }: { capacity: TodayCapacityState; thin?: boolea
       aria-valuemax={capacity.freeMinutes}
       aria-valuenow={Math.min(capacity.plannedMinutes, capacity.freeMinutes)}
       aria-valuetext={`${formatEstimate(capacity.plannedMinutes)} planned, ${formatEstimate(capacity.freeMinutes)} free`}
-      className={`flex w-full overflow-hidden rounded-full bg-white/10 ${thin ? "h-1.5" : "h-2.5"}`}
+      className={`relative w-full overflow-hidden rounded-full bg-white/10 ${thin ? "h-1.5" : "h-2.5"}`}
     >
-      <div className={`h-full transition-[width] duration-500 ${FILL[tone]}`} style={{ width: `${planned}%` }} />
+      <div className={`absolute inset-0 transition-[clip-path] duration-500 ${FILL[tone]}`} style={{ clipPath: `inset(0 ${100 - planned}% 0 0)` }} />
       {overflow > 0 && (
         <div
-          className="h-full bg-red-500/60 transition-[width] duration-500"
+          className="absolute inset-0 bg-red-500/60 transition-[clip-path] duration-500"
           style={{
-            width: `${overflow}%`,
+            clipPath: `inset(0 ${Math.max(0, 100 - planned - overflow)}% 0 ${planned}%)`,
             backgroundImage:
               "repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,0.18) 4px 8px)",
           }}
@@ -203,10 +203,10 @@ function FreeTimeTrack({ capacity }: { capacity: TodayCapacityState }) {
       aria-valuetext={`${formatEstimate(capacity.freeMinutes)} free of ${formatEstimate(capacity.remainingWindowMinutes)} left, ${formatEstimate(capacity.plannedMinutes)} planned`}
       className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/10"
     >
-      <div className="absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-500" style={{ width: `${free}%` }} />
+      <div className="absolute inset-0 bg-white/25 transition-[clip-path] duration-500" style={{ clipPath: `inset(0 ${100 - free}% 0 0)` }} />
       <div
-        className={`absolute inset-y-0 left-0 transition-[width] duration-500 ${FILL[tone]}`}
-        style={{ width: `${planned}%` }}
+        className={`absolute inset-0 transition-[clip-path] duration-500 ${FILL[tone]}`}
+        style={{ clipPath: `inset(0 ${100 - planned}% 0 0)` }}
       />
     </div>
   );
