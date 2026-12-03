@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1929%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.5-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.6-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal productivity dashboard built with React, TypeScript, your Google Calendar, and your Obsidian vault. Your data stays on your device. Tasks, calendar, finances, weather, a Pomodoro timer, and a searchable read/write view of your notes — all behind one glassmorphic interface and one command palette.
 
 <p align="center"><img src="docs/images/crystal-os-tour.gif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory (courses, topics and a review card), The Archive, The Portal and Settings" width="840"></p>
 
-Current release: **v0.21.5** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.6** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick Start](#-quick-start) • [Customization](#-customization) • [Deployment](#-deployment) • [License](#-license)
 
@@ -794,12 +794,12 @@ The sidecar reads its server-side settings from the app config directory:
 - **Web build.** Browsers refuse to embed these sites in another page, so there the Portal keeps your app list and opens each app in a new tab.
 - The app pages draw above Crystal OS's own UI, so menus and dialogs (such as the pill right-click menu or the Quick Add dialog) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Crystal OS commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
 
-**Performance.** **Settings → Performance** has a master switch, four switches and a Blur choice that can each be set alone, five more options, and a Portal setting. All apply at once and are saved in `localStorage`.
+**Performance.** **Settings → Performance** has a master switch, four switches and a Blur choice that can each be set alone, six more options, and a Portal setting. All apply at once and are saved in `localStorage`.
 
 - **Performance mode** (off by default) turns the four switches below, from Load views on demand to Still backdrops, on or off together and sets Blur to Off (or back to Full). It reads as on only while all four are on and Blur is Off, so changing one on its own turns it off. A browser that saved the old single flag keeps its four switches on; Blur starts at Full, so the master reads off until you turn it on.
 - **Load views on demand**. No view is fetched ahead: each loads the first time you open it. Off, the three views you open most (counted in `localStorage`, `crystal-os:tab-visits`; Engine and Horizon on a fresh install) are fetched one at a time at the first idle moment after Home has settled. The Nebula, Terminal and Portal pages are lazy chunks like the rest; the work they keep running in the background lives in their stores and in Rust, which load with the app.
 - **Free cached data sooner**. Data no view is using is dropped after the time chosen in **Free cached data after** (1 to 60 minutes, 1 by default) instead of five. Each query keeps its own `staleTime`, so a view reopened in time shows its data without refetching.
-- **Reduce transitions**. Page transitions and CSS animations jump to their end state (loading spinners and the small `data-smooth` controls keep moving). The page backdrops are not touched by this switch.
+- **Reduce transitions**. Page transitions and CSS animations jump to their end state, and Motion animations drop their movement (loading spinners and the small `data-smooth` controls keep moving). The page backdrops are not touched by this switch.
 - **Still backdrops**. The backdrops behind every page (stars, aurora, rain, nebula, terminal static, sparkles, and the image backdrops' animation) hold one frame. Work the Nebula, Terminal and Portal do in the background is never paused by it.
 - **Blur** (Full, Reduced or Off). Reduced scales every blur radius down to about a third through the `--blur-scale` CSS variable; Off replaces the frosted glass behind cards, panels and toasts with solid panels. The old Reduce blur switch carries over as Off.
 - **Backdrop frame rate** (Full or Half, not part of Performance mode; shown while Still backdrops is off). Half draws the animated backdrops at half their frame rate, at the same motion speed.
@@ -807,6 +807,7 @@ The sidecar reads its server-side settings from the app config directory:
 - **Cache calendar events** (on by default, not part of Performance mode). The last Google Calendar events fetched are kept in `localStorage` (`crystal-os:calendar-events-cache`, the 12 most recent ranges), so The Horizon, Home and reminders show them at once on launch while fresh ones load. Off, or disconnecting, deletes the saved copy. The Horizon's **Reconnect** button (next to Disconnect) checks the connection and reloads every event from Google.
 - **Still button borders** (not part of Performance mode). The light circling the border of default-theme buttons holds still. Still backdrops stops it too.
 - **No card glow** (not part of Performance mode). Default-theme cards stop lighting up around the cursor, and the pointer listener stops writing the glow position.
+- **Smooth scrolling** (off by default, not part of Performance mode). The mouse wheel eases each scroll to its stop, in the main window and the island, at the same speed on any refresh rate (`src/lib/smoothScrollAll.ts`). It stays off while the system asks for reduced motion; the Terminal and Portal apps always scroll natively.
 - **Unload the command box when closed** (desktop, not part of Performance mode). The command box window is closed each time it is dismissed instead of staying loaded, which frees its memory; it then opens a moment slower.
 - **Portal unload delay** (desktop), in seconds: see **Keep loaded in background** above. Arcade games always use it.
 

@@ -20,6 +20,7 @@ export const STILL_BUTTONS_KEY = "crystal-os-perf-still-buttons";
 export const UNLOAD_COMMAND_BOX_KEY = "crystal-os-perf-unload-command-box";
 export const NO_CARD_GLOW_KEY = "crystal-os-perf-no-card-glow";
 export const CACHE_CALENDAR_KEY = "crystal-os-perf-cache-calendar";
+export const SMOOTH_SCROLL_KEY = "crystal-os-perf-smooth-scroll";
 
 export type BlurLevel = "full" | "reduced" | "off";
 
@@ -53,6 +54,7 @@ export interface PerfSettings {
   noCardGlow: boolean;
   /** Keep the last Google Calendar events on disk and show them at launch. */
   cacheCalendar: boolean;
+  smoothScroll: boolean;
   /** Seconds, 0 to MAX_UNLOAD_DELAY. */
   unloadDelay: number;
 }
@@ -66,7 +68,8 @@ type Switch =
   | "stillButtons"
   | "unloadCommandBox"
   | "noCardGlow"
-  | "cacheCalendar";
+  | "cacheCalendar"
+  | "smoothScroll";
 
 const SWITCH_KEYS: Record<Switch, string> = {
   lazyViews: LAZY_VIEWS_KEY,
@@ -78,6 +81,7 @@ const SWITCH_KEYS: Record<Switch, string> = {
   unloadCommandBox: UNLOAD_COMMAND_BOX_KEY,
   noCardGlow: NO_CARD_GLOW_KEY,
   cacheCalendar: CACHE_CALENDAR_KEY,
+  smoothScroll: SMOOTH_SCROLL_KEY,
 };
 
 const SWITCHES: Switch[] = ["lazyViews", "freeCache", "reduceTransitions", "stillBackdrops"];
@@ -160,6 +164,7 @@ function load(): PerfSettings {
     unloadCommandBox: readUnloadCommandBox(),
     noCardGlow: read(NO_CARD_GLOW_KEY) === "1",
     cacheCalendar: read(CACHE_CALENDAR_KEY) !== "0",
+    smoothScroll: read(SMOOTH_SCROLL_KEY) === "1",
     unloadDelay: delay === null ? DEFAULT_UNLOAD_DELAY : clampUnloadDelay(delay),
   });
 }

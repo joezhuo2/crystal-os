@@ -6,11 +6,19 @@ import { cn } from "@/lib/utils";
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
->(({ className, ...props }, ref) => (
+>(({ className, onPointerDown, onPointerMove, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
     data-smooth=""
     className={cn("smooth-slider relative flex w-full touch-none select-none items-center", className)}
+    onPointerDown={(e) => {
+      e.currentTarget.dataset.glide = "";
+      onPointerDown?.(e);
+    }}
+    onPointerMove={(e) => {
+      delete e.currentTarget.dataset.glide;
+      onPointerMove?.(e);
+    }}
     {...props}
   >
     <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-secondary">

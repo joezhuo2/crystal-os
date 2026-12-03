@@ -1625,6 +1625,12 @@ export default function SettingsPage() {
           >
             <Switch checked={perf.noCardGlow} onCheckedChange={(on) => perfSettings.setSwitch("noCardGlow", on)} />
           </Row>
+          <Row
+            title="Smooth scrolling"
+            description="The mouse wheel eases each scroll to its stop instead of moving in steps. Off by default: the native scroll answers the wheel at once. Off while your system asks for reduced motion."
+          >
+            <Switch checked={perf.smoothScroll} onCheckedChange={(on) => perfSettings.setSwitch("smoothScroll", on)} />
+          </Row>
           {desktop && (
             <Row
               title="Unload the command box when closed"

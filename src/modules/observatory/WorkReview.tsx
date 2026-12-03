@@ -46,25 +46,23 @@ export function WorkReview({ topic, courseName }: { topic: Topic; courseName: st
         </Button>
       )}
       <AiHistory code={topic.course} filter={{ kind: "work review", source }} label="Past work reviews" />
-      {open && (
-        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Review my work: {topic.title}</DialogTitle>
-              <DialogDescription>Add an assignment, notes or a solution. The AI checks it against this topic's summary, key points and questions.</DialogDescription>
-            </DialogHeader>
-            <WorkInput pdf work={work} onChange={setWork} label="Your work" placeholder="Paste your work here, or attach a PDF or images" />
-            <ActionButton size="sm" disabled={!hasWork(work)} pending="Reviewing" done="Reviewed" action={review}>
-              Review
-            </ActionButton>
-            {feedback && (
-              <div className={`${PROSE} border-t border-border/40 pt-3`} role="status" aria-label="Work review">
-                <Markdown>{feedback}</Markdown>
-              </div>
-            )}
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review my work: {topic.title}</DialogTitle>
+            <DialogDescription>Add an assignment, notes or a solution. The AI checks it against this topic's summary, key points and questions.</DialogDescription>
+          </DialogHeader>
+          <WorkInput pdf work={work} onChange={setWork} label="Your work" placeholder="Paste your work here, or attach a PDF or images" />
+          <ActionButton size="sm" disabled={!hasWork(work)} pending="Reviewing" done="Reviewed" action={review}>
+            Review
+          </ActionButton>
+          {feedback && (
+            <div className={`${PROSE} border-t border-border/40 pt-3`} role="status" aria-label="Work review">
+              <Markdown>{feedback}</Markdown>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

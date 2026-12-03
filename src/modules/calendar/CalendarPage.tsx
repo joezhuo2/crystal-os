@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { modalMotion } from "@/lib/motion";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { TopicChips, TopicLinkControl } from "@/modules/observatory/TopicLinkControl";
 import { TopicNavigateContext } from "@/modules/observatory/topicLinkIndex";
 import type { TabId } from "@/modules/registry";
@@ -840,10 +842,7 @@ function EventForm({
         onClick={pending ? undefined : onClose}
       />
       <m.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+        {...modalMotion}
         className="glass-card p-6 space-y-4 w-full max-w-md relative z-10 max-h-[85vh] overflow-y-auto scrollbar-thin"
       >
         <div className="flex items-center justify-between">
@@ -1091,6 +1090,7 @@ function DeleteEventDialog({
   onClose: () => void;
 }) {
   const remove = useDeferredDeleteEvent();
+  const [open, close] = useDialogExit(onClose);
   const isSeriesInstance = Boolean(event.recurringEventId);
 
   // The event leaves the calendar now; Google only hears of it once the
@@ -1107,11 +1107,11 @@ function DeleteEventDialog({
       undo,
       scope === "all" ? "Every occurrence was removed." : undefined,
     );
-    onClose();
+    close();
   };
 
   return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open={open} onOpenChange={(o) => !o && close()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{event.summary}”?</AlertDialogTitle>
@@ -1485,7 +1485,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
       className="space-y-4"
     >
       <div className="flex items-center gap-3 flex-wrap">
-        <GlideEffect className="flex glass-card p-0.5 rounded-lg [--cd-glide-bg:hsl(var(--primary))] [--cd-glide-shadow:none] [--cd-glide-radius:0.375rem]">
+        <GlideEffect className="flex glass-card p-0.5 rounded-lg [--cd-spring:cubic-bezier(0.2,0.8,0.2,1)] [--cd-glide-bg:hsl(var(--primary))] [--cd-glide-shadow:none] [--cd-glide-radius:0.375rem]">
           {(
             [
               ["month", "Month", CalendarDays],

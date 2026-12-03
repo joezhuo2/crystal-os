@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { toast } from "sonner";
 import { AlertTriangle, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -208,8 +209,9 @@ export function PositionDialog({
   onAddMissing: (position: Position) => void;
 }) {
   const open = position.status === "open";
+  const [shown, close] = useDialogExit(onClose);
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={shown} onOpenChange={(v) => !v && close()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>

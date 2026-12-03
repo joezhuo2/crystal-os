@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.6] - 2026-12-03 - Calmer, quicker motion that respects reduced motion, and dialogs that close smoothly.
+
+### Added
+
+- **Smooth scrolling switch.** **Settings → Performance** has a Smooth scrolling switch for the eased mouse-wheel scrolling. It is off by default, and it stays off while your system asks for reduced motion. It now eases at the same speed on 60 Hz and high refresh rate screens.
+
+### Changed
+
+- **Native scrolling by default.** The mouse wheel scrolls natively everywhere, the island included, unless you turn Smooth scrolling on.
+- **One modal animation.** The task, event, transaction and category forms and the app's dialogs now open with the same short fade and scale, and close with a smaller, quicker one. Nothing bounces any more.
+- **No bounce on tabs.** The navigation and Trades pill indicators slide without overshoot, and the Engine and Horizon view switches no longer stretch past their target.
+- **Menus grow from their button.** Popovers, dropdown and right-click menus, selects and tooltips scale out from the control that opened them instead of from their centre.
+- **Instant command box.** The command box panel appears and closes at once with its hotkey; only the dimmed backdrop fades in.
+- **Home and Weather lists appear at once.** Notes, today's events, top tasks and forecast rows no longer fade in one after another.
+- **Still review dot.** The dot on Home's Orbit button that marks a ready review no longer pulses.
+- **Sliders follow your hand.** A slider's thumb glides only when you click on the track; dragging it or using the arrow keys moves it directly.
+
+### Fixed
+
+- **Reduced motion in every animation.** Animations driven from code (modals, panels, list changes) now drop their movement when your system asks for reduced motion or **Reduce transitions** is on, as CSS animations already did.
+- **Dialogs vanished when closed.** Course, outline, sort, Ask, work review, Find questions, trade, position and delete event dialogs now play their closing animation instead of disappearing.
+- **Smoother progress bars.** Capacity, budget, contribution room and context bars, the Pomodoro ring and the glass card hover animate only the properties that change, so they no longer recompute layout while they move.
+
 ## [v0.21.5] - 2026-11-30 - Arcade games free their memory, the calendar shows at once, and the Add Task button stays readable.
 
 ### Added

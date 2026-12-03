@@ -393,7 +393,7 @@ export function BottomNav({ activeTab, onTabChange }: SidebarNavProps) {
               <m.div
                 layoutId="bottom-active"
                 className="absolute -top-0.5 w-8 h-0.5 rounded-full bg-primary"
-                transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+                transition={{ type: "spring", bounce: 0, duration: 0.3 }}
               />
             )}
             <span className="relative">

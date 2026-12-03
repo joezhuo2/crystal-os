@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { MessageCircleQuestion } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { appUi } from "@/lib/appUi";
@@ -24,12 +25,13 @@ function AskDialog({ courses, title, onClose }: { courses: Course[]; title: stri
     }),
     [courses, topics, resources],
   );
+  const [shown, close] = useDialogExit(onClose);
   const open = (s: AskSource) => {
-    onClose();
+    close();
     appUi.setObservatoryTarget(s.topic ? { code: s.code, tab: "Topics", topic: s.topic } : { code: s.code, tab: "Resources", resource: s.pdf, page: s.page });
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={shown} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

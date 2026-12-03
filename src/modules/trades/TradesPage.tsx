@@ -513,7 +513,7 @@ function PillTabs<T extends string>({
             onClick={() => onChange(s.id)}
             className={`relative rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
-            {active && <m.span layoutId={pillId} className="absolute inset-0 rounded-lg bg-primary" transition={{ type: "spring", bounce: 0.2, duration: 0.3 }} />}
+            {active && <m.span layoutId={pillId} className="absolute inset-0 rounded-lg bg-primary" transition={{ type: "spring", bounce: 0, duration: 0.3 }} />}
             <span className="relative z-10">
               {s.label}
               {!!s.count && <span className="ml-1.5 text-xs opacity-70">{s.count}</span>}

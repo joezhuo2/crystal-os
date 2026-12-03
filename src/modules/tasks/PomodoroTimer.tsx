@@ -81,7 +81,7 @@ export default function PomodoroTimer() {
             cx="100" cy="100" r={radius} fill="none"
             stroke={strokeColor} strokeWidth="6" strokeLinecap="round"
             strokeDasharray={circumference} strokeDashoffset={strokeDashoffset}
-            className="transition-all duration-1000 ease-linear"
+            className="transition-[stroke-dashoffset,stroke] duration-1000 ease-linear"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">

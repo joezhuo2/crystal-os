@@ -76,14 +76,16 @@ function useFindQuestions() {
 export function FindQuestionsButton({ jobs, label, confirm = false }: { jobs: FindJob[]; label: string; confirm?: boolean }) {
   const ai = useObservatoryAi();
   const { run, running } = useFindQuestions();
-  const [asking, setAsking] = useState<{ pages: number | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [pages, setPages] = useState<number | null>(null);
   if (!ai || !isDesktop()) return null;
 
   const ask = async () => {
-    setAsking({ pages: null });
-    let pages = 0;
-    for (const job of jobs) pages += await countPages(job.resource.pdf).catch(() => 0);
-    setAsking((a) => a && { pages });
+    setPages(null);
+    setAsking(true);
+    let total = 0;
+    for (const job of jobs) total += await countPages(job.resource.pdf).catch(() => 0);
+    setPages(total);
   };
 
   return (
@@ -100,30 +102,28 @@ export function FindQuestionsButton({ jobs, label, confirm = false }: { jobs: Fi
           return false;
         }}
       />
-      {asking && (
-        <AlertDialog open onOpenChange={(open) => !open && setAsking(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Find questions with AI?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This sends the content of {plural(jobs.length, "file")} ({asking.pages === null ? "counting pages…" : plural(asking.pages, "page")}) to {AI_PROVIDER_LABELS[ai.provider]}: the page text, plus page images where the text is missing or garbled. Found questions go to the review pool marked AI, unverified.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={asking.pages === null}
-                onClick={() => {
-                  setAsking(null);
-                  void run(jobs);
-                }}
-              >
-                Find questions
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Find questions with AI?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This sends the content of {plural(jobs.length, "file")} ({pages === null ? "counting pages…" : plural(pages, "page")}) to {AI_PROVIDER_LABELS[ai.provider]}: the page text, plus page images where the text is missing or garbled. Found questions go to the review pool marked AI, unverified.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pages === null}
+              onClick={() => {
+                setAsking(false);
+                void run(jobs);
+              }}
+            >
+              Find questions
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

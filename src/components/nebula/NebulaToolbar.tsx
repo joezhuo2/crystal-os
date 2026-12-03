@@ -44,7 +44,7 @@ function ContextMeter({ context }: { context: ContextUsage | null }) {
         <Gauge className="h-3.5 w-3.5" />
         <span className="text-white/50">Context</span>
         <span className="relative h-1.5 w-12 overflow-hidden rounded-full bg-white/10" aria-hidden>
-          <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ${tone}`} style={{ width: `${pct ?? 0}%` }} />
+          <span className={`absolute inset-0 rounded-full transition-[clip-path] duration-300 ${tone}`} style={{ clipPath: `inset(0 ${Math.max(0, 100 - (pct ?? 0))}% 0 0 round 9999px)` }} />
         </span>
         <span className="tabular-nums">
           {context ? <AnimatedNumber value={context.used} format={(n) => formatTokens(Math.round(n))} /> : "—"}

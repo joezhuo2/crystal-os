@@ -17,7 +17,8 @@ if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
     import("./lib/navSettings"),
     import("./lib/installedModules"),
     import("./lib/smoothScrollAll"),
-  ]).then(([{ IslandApp }, { themeSettings }, { navSettings }, { installedModules }, { installSmoothScroll }]) => {
+    import("./lib/perfSettings"),
+  ]).then(([{ IslandApp }, { themeSettings }, { navSettings }, { installedModules }, { installSmoothScroll }, { perfSettings }]) => {
     const style = document.createElement("style");
     style.textContent = "html,body,#root{background:transparent!important;overflow:hidden}";
     document.head.appendChild(style);
@@ -26,6 +27,7 @@ if ((window as { __CRYSTAL_COMMAND_BOX__?: boolean }).__CRYSTAL_COMMAND_BOX__) {
       themeSettings._reset();
       navSettings._reset();
       installedModules._reset();
+      perfSettings._reset();
       document.documentElement.dataset.theme = themeSettings.getState().theme;
     };
     applyTheme();

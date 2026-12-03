@@ -3,7 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { LazyMotion } from "framer-motion";
+import { LazyMotion, MotionConfig } from "framer-motion";
+import { useAppActivity } from "@/lib/appActivity";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { shouldRetry } from "@/lib/apiRequest";
 import { useUpdateNotice } from "@/hooks/useUpdateNotice";
@@ -45,11 +46,17 @@ const UpdateNotice = () => {
   return null;
 };
 
+const Motion = ({ children }: { children: React.ReactNode }) => (
+  <LazyMotion features={loadMotionFeatures}>
+    <MotionConfig reducedMotion={useAppActivity().still ? "always" : "user"}>{children}</MotionConfig>
+  </LazyMotion>
+);
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <TooltipProvider>
-        <LazyMotion features={loadMotionFeatures}>
+        <Motion>
           <Toaster />
           <Sonner />
           <UpdateNotice />
@@ -60,7 +67,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
-        </LazyMotion>
+        </Motion>
       </TooltipProvider>
     </AuthProvider>
   </QueryClientProvider>

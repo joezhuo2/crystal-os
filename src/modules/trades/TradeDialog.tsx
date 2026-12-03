@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ export function TradeDialog({
   onClose: () => void;
 }) {
   const id = useId();
+  const [open, close] = useDialogExit(onClose);
   const add = useAddTradeEvent();
   const update = useUpdateTradeEvent();
   const saveJournal = useSaveTradeJournal();
@@ -117,7 +119,7 @@ export function TradeDialog({
     };
     const finish = () => {
       setDone(true);
-      setTimeout(onClose, 800);
+      setTimeout(close, 800);
     };
     const fail = (err: Error) => setError(err.message);
     if (event) return update.mutate({ ...event, ...fields }, { onSuccess: finish, onError: fail });
@@ -147,7 +149,7 @@ export function TradeDialog({
   const pending = add.isPending || update.isPending || saveJournal.isPending;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{event ? "Edit trade" : "Add trade"}</DialogTitle>
@@ -284,7 +286,7 @@ export function TradeDialog({
             </p>
           )}
           <DialogFooter className="col-span-2 gap-2 sm:gap-0">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="ghost" onClick={close}>
               Cancel
             </Button>
             <FeedbackButton type="submit" pending={pending} done={done} doneLabel={event ? "Saved" : "Trade added"}>

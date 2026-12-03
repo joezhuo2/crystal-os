@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,6 +39,7 @@ export function SortPopup({
 }) {
   const [type, setType] = useState(initialType);
   const [creating, setCreating] = useState(false);
+  const [open, close] = useDialogExit(onClose);
   const [known] = useState(() => new Set(courses.map((c) => c.code)));
   const rank = (c: Course) => (known.has(c.code) ? (ranked.indexOf(c.code) + 1 || ranked.length + 1) : 0);
   const listed = courses.filter((c) => !c.archived).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
@@ -45,7 +47,7 @@ export function SortPopup({
   if (creating) return <CourseDialog initial={{}} onClose={() => setCreating(false)} />;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Where does {name} go?</DialogTitle>

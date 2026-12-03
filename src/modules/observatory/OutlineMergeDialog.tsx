@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { useTopics } from "./useObservatory";
 
 export function OutlineMergeDialog({ course, outline, onClose }: { course: Course; outline: ParsedOutline; onClose: () => void }) {
   const { folder } = useObservatorySettings();
+  const [open, close] = useDialogExit(onClose);
   const queryClient = useQueryClient();
   const { topics, loading } = useTopics(course.code);
   const merge = useMemo(() => mergeOutline(course, topics, outline), [course, topics, outline]);
@@ -23,7 +25,7 @@ export function OutlineMergeDialog({ course, outline, onClose }: { course: Cours
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
       toast.success(`Updated ${course.code}`);
       if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "topic note")}`);
-      window.setTimeout(onClose, DONE_MS);
+      window.setTimeout(close, DONE_MS);
       return true;
     } catch (err) {
       toast.error("Could not update the course", { description: err instanceof Error ? err.message : String(err) });
@@ -32,7 +34,7 @@ export function OutlineMergeDialog({ course, outline, onClose }: { course: Cours
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Update {course.code} from outline?</DialogTitle>
@@ -49,7 +51,7 @@ export function OutlineMergeDialog({ course, outline, onClose }: { course: Cours
           <li>{plural(merge.updated.length, "topic")} updated</li>
         </ul>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           <ActionButton disabled={loading} action={apply} pending="Updating" done="Updated">

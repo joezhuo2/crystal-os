@@ -11,6 +11,7 @@ import {
   MAX_UNLOAD_DELAY,
   PERF_MODE_KEY,
   REDUCE_BLUR_KEY,
+  SMOOTH_SCROLL_KEY,
   STILL_BACKDROPS_KEY,
   UNLOAD_DELAY_KEY,
   backdropFps,
@@ -35,6 +36,7 @@ const allOff = {
   unloadCommandBox: false,
   noCardGlow: false,
   cacheCalendar: true,
+  smoothScroll: false,
   unloadDelay: DEFAULT_UNLOAD_DELAY,
 };
 
@@ -68,6 +70,7 @@ describe("perf settings", () => {
       unloadCommandBox: false,
       noCardGlow: false,
       cacheCalendar: true,
+      smoothScroll: false,
       unloadDelay: 300,
     });
   });
@@ -217,6 +220,13 @@ describe("perf settings", () => {
     perfSettings.setPerformanceMode(true);
     perfSettings.setPerformanceMode(false);
     expect(perfSettings.getState().noCardGlow).toBe(true);
+  });
+
+  it("keeps smooth scrolling off by default and on across a reload once set", () => {
+    perfSettings.setSwitch("smoothScroll", true);
+    expect(localStorage.getItem(SMOOTH_SCROLL_KEY)).toBe("1");
+    perfSettings._reset();
+    expect(perfSettings.getState()).toEqual({ ...allOff, smoothScroll: true });
   });
 
   it("notifies subscribers only on real changes", () => {

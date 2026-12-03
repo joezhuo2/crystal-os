@@ -47,9 +47,9 @@ function RoomCard({
         aria-valuemin={0}
         aria-valuemax={s.room ?? 0}
         aria-valuenow={Math.min(s.deposited, s.room ?? 0)}
-        className="h-2 w-full overflow-hidden rounded-full bg-white/10"
+        className="relative h-2 w-full overflow-hidden rounded-full bg-white/10"
       >
-        <div className={`h-full transition-[width] duration-500 ${s.over ? "bg-red-400/85" : "bg-primary"}`} style={{ width: `${s.over ? 100 : used}%` }} />
+        <div className={`absolute inset-0 transition-[clip-path] duration-500 ${s.over ? "bg-red-400/85" : "bg-primary"}`} style={{ clipPath: `inset(0 ${s.over ? 0 : 100 - used}% 0 0)` }} />
       </div>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         Room for {year}
