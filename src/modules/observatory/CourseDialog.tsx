@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useDialogExit } from "@/hooks/useDialogExit";
 import { Plus, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
   const queryClient = useQueryClient();
   const { path, ...base } = { ...BLANK, ...initial };
   const editing = !!path;
+  const [open, close] = useDialogExit(onClose);
   const [code, setCode] = useState(base.code);
   const [name, setName] = useState(base.name);
   const [term, setTerm] = useState(base.term);
@@ -97,7 +99,7 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
         if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "topic note")}`);
       } else await saveCourse(folder, course);
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
-      onClose();
+      close();
     } catch (err) {
       toast.error("Could not save the course", { description: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -106,7 +108,7 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit course" : "New course"}</DialogTitle>
@@ -219,7 +221,7 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
             </div>
           )}
           <DialogFooter className="col-span-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="ghost" onClick={close}>
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
