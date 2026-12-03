@@ -11,17 +11,20 @@ export function smoothScroll({ ease = 0.08, target: element }: SmoothScrollOptio
   let target = read()
   let current = target
   let frame = 0
+  let last = 0
 
-  const tick = () => {
+  const tick = (now: number) => {
     if (Math.abs(read() - current) > 2) {
       target = current = read()
-      frame = 0
+      frame = last = 0
       return
     }
-    current += (target - current) * ease
+    const dt = last ? Math.min(64, now - last) : 1000 / 60
+    last = now
+    current += (target - current) * (1 - (1 - ease) ** (dt * 0.06))
     if (Math.abs(target - current) < 0.5) {
       current = target
-      frame = 0
+      frame = last = 0
     } else {
       frame = requestAnimationFrame(tick)
     }
