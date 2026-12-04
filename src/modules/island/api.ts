@@ -23,6 +23,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const islandApi = {
   stats: () => call<IslandStats>("island_stats"),
   processes: () => call<IslandProcess[]>("island_processes"),
+  endProcess: (name: string) => call<number>("island_end_process", { name }),
   warnings: () => call<IslandWarning[]>("island_warnings"),
   claude: () => call<IslandClaude>("island_claude"),
   claudeHooks: (install: boolean) => call<void>("island_claude_hooks", { install }),
