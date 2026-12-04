@@ -72,6 +72,11 @@ export function processWindow(total: number, pages: number): { count: number; ca
   return { count, canMore: total > count, canLess: pages > 1 };
 }
 
+export function pageOf<T>(items: T[], index: number, perPage: number) {
+  const page = Math.max(0, Math.floor(index / perPage));
+  return { page, pages: Math.ceil(items.length / perPage), shown: items.slice(page * perPage, (page + 1) * perPage) };
+}
+
 export function formatWorking(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);

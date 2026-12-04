@@ -18,7 +18,8 @@ import { PoolView } from "./PoolView";
 import { ReaderAi } from "./ReaderAi";
 import type { Resource } from "./resources/ingest";
 import { ocrPage } from "./resources/ocr";
-import { openPdf, renderPage } from "./resources/pdf";
+import { detectSections, type Section } from "./resources/chapters";
+import { openPdf, readOutline, readPdf, renderPage } from "./resources/pdf";
 import { chapterPoolPath } from "./resources/process";
 import { UNCLEAR_BELOW } from "./resources/types";
 import { useObservatorySettings } from "./settings";
@@ -47,6 +48,12 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
     io.observe(ref.current);
     return () => io.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (near) return;
+    ref.current?.querySelector("[data-canvas]")?.replaceChildren();
+    drawn.current = 0;
+  }, [near]);
 
   useEffect(() => {
     if (!near || drawn.current === scale) return;
@@ -312,9 +319,27 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
     [resource, code],
   );
 
+  const [sections, setSections] = useState<Section[]>([]);
+  const [section, setSection] = useState("");
+  useEffect(() => {
+    if (!doc || !chapters.length) return;
+    let live = true;
+    const ranges = chapters.map((c) => ({ number: c.number, title: c.title, startPage: c.start, endPage: c.end }));
+    (async () => {
+      const marked = detectSections({ pages: [], outline: await readOutline(doc) }, ranges);
+      const found = marked.length ? marked : detectSections(await readPdf(doc), ranges);
+      if (live) setSections(found);
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [doc, chapters]);
+
   const current = chapters.find((c) => c.number === chapter) ?? chapters[0];
+  const currentSections = current ? sections.filter((s) => s.startPage >= current.start && s.startPage <= current.end) : [];
   const jump = (value: string) => {
     setChapter(value);
+    setSection("");
     toPage(chapters.find((c) => c.number === value)?.start);
   };
 
@@ -357,6 +382,19 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
             value={current?.number ?? ""}
             options={chapters.map((c) => ({ value: c.number, label: `${c.number}. ${c.title} (pp. ${c.start}-${c.end})` }))}
             onChange={jump}
+          />
+        )}
+        {currentSections.length > 0 && (
+          <ThemedSelect
+            aria-label="Subchapter"
+            className="w-56 h-8"
+            placeholder="Subchapter…"
+            value={section}
+            options={currentSections.map((s) => ({ value: s.number, label: `${s.number} ${s.title} (p. ${s.startPage})` }))}
+            onChange={(value) => {
+              setSection(value);
+              toPage(currentSections.find((s) => s.number === value)?.startPage);
+            }}
           />
         )}
       </div>

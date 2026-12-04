@@ -132,6 +132,11 @@ async function readPage(page: PDFPageProxy): Promise<PdfPage> {
   return { index: page.pageNumber, width: viewport.width, height: viewport.height, items, text: buildLines(items) };
 }
 
+export async function readOutline(doc: PDFDocumentProxy): Promise<PdfBookmark[]> {
+  const raw = ((await doc.getOutline()) ?? []) as RawOutlineNode[];
+  return resolveOutline(raw, (dest) => pageNumberOf(doc, dest));
+}
+
 export function readPdf(source: PdfSource): Promise<PdfDoc> {
   return withDoc(source, async (doc) => {
     const pages: PdfPage[] = [];
@@ -140,8 +145,7 @@ export function readPdf(source: PdfSource): Promise<PdfDoc> {
       pages.push(await readPage(page));
       page.cleanup();
     }
-    const raw = ((await doc.getOutline()) ?? []) as RawOutlineNode[];
-    const outline = await resolveOutline(raw, (dest) => pageNumberOf(doc, dest));
+    const outline = await readOutline(doc);
     const meta = await doc.getMetadata().catch(() => null);
     const title = (meta?.info as { Title?: unknown } | undefined)?.Title;
     return { pages, outline, ...(typeof title === "string" && title.trim() ? { title: title.trim() } : {}) };

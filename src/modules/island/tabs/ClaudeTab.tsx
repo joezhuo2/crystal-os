@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { islandApi } from "../api";
 import { useIslandData } from "../data";
 import { GlassTip } from "@/components/ui/glass-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { contextLevel, counted, formatPercent, sessionTimesLine } from "../format";
+import { contextLevel, counted, formatPercent, pageOf, sessionTimesLine } from "../format";
 import { LEVEL_RED, LEVEL_YELLOW } from "../levels";
 import { ClaudeControls } from "../ClaudeControls";
 import { openClaudeChat, openOnCardClick } from "../claudeActions";
@@ -73,6 +73,7 @@ function SessionCard({ session: s }: { session: IslandSession }) {
   const heading = s.title ? `${s.project} · ${s.title}` : s.project;
   return (
     <div
+      data-drop-zone
       onClick={openOnCardClick(s)}
       className={cn(
         "island-enter min-w-0 cursor-pointer space-y-1.5 rounded-xl p-3 text-xs transition-colors duration-200",
@@ -149,6 +150,14 @@ function SessionCard({ session: s }: { session: IslandSession }) {
 export function ClaudeTab() {
   const { claude } = useIslandData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [twoFit, setTwoFit] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => setTwoFit(true), [claude]);
+  useLayoutEffect(() => {
+    const scroller = rootRef.current?.closest('[role="tabpanel"]');
+    if (twoFit && scroller && scroller.scrollHeight > scroller.clientHeight + 1) setTwoFit(false);
+  }, [twoFit, claude]);
 
   if (!claude)
     return (
@@ -164,11 +173,11 @@ export function ClaudeTab() {
   const found = sessions.findIndex((s) => s.id === selectedId);
   const urgent = mostUrgentSession(sessions);
   const index = found >= 0 ? found : urgent ? sessions.indexOf(urgent) : -1;
-  const session = index >= 0 ? sessions[index] : null;
+  const { page, pages, shown } = pageOf(sessions, index, twoFit ? 2 : 1);
 
   const move = (delta: number) => {
-    if (sessions.length === 0) return;
-    setSelectedId(sessions[(index + delta + sessions.length) % sessions.length].id);
+    if (pages === 0) return;
+    setSelectedId(sessions[((page + delta + pages) % pages) * (twoFit ? 2 : 1)].id);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -179,32 +188,34 @@ export function ClaudeTab() {
   };
 
   return (
-    <div className="min-w-0 space-y-2 p-1 outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label="Claude sessions">
+    <div ref={rootRef} className="min-w-0 space-y-2 p-1 outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label="Claude sessions">
       {claude.error && <p className="break-words text-xs text-red-300">{claude.error}</p>}
       {!claude.hooksInstalled && <HooksInstall />}
-      {session ? (
+      {shown.length > 0 ? (
         <>
-          <SessionCard key={session.id} session={session} />
+          {shown.map((session) => (
+            <SessionCard key={session.id} session={session} />
+          ))}
           <div className="flex items-center justify-center gap-2">
             <Button
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              aria-label="Previous session"
-              disabled={sessions.length < 2}
+              aria-label="Previous sessions"
+              disabled={pages < 2}
               onClick={() => move(-1)}
             >
               <ChevronLeft />
             </Button>
             <span className="text-[11px] tabular-nums text-white/60" aria-live="polite">
-              {index + 1} / {sessions.length}
+              {page + 1} / {pages}
             </span>
             <Button
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              aria-label="Next session"
-              disabled={sessions.length < 2}
+              aria-label="Next sessions"
+              disabled={pages < 2}
               onClick={() => move(1)}
             >
               <ChevronRight />

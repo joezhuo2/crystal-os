@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.7] - 2026-12-04 - End processes, attach files and see two Claude sessions in the island, jump to subchapters, and a lighter open window.
+
+### Added
+
+- **End process.** Each row under the island's **Top processes** has an End button. It asks once more, then ends every process with that name. Windows system processes and Crystal OS itself are refused. ([#186](https://github.com/joezhuo2/crystal-os/issues/186))
+- **Drop files on the island.** Drop files on a Claude session card to add their full paths to the message. Drop a PDF, PNG or JPG on the Notes tab to attach it: on Save it is copied into an `attachments` folder beside the note and embedded with `![[...]]`. ([#188](https://github.com/joezhuo2/crystal-os/issues/188))
+- **Subchapter dropdown.** The Observatory reader shows a second dropdown with the subchapters (1.1, 2.3) of the chosen chapter, read from the PDF's bookmarks or, without bookmarks, from its numbered headings. Books you already added need no reprocessing. ([#190](https://github.com/joezhuo2/crystal-os/issues/190))
+
+### Changed
+
+- **Two Claude sessions at a time.** The island's Claude tab shows two session cards per page when both fit without scrolling, and one otherwise. The arrows and the counter move by page. ([#187](https://github.com/joezhuo2/crystal-os/issues/187))
+- **Lower CPU use while the window is open.** ([#184](https://github.com/joezhuo2/crystal-os/issues/184)) Profiling the open window showed the page working about 30% of the time while idle on Home, almost all of it restyling running animations on every frame.
+  - The Flux Lines backdrop is drawn from a worker, so it no longer makes the page produce 30 frames a second, each of which restyled every running animation.
+  - The Portal and Arcade gradient titles step 12 times a second and the Terminal glitch 20 times a second, instead of on every screen refresh.
+- **Lower memory use in the reader.** The Observatory reader frees the image of a page once it is well off screen and draws it again when you scroll back. Before, every page you had scrolled past stayed in memory.
+
 ## [v0.21.6] - 2026-12-03 - Calmer, quicker motion that respects reduced motion, and dialogs that close smoothly.
 
 ### Added

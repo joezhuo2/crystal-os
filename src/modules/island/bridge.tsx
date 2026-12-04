@@ -8,7 +8,7 @@ import { db } from "@/lib/localDb";
 import { isDesktop, usesSidecar } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
 import { pomodoro } from "@/lib/pomodoro";
-import { NativeVaultError, createNoteNative, readRawNoteNative, saveNoteNative, type RawNote } from "@/lib/vaultNative";
+import { NativeVaultError, createNoteNative, importVaultFile, readRawNoteNative, saveNoteNative, type RawNote } from "@/lib/vaultNative";
 import {
   ISLAND_ACTION_EVENT,
   ISLAND_NOTE_RESULT_EVENT,
@@ -16,7 +16,7 @@ import {
   ISLAND_SNAPSHOT_EVENT,
 } from "./api";
 import { restoreStocks } from "./hooks";
-import { composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { attachmentPath, composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
 import type { IslandAction, IslandNoteResult, IslandSnapshot } from "./types";
 
 const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
@@ -43,15 +43,25 @@ async function writeNote(action: Extract<IslandAction, { type: "note" }>): Promi
   const fail = (error: string): IslandNoteResult => ({ requestId: action.requestId, ok: false, path: null, error });
   const parsed = parseNoteFile(action.file);
   if ("error" in parsed) return fail(parsed.error);
-  if (!action.text.trim()) return fail("Note is empty");
+  const attachments = action.attachments ?? [];
+  if (!action.text.trim() && !attachments.length) return fail("Note is empty");
   try {
+    const embeds: string[] = [];
+    for (const source of attachments) {
+      const saved = await importVaultFile(source, attachmentPath(parsed.path, source)).catch((err) => {
+        if (!(err instanceof NativeVaultError && err.code === "conflict")) throw err;
+        return importVaultFile(source, attachmentPath(parsed.path, source, `-${Date.now()}`));
+      });
+      embeds.push(`![[${saved.path}]]`);
+    }
+    const text = [action.text.trim(), embeds.join("\n")].filter(Boolean).join("\n\n");
     let existing: RawNote | null = null;
     try {
       existing = await readRawNoteNative(parsed.path);
     } catch (err) {
       if (!(err instanceof NativeVaultError && err.code === "not_found")) throw err;
     }
-    const content = composeNote(existing?.content ?? null, action.text, action.tags);
+    const content = composeNote(existing?.content ?? null, text, action.tags);
     const written = existing
       ? await saveNoteNative({ path: parsed.path, content, expectedMtime: existing.mtime })
       : await createNoteNative({ path: parsed.path, content, overwrite: false });

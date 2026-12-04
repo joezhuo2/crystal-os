@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, CircuitBoard, Cpu, HardDrive, MemoryStick, Microchip, Search } from "lucide-react";
+import { ArrowDownUp, ChevronDown, CircuitBoard, Cpu, HardDrive, MemoryStick, Microchip, Search, X } from "lucide-react";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
 import { GlassTip } from "@/components/ui/glass-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -141,6 +141,65 @@ function ProcessInfo({ p }: { p: IslandProcess }) {
   );
 }
 
+const ROW_BUTTON = "shrink-0 rounded px-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70";
+
+export function ProcessRow({ p, category }: { p: IslandProcess; category: ProcessCategory }) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const end = () => {
+    setConfirming(false);
+    islandApi.endProcess(p.name).catch((e) => setError(String(e)));
+  };
+  return (
+    <li className="island-enter">
+      {confirming ? (
+        <div role="group" aria-label={`End ${p.name}`} className="island-enter flex items-center gap-2 rounded bg-red-400/10 px-1 py-0.5 text-xs">
+          <span className="min-w-0 flex-1 truncate text-white">
+            End {p.name}
+            {p.count > 1 && ` ×${p.count}`}?
+          </span>
+          <button type="button" autoFocus onClick={end} className={cn(ROW_BUTTON, "font-medium text-red-300 hover:text-red-200")}>
+            End
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} className={cn(ROW_BUTTON, "text-white/60 hover:text-white")}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <GlassTip label={p.name} detail={<ProcessInfo p={p} />} side="top">
+          <div
+            tabIndex={0}
+            className="group flex items-center gap-2 rounded px-1 py-0.5 text-xs outline-none transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <span className="min-w-0 flex-1 truncate text-white">
+              {p.name}
+              {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
+            </span>
+            <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
+            {category !== "ram" && <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>}
+            <button
+              type="button"
+              aria-label={`End ${p.name}`}
+              onClick={() => {
+                setError(null);
+                setConfirming(true);
+              }}
+              className={cn(ROW_BUTTON, "px-0 text-white/40 opacity-0 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100")}
+            >
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </div>
+        </GlassTip>
+      )}
+      {error && (
+        <p role="alert" className="island-enter break-words px-1 text-[11px] text-red-300">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
 function Processes() {
   const [open, setOpen] = useStored("island.processesOpen", true);
   const [category, setCategory] = useStored<ProcessCategory>("island.processCategory", "cpu");
@@ -217,21 +276,7 @@ function Processes() {
           ) : (
             <ul>
               {list.slice(0, count).map((p) => (
-                <li key={p.name} className="island-enter">
-                  <GlassTip label={p.name} detail={<ProcessInfo p={p} />} side="top">
-                    <div
-                      tabIndex={0}
-                      className="flex items-center gap-2 rounded px-1 py-0.5 text-xs outline-none transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-white">
-                        {p.name}
-                        {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
-                      </span>
-                      <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
-                      {category !== "ram" && <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>}
-                    </div>
-                  </GlassTip>
-                </li>
+                <ProcessRow key={p.name} p={p} category={category} />
               ))}
             </ul>
           )}

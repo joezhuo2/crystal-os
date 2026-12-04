@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Clock, SendHorizontal } from "lucide-react";
+import { Check, Clock, Paperclip, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { islandApi } from "./api";
 import { toggleAnswer } from "./claudeActions";
+import { useFileDrop, withPaths } from "./fileDrop";
 import type { IslandPending, IslandSession } from "./types";
 
 function Decision({ pending, onError }: { pending: IslandPending; onError: (text: string | null) => void }) {
@@ -82,6 +83,7 @@ export function ClaudeControls({ session }: { session: IslandSession }) {
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<{ text: string; at: number } | null>(null);
   const [flash, setFlash] = useState(false);
+  const drop = useFileDrop<HTMLDivElement>((paths) => setDraft((current) => withPaths(current, paths)));
 
   useEffect(() => {
     if (!flash) return;
@@ -108,13 +110,25 @@ export function ClaudeControls({ session }: { session: IslandSession }) {
   const delivered = last && !session.queued.includes(last.text) && Date.now() - last.at > 2000 ? last.text : null;
 
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div ref={drop.ref} className="min-w-0 space-y-1.5">
       {session.pending && <Decision key={session.pending.id} pending={session.pending} onError={setError} />}
+      {drop.state !== "idle" && (
+        <p
+          className={cn(
+            "island-enter flex items-center justify-center gap-1.5 rounded-md border border-dashed px-2 py-1.5 text-[11px] transition-colors",
+            drop.state === "over" ? "border-white/70 bg-white/10 text-white" : "border-white/25 text-white/60",
+          )}
+        >
+          <Paperclip className="size-3" aria-hidden />
+          Drop files here to add their paths
+        </p>
+      )}
       <form onSubmit={send} className="flex gap-1.5">
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={4000}
+          title="Drop files on this card to add their paths"
           aria-label={`Message Claude in ${session.project}`}
           placeholder="Message Claude…"
           className="h-7 bg-white/5 px-2 text-xs md:text-xs"

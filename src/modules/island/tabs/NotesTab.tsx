@@ -1,10 +1,11 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ISLAND_NOTE_RESULT_EVENT, sendIslandAction } from "../api";
 import { useIslandData } from "../data";
+import { NOTE_ATTACHMENT, fileName, useFileDrop } from "../fileDrop";
 import { useStored } from "../hooks";
 import type { IslandNoteResult } from "../types";
 
@@ -12,7 +13,7 @@ const REPLY_TIMEOUT_MS = 5000;
 
 const splitTags = (raw: string) => raw.split(/[,\s]+/).map((t) => t.replace(/^#/, "")).filter(Boolean);
 
-async function saveNote(file: string, tags: string[], text: string): Promise<IslandNoteResult> {
+async function saveNote(file: string, tags: string[], text: string, attachments: string[]): Promise<IslandNoteResult> {
   const requestId = crypto.randomUUID();
   const fail = (error: string): IslandNoteResult => ({ requestId, ok: false, path: null, error });
   let settle!: (result: IslandNoteResult) => void;
@@ -27,7 +28,7 @@ async function saveNote(file: string, tags: string[], text: string): Promise<Isl
       if (e.payload.requestId === requestId) settle(e.payload);
     });
     timer = window.setTimeout(() => settle(fail("The main window did not answer")), REPLY_TIMEOUT_MS);
-    await sendIslandAction({ type: "note", requestId, file, tags, text });
+    await sendIslandAction({ type: "note", requestId, file, tags, text, attachments });
     return await reply;
   } catch (err) {
     return fail(err instanceof Error ? err.message : "Could not send the note");
@@ -45,6 +46,12 @@ export function NotesTab() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [files, setFiles] = useState<string[]>([]);
+  const drop = useFileDrop<HTMLDivElement>((paths) => {
+    const allowed = paths.filter((p) => NOTE_ATTACHMENT.test(p));
+    setFiles((current) => [...new Set([...current, ...allowed])]);
+    setStatus(allowed.length < paths.length ? { ok: false, text: "Only PDF, PNG and JPG files can be attached" } : null);
+  });
 
   const ready = snapshot?.vaultReady === true;
   useEffect(() => void sendIslandAction({ type: "note-tags" }).catch(() => undefined), []);
@@ -60,16 +67,17 @@ export function NotesTab() {
   };
 
   const submit = async () => {
-    if (!ready || busy || !text.trim()) return;
+    if (!ready || busy || (!text.trim() && !files.length)) return;
     const allTags = [...new Set([...tags, ...splitTags(tagDraft)])];
     setBusy(true);
     setStatus(null);
-    const result = await saveNote(file, allTags, text);
+    const result = await saveNote(file, allTags, text, files);
     setBusy(false);
     if (result.ok) {
       setText("");
       setTags([]);
       setTagDraft("");
+      setFiles([]);
       setStatus({ ok: true, text: `Saved to ${result.path}` });
     } else {
       setStatus({ ok: false, text: result.error ?? "Could not save the note" });
@@ -93,7 +101,7 @@ export function NotesTab() {
   };
 
   return (
-      <div className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
+      <div ref={drop.ref} className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
         {!ready && <p className="island-enter text-amber-300">{snapshot ? "Set up a vault in the main window to save notes." : "Waiting for the app..."}</p>}
 
         <div className="space-y-1">
@@ -167,13 +175,42 @@ export function NotesTab() {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onTextKey}
             disabled={!ready}
-            placeholder="Write something (Ctrl+Enter to save)"
+            placeholder="Write something, or drop a PDF or image (Ctrl+Enter to save)"
             className="min-h-[56px] flex-1 resize-none bg-white/5 text-xs"
           />
         </div>
 
+        {drop.state !== "idle" && ready && (
+          <p
+            className={`island-enter flex items-center justify-center gap-1.5 rounded-md border border-dashed px-2 py-1.5 text-[11px] transition-colors ${
+              drop.state === "over" ? "border-white/70 bg-white/10 text-white" : "border-white/25 text-white/60"
+            }`}
+          >
+            <Paperclip className="h-3 w-3" aria-hidden />
+            Drop a PDF or image to attach it
+          </p>
+        )}
+        {files.length > 0 && (
+          <ul className="flex flex-wrap gap-1" aria-label="Attached files">
+            {files.map((path) => (
+              <li key={path} title={path} className="island-enter flex min-w-0 max-w-full items-center gap-1 rounded-full bg-white/10 px-2 py-0.5">
+                <Paperclip className="h-3 w-3 shrink-0 text-white/60" aria-hidden />
+                <span className="min-w-0 truncate">{fileName(path)}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${fileName(path)}`}
+                  onClick={() => setFiles(files.filter((f) => f !== path))}
+                  className="shrink-0 rounded-full outline-none hover:text-red-300 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => void submit()} disabled={!ready || busy || !text.trim()}>
+          <Button size="sm" onClick={() => void submit()} disabled={!ready || busy || (!text.trim() && !files.length)}>
             {busy ? "Saving..." : "Save"}
           </Button>
           {status && (

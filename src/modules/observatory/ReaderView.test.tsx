@@ -11,6 +11,8 @@ vi.mock("@/lib/vaultNative", async (orig) => ({ ...(await orig<object>()), readV
 vi.mock("./resources/pdf", () => ({
   openPdf: vi.fn(async () => ({ numPages: 2, loadingTask: { destroy: vi.fn(async () => {}) } })),
   renderPage: vi.fn(async () => document.createElement("canvas")),
+  readOutline: vi.fn(async () => [{ title: "Chapter 1 Limits", page: 1, children: [{ title: "1.1 One-sided limits", page: 1, children: [] }] }, { title: "Chapter 2 Derivatives", page: 2, children: [] }]),
+  readPdf: vi.fn(async () => ({ pages: [], outline: [] })),
 }));
 vi.mock("./resources/ocr", () => ({ ocrPage: vi.fn(async () => ({ text: "F = ma scribble", confidence: 0.3, words: [] })) }));
 vi.mock("./PoolView", () => ({ PoolView: ({ path }: { path: string }) => <p>Pool {path}</p> }));
@@ -31,6 +33,7 @@ describe("ReaderView", () => {
     );
     expect(await screen.findByText("1. Limits (pp. 1-1)")).toBeInTheDocument();
     expect(screen.getByText(`Pool ${R}/chapters/ch01.md`)).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "Subchapter" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole("img", { name: /^page \d$/i })).toHaveLength(2));
     expect(await screen.findByText("F = ma scribble")).toBeInTheDocument();
     expect(screen.getByText("Unclear")).toBeInTheDocument();

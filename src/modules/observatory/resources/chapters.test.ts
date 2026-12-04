@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { detectChapters, linkTopic, pageLines, parsePageRange } from "./chapters";
-import { page } from "./fixtures/build";
+import { detectChapters, detectSections, linkTopic, pageLines, parsePageRange } from "./chapters";
+import { bm, doc, filler, page } from "./fixtures/build";
 import { bookmarkedBook, chapterBook, conicNotes, courseNotes } from "./fixtures/samples";
 
 describe("pageLines", () => {
@@ -8,6 +8,40 @@ describe("pageLines", () => {
     const p = page(1, ["second|row", "third"]);
     p.items.reverse();
     expect(pageLines(p).map((l) => l.text)).toEqual(["second row", "third"]);
+  });
+});
+
+describe("detectSections", () => {
+  const chapters = [
+    { number: "1", title: "Limits", startPage: 1, endPage: 2 },
+    { number: "2", title: "Derivatives", startPage: 3, endPage: 4 },
+  ];
+
+  it("reads the bookmarks under each chapter and numbers the unnumbered ones", () => {
+    const book = doc([[], [], [], []], [bm("Book", 1, [
+      bm("Chapter 1 Limits", 1, [bm("1.1 One-sided limits", 1), bm("1.2. Continuity", 2)]),
+      bm("Chapter 2 Derivatives", 3, [bm("Rules", 3), bm("Chain rule", 4)]),
+    ])]);
+    expect(detectSections(book, chapters)).toEqual([
+      { number: "1.1", title: "One-sided limits", startPage: 1 },
+      { number: "1.2", title: "Continuity", startPage: 2 },
+      { number: "2.1", title: "Rules", startPage: 3 },
+      { number: "2.2", title: "Chain rule", startPage: 4 },
+    ]);
+  });
+
+  it("falls back to numbered headings inside each chapter", () => {
+    const book = doc([
+      [{ t: "1.1 One-sided limits", h: 14 }, ...filler(8), "1.2 not a heading"],
+      [{ t: "1.2 Continuity", h: 14 }, ...filler(8)],
+      [{ t: "2.1 Rules", h: 14 }, { t: "1.3 Stray", h: 14 }, ...filler(8)],
+      [{ t: "2.1 Rules", h: 14 }, ...filler(8)],
+    ]);
+    expect(detectSections(book, chapters).map((s) => [s.number, s.title, s.startPage])).toEqual([
+      ["1.1", "One-sided limits", 1],
+      ["1.2", "Continuity", 2],
+      ["2.1", "Rules", 3],
+    ]);
   });
 });
 

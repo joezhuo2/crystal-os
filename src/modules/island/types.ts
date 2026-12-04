@@ -152,7 +152,7 @@ export type IslandAction =
   | { type: "pomodoro-duration"; seconds: number }
   | { type: "pomodoro-task"; task: IslandFocusTask | null }
   | { type: "note-tags" }
-  | { type: "note"; requestId: string; file: string; tags: string[]; text: string };
+  | { type: "note"; requestId: string; file: string; tags: string[]; text: string; attachments?: string[] };
 
 export interface IslandNoteResult {
   requestId: string;

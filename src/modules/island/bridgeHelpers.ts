@@ -37,6 +37,13 @@ export function parseNoteFile(raw: string): NotePathResult {
   return { ok: true, path };
 }
 
+export function attachmentPath(notePath: string, source: string, suffix = ""): string {
+  const dir = notePath.slice(0, notePath.lastIndexOf("/") + 1);
+  const name = source.split(/[\\/]/).pop() || "file";
+  const dot = name.lastIndexOf(".");
+  return `${dir}attachments/${dot > 0 ? `${name.slice(0, dot)}${suffix}${name.slice(dot)}` : `${name}${suffix}`}`;
+}
+
 export function composeNote(existing: string | null, text: string, rawTags: string[]): string {
   const body = text.trim();
   const tags = normalizeTags(rawTags);
