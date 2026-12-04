@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sysinfo::{
-  CpuRefreshKind, DiskRefreshKind, Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System,
+  CpuRefreshKind, DiskRefreshKind, Disks, Networks, Pid, ProcessRefreshKind, ProcessesToUpdate, System,
   UpdateKind,
 };
 
@@ -240,16 +240,18 @@ struct ProcRow {
   path: Option<String>,
 }
 
+fn display_name(name: String) -> String {
+  match name.len().checked_sub(4) {
+    Some(i) if name.is_char_boundary(i) && name[i..].eq_ignore_ascii_case(".exe") => name[..i].to_string(),
+    _ => name,
+  }
+}
+
 fn group(rows: Vec<ProcRow>) -> Vec<IslandProcess> {
   let mut groups: HashMap<String, IslandProcess> = HashMap::new();
   let mut heaviest: HashMap<String, (f32, u64)> = HashMap::new();
   for r in rows {
-    let name = match r.name.len().checked_sub(4) {
-      Some(i) if r.name.is_char_boundary(i) && r.name[i..].eq_ignore_ascii_case(".exe") => {
-        r.name[..i].to_string()
-      }
-      _ => r.name,
-    };
+    let name = display_name(r.name);
     let key = name.to_lowercase();
     let weight = (r.cpu, r.memory);
     let g = groups.entry(key.clone()).or_insert_with(|| IslandProcess {
@@ -328,6 +330,75 @@ fn top_processes() -> Vec<IslandProcess> {
     })
     .collect();
   group(rows)
+}
+
+const PROTECTED: &[&str] = &[
+  "system",
+  "system idle process",
+  "secure system",
+  "registry",
+  "memory compression",
+  "smss",
+  "csrss",
+  "wininit",
+  "winlogon",
+  "services",
+  "lsass",
+  "svchost",
+  "fontdrvhost",
+  "dwm",
+];
+
+fn is_protected(name: &str) -> bool {
+  PROTECTED.contains(&name.to_lowercase().as_str())
+}
+
+fn descends_from(parent_of: impl Fn(Pid) -> Option<Pid>, mut pid: Pid, root: Pid) -> bool {
+  for _ in 0..32 {
+    if pid == root {
+      return true;
+    }
+    match parent_of(pid) {
+      Some(parent) => pid = parent,
+      None => return false,
+    }
+  }
+  false
+}
+
+fn end_processes(name: String) -> Result<u32, String> {
+  if is_protected(&name) {
+    return Err(format!("{name} is a Windows system process"));
+  }
+  let mut p = procs().lock().map_err(|_| "The process list is unavailable".to_string())?;
+  p.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+  let me = Pid::from_u32(std::process::id());
+  let key = name.to_lowercase();
+  let (mut ended, mut refused) = (0, 0);
+  for proc in p.sys.processes().values() {
+    if display_name(proc.name().to_string_lossy().into_owned()).to_lowercase() != key
+      || descends_from(|pid| p.sys.process(pid).and_then(|parent| parent.parent()), proc.pid(), me)
+    {
+      continue;
+    }
+    if proc.kill() {
+      ended += 1;
+    } else {
+      refused += 1;
+    }
+  }
+  match (ended, refused) {
+    (0, 0) => Err(format!("{name} is not running, or belongs to Crystal OS")),
+    (0, _) => Err(format!("Windows refused to end {name}; it may need administrator rights")),
+    _ => Ok(ended),
+  }
+}
+
+#[tauri::command]
+pub async fn island_end_process(name: String) -> Result<u32, String> {
+  tauri::async_runtime::spawn_blocking(move || end_processes(name))
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -743,6 +814,24 @@ mod win {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn end_process_spares_system_processes_and_its_own_tree() {
+    assert!(is_protected("Csrss"));
+    assert!(!is_protected("chrome"));
+    assert_eq!(display_name("Chrome.EXE".into()), "Chrome");
+    let pid = Pid::from_u32;
+    let parent_of = |p: Pid| match p.as_u32() {
+      30 => Some(pid(20)),
+      20 => Some(pid(10)),
+      40 => Some(pid(40)),
+      _ => None,
+    };
+    assert!(descends_from(&parent_of, pid(30), pid(10)));
+    assert!(descends_from(&parent_of, pid(10), pid(10)));
+    assert!(!descends_from(&parent_of, pid(30), pid(99)));
+    assert!(!descends_from(&parent_of, pid(40), pid(10)));
+  }
 
   #[test]
   fn samples_this_machine_without_panicking() {

@@ -25,6 +25,7 @@
     "allow-write-vault-file",
     "allow-read-vault-binary",
     "allow-write-vault-binary",
+    "allow-import-vault-file",
     "allow-move-vault-path",
     "allow-trash-vault-path",
     "allow-restore-vault-path",

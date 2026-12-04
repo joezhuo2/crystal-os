@@ -757,6 +757,27 @@ pub async fn read_vault_binary<R: Runtime>(
   blocking(move || read_binary(&root, &path).map(tauri::ipc::Response::new)).await
 }
 
+pub fn import_file(root: &Path, source: &Path, raw: &str) -> Result<WriteResult, VaultError> {
+  let subject = source.display().to_string();
+  let meta = fs::metadata(source).map_err(|err| VaultError::from_io(&err, &subject))?;
+  if !meta.is_file() || meta.len() > MAX_BINARY_BYTES {
+    return Err(VaultError::new(ErrorCode::Io, format!("Not a file under 100 MB: {subject}")));
+  }
+  normalize_binary(raw)?;
+  let bytes = fs::read(source).map_err(|err| VaultError::from_io(&err, &subject))?;
+  write_binary(root, raw, &bytes, false)
+}
+
+#[tauri::command]
+pub async fn import_vault_file<R: Runtime>(
+  app: AppHandle<R>,
+  source: String,
+  path: String,
+) -> Result<WriteResult, VaultError> {
+  let root = active_root(&app)?;
+  blocking(move || import_file(&root, Path::new(&source), &path)).await
+}
+
 #[tauri::command]
 pub async fn write_vault_binary<R: Runtime>(
   app: AppHandle<R>,
@@ -849,6 +870,18 @@ mod tests {
     for bad in ["a.md", "a.exe", "a.svg", "../a.png", "C:/a.pdf", ".obsidian/a.pdf", "a"] {
       assert_eq!(normalize_binary(bad).unwrap_err().code, ErrorCode::InvalidPath, "{bad}");
     }
+  }
+
+  #[test]
+  fn import_copies_an_outside_file_and_keeps_the_type_rule() {
+    let (dir, root) = vault();
+    let outside = dir.path().join("shot.png");
+    fs::write(&outside, b"png").unwrap();
+    import_file(&root, &outside, "Inbox/attachments/shot.png").unwrap();
+    assert_eq!(read_binary(&root, "Inbox/attachments/shot.png").unwrap(), b"png");
+    assert_eq!(import_file(&root, &outside, "Inbox/attachments/shot.png").unwrap_err().code, ErrorCode::Conflict);
+    assert_eq!(import_file(&root, &outside, "Inbox/attachments/shot.exe").unwrap_err().code, ErrorCode::InvalidPath);
+    assert_eq!(import_file(&root, &dir.path().join("gone.png"), "a.png").unwrap_err().code, ErrorCode::NotFound);
   }
 
   #[test]
