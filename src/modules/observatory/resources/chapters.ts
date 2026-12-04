@@ -3,6 +3,7 @@ import type { Extracted, PdfBookmark, PdfDoc, PdfPage, TextItem } from "./types"
 
 export interface Line { page: number; text: string; x: number; y: number; w: number; h: number }
 export interface Chapter { number: string; title: string; startPage: number; endPage: number }
+export interface Section { number: string; title: string; startPage: number }
 export type ChapterSource = "bookmarks" | "chapter-headings" | "section-headings" | "none";
 export type ChapterResult = Extracted<Chapter[]> & { source: ChapterSource };
 
@@ -74,11 +75,17 @@ function increasing<T extends { number: string }>(found: T[]): T[] {
   return out;
 }
 
-function fromBookmarks(outline: PdfBookmark[]) {
+const NUMBERED = /^(?:chapter\s+)?(\d+(?:\.\d+)*)\.?\s*[:.\-–—]?\s*(.*)$/i;
+
+function chapterLevel(outline: PdfBookmark[]) {
   let level = outline;
   while (level.length === 1 && level[0]!.children.length) level = level[0]!.children;
-  const parsed = level.map((b, i) => {
-    const m = /^(?:chapter\s+)?(\d+(?:\.\d+)*)\.?\s*[:.\-–—]?\s*(.*)$/i.exec(b.title.trim());
+  return level;
+}
+
+function fromBookmarks(outline: PdfBookmark[]) {
+  const parsed = chapterLevel(outline).map((b, i) => {
+    const m = NUMBERED.exec(b.title.trim());
     return { numbered: !!m, number: m ? m[1]! : String(i + 1), title: (m?.[2] || b.title).trim(), startPage: b.page };
   });
   const numbered = parsed.filter((p) => p.numbered);
@@ -125,6 +132,27 @@ export function detectChapters(doc: PdfDoc): ChapterResult {
 }
 
 export const chapterAt = (chapters: Chapter[], page: number) => chapters.find((c) => page >= c.startPage && page <= c.endPage);
+
+export function detectSections(doc: PdfDoc, chapters: Chapter[]): Section[] {
+  const counts = new Map<string, number>();
+  const marked = chapterLevel(doc.outline).flatMap((b) => b.children).flatMap((b) => {
+    const chapter = chapterAt(chapters, b.page);
+    if (!chapter) return [];
+    const index = (counts.get(chapter.number) ?? 0) + 1;
+    counts.set(chapter.number, index);
+    const m = NUMBERED.exec(b.title.trim());
+    const dotted = m?.[1]!.includes(".");
+    return [{ number: dotted ? m![1]! : `${chapter.number}.${index}`, title: ((dotted && m![2]) || b.title).trim(), startPage: b.page }];
+  });
+  if (marked.length) return marked;
+  const lines = docLines(doc);
+  const body = bodyHeight(lines);
+  return increasing(lines.flatMap((l) => {
+    const s = sectionHeading(l, body);
+    const chapter = s && chapterAt(chapters, l.page);
+    return s && chapter && s.number.startsWith(`${chapter.number}.`) && parts(s.number).length === parts(chapter.number).length + 1 ? [{ ...s, startPage: l.page }] : [];
+  }));
+}
 
 export type LinkableTopic = Pick<Topic, "slug" | "title"> & { pages?: string; sections?: string[]; chapters?: (number | string)[] };
 export interface LinkTarget { chapter?: string; page?: number; text?: string }
