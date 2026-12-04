@@ -315,6 +315,10 @@ export function writeVaultBinary(
   return invoke("write_vault_binary", { path, data: btoa(binary), overwrite });
 }
 
+export function importVaultFile(source: string, path: string): Promise<{ path: string; mtime: number }> {
+  return invoke("import_vault_file", { source, path });
+}
+
 export function convertToPdf(name: string, bytes: Uint8Array): Promise<ArrayBuffer> {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { attachmentPath, composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+
+describe("attachmentPath", () => {
+  it("puts a dropped file in an attachments folder beside the note", () => {
+    expect(attachmentPath("Inbox.md", "C:/Users/me/My Shot.PNG")).toBe("attachments/My Shot.PNG");
+    expect(attachmentPath("Ideas/Later.md", "/home/me/paper.pdf", "-2")).toBe("Ideas/attachments/paper-2.pdf");
+  });
+});
 
 describe("parseNoteFile", () => {
   it("trims and adds .md", () => {
