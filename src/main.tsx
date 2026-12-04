@@ -22,6 +22,7 @@ import { installGlobalErrorHandlers } from "./lib/diagnostics";
 import { installButtonFx } from "./lib/buttonFx";
 import { installSmoothScroll } from "./lib/smoothScrollAll";
 import { installCardGlow } from "./lib/cardGlow";
+import { startSlowAnimations } from "./lib/slowAnimations";
 
 // First, so errors thrown while the rest starts up are logged too.
 installGlobalErrorHandlers();
@@ -36,5 +37,6 @@ startAppActivity();
 installButtonFx();
 installSmoothScroll();
 installCardGlow();
+startSlowAnimations();
 
 createRoot(document.getElementById("root")!).render(<App />);
