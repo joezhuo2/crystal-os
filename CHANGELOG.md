@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.8] - 2026-12-06 - Search your Observatory files, open their folders, and keep the AI question box in view.
+
+### Added
+
+- **File search.** The Observatory home has a search box over the files of every course, and each course's **Resources** tab has one over its own files. It matches file names and titles as you type; pick a result to open it in the reader. ([#194](https://github.com/joezhuo2/crystal-os/issues/194), [#195](https://github.com/joezhuo2/crystal-os/issues/195))
+- **Search PDF text.** An icon button beside the search box also matches the text inside each PDF, and opens the result at the first page that holds every word. It is off by default, and each PDF is read once per session.
+- **Open in File Explorer.** An icon button in the Observatory header opens The Observatory's folder, or the open course's folder. ([#192](https://github.com/joezhuo2/crystal-os/issues/192))
+
+### Changed
+
+- **The AI question box stays in view.** In the Observatory **Ask** chats and the reader's AI panel, the question box stays pinned to the bottom while you scroll back through the answers. ([#193](https://github.com/joezhuo2/crystal-os/issues/193))
+
 ## [v0.21.7] - 2026-12-04 - End processes, attach files and see two Claude sessions in the island, jump to subchapters, and a lighter open window.
 
 ### Added
