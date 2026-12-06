@@ -32,7 +32,7 @@ function AskDialog({ courses, title, onClose }: { courses: Course[]; title: stri
   };
   return (
     <Dialog open={shown} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto pb-0">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>The AI picks the pages and topic notes that fit your question, then answers from them with links to its sources.</DialogDescription>

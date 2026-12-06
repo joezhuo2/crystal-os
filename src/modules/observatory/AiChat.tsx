@@ -152,7 +152,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
       )}
       {live && <Reply turn={live} live finding={finding} onSource={onSource} />}
       <form
-        className="flex items-end gap-2"
+        className="sticky bottom-0 z-10 -mx-1 flex items-end gap-2 bg-background/90 px-1 pb-3 pt-2 backdrop-blur-sm"
         onSubmit={(e) => {
           e.preventDefault();
           void send(draft.trim() || defaultAsk || "");
