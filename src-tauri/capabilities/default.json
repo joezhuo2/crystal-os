@@ -29,6 +29,7 @@
     "allow-move-vault-path",
     "allow-trash-vault-path",
     "allow-restore-vault-path",
+    "allow-reveal-vault-path",
     "allow-watch-vault",
     "allow-convert-to-pdf",
     "allow-github-inbox",

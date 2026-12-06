@@ -21,6 +21,7 @@ fn main() {
     "move_vault_path",
     "trash_vault_path",
     "restore_vault_path",
+    "reveal_vault_path",
     "watch_vault",
     "convert_to_pdf",
     "github_inbox",

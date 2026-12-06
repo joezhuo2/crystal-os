@@ -18,6 +18,7 @@ import { isDesktop } from "@/lib/platform";
 import { undoToast } from "@/lib/undo";
 import { unverifiedBadge } from "./CardSource";
 import { errorText } from "./errorText";
+import { FileSearch } from "./FileSearch";
 import { FindAllQuestionsButton, FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
 import type { Course, Topic } from "./model";
@@ -214,6 +215,7 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
   return (
     <div className="space-y-4">
       {!desktop && <p className="text-sm text-muted-foreground">Filing, processing and reading PDFs needs the desktop app.</p>}
+      {resources.length > 0 && <FileSearch codes={[course.code]} label={`Search files in ${course.code}`} />}
       {!loading && !resources.length && <p className="text-sm text-muted-foreground">No resources yet. Drop a PDF anywhere on this page to file it here.</p>}
       {GROUPS.map(([type, label]) => {
         const items = resources.filter((r) => r.type === type);

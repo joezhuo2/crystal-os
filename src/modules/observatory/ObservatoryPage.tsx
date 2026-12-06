@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { m } from "framer-motion";
-import { Flame, GraduationCap, Inbox, Plus } from "lucide-react";
+import { Flame, FolderOpen, GraduationCap, Inbox, Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
@@ -13,13 +13,17 @@ import { useShortcut } from "@/hooks/useShortcut";
 import { useAppActivity } from "@/lib/appActivity";
 import { appUi, useAppUi, type ObservatoryTarget } from "@/lib/appUi";
 import { HABIT_COLORS } from "@/lib/habits";
+import { isDesktop } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
+import { revealVaultPath } from "@/lib/vaultNative";
 import { AskButton } from "./AskButton";
 import { CourseDialog, type CourseDraft } from "./CourseDialog";
 import { CoursePage } from "./CoursePage";
 import { DEEP_SKY } from "./deepsky/deepsky";
 import { DeepSkyView } from "./deepsky/DeepSkyView";
 import { DropZone } from "./DropZone";
+import { errorText } from "./errorText";
+import { FileSearch } from "./FileSearch";
 import { IconAction } from "./IconAction";
 import { checkIdle, releaseFocus, startFocusLogging, studyActivity } from "./focus";
 import { FindAllQuestionsButton } from "./FindQuestions";
@@ -231,6 +235,18 @@ export default function ObservatoryPage() {
           {!open && !reviewing && !inbox && tab === "courses" && (
             <AskButton courses={courses.filter((e) => !e.course.archived).map((e) => e.course)} flag="aiAskAll" label="Ask about every course" />
           )}
+          {isDesktop() && (
+            <IconAction
+              icon={FolderOpen}
+              label={open ? `Open ${open.course.code} in File Explorer` : "Open The Observatory in File Explorer"}
+              hint={open ? `${folder}/${open.course.code}` : folder}
+              className="hover:bg-primary/10 hover:text-primary"
+              action={async () => {
+                await revealVaultPath(open ? `${folder}/${open.course.code}` : folder).catch((err: unknown) => toast.error("Could not open the folder", { description: errorText(err) }));
+                return false;
+              }}
+            />
+          )}
           <IconAction icon={GraduationCap} label="Review" hint="Due and new cards (R)" action={() => setReviewing(true)} />
           <IconAction icon={Plus} label="New course" hint="N" variant="default" action={openNewCourse} />
         </div>
@@ -301,6 +317,8 @@ export default function ObservatoryPage() {
         ) : visible.length === 0 ? (
           <div className="glass-card p-8 text-center text-muted-foreground">All courses are archived</div>
         ) : (
+          <div className="space-y-3">
+          <FileSearch codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Search files in every course" />
           <div className="observatory-panel grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((e) => (
               <CourseCard key={e.course.code} entry={e} onOpen={() => {
@@ -308,6 +326,7 @@ export default function ObservatoryPage() {
                   setOpenCode(e.course.code);
                 }} />
             ))}
+          </div>
           </div>
         )}
       </m.div>

@@ -95,6 +95,7 @@ pub fn run() {
       vault::move_vault_path,
       vault::trash_vault_path,
       vault::restore_vault_path,
+      vault::reveal_vault_path,
       vault::watch_vault,
       convert::convert_to_pdf,
       github::github_inbox,

@@ -170,6 +170,8 @@ function extract(r: AskResource): Promise<Extract> {
   return hit;
 }
 
+export const pageTexts = (r: AskResource): Promise<string[]> => extract(r).then((x) => x.pages.map((p) => p.text));
+
 const strip = (text: string, name: string) => text.replace(new RegExp(`</?${name}\\b[^>]*>`, "gi"), "");
 const attr = (s: string) => s.replace(/["<>]/g, "'");
 

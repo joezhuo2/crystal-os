@@ -23,6 +23,7 @@ const processResource = vi.fn((_s: string, _t: unknown, onProgress: (p: ProcessP
 
 vi.mock("./resources/ingest", () => ({
   useResources: () => ({ resources, loading: false }),
+  useCourseResources: () => resources.map((r) => ({ ...r, code: "MATH117" })),
   fileDrop: (...a: unknown[]) => fileDrop(...a),
   moveResource: (...a: unknown[]) => moveResource(...a),
   filedTitle: (name: string) => `Filed ${name}`,
@@ -63,6 +64,15 @@ describe("ResourcesTab", () => {
     const sheets = screen.getByRole("region", { name: "Question sheets" });
     expect(within(sheets).getByRole("button", { name: /^process /i })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Lecture slides" })).toBeNull();
+  });
+
+  it("searches the course files by name and title", () => {
+    show();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search files in MATH117" }), { target: { value: "problem ps1" } });
+    const results = screen.getByRole("region", { name: "File search results" });
+    expect(within(results).getByRole("button", { name: /problem set 1/i })).toBeInTheDocument();
+    expect(within(results).queryByText("Calculus")).toBeNull();
+    expect(screen.getByRole("button", { name: "Search PDF text" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("processes with a progress bar", async () => {
