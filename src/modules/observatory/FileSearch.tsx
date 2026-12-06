@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { appUi } from "@/lib/appUi";
@@ -22,15 +22,18 @@ export function FileSearch({ codes, label }: { codes: string[]; label: string })
   const [reading, setReading] = useState(false);
   const terms = searchTerms(query);
   const key = terms.join(" ");
+  const list = useRef(resources);
+  list.current = resources;
+  const files = resources.map((r) => r.pdf).join("\n");
 
   useEffect(() => {
-    setTextHits([]);
+    setTextHits((h) => (h.length ? [] : h));
     if (!inPdfs || key.length < 2) return;
     const words = key.split(" ");
     let stop = false;
     const timer = window.setTimeout(async () => {
       setReading(true);
-      for (const r of resources) {
+      for (const r of list.current) {
         if (nameMatches(r, words)) continue;
         const pages = await pageTexts(r).catch(() => null);
         if (stop) return;
@@ -44,7 +47,7 @@ export function FileSearch({ codes, label }: { codes: string[]; label: string })
       window.clearTimeout(timer);
       setReading(false);
     };
-  }, [inPdfs, key, resources]);
+  }, [inPdfs, key, files]);
 
   const hits: Hit[] = [...resources.filter((r) => nameMatches(r, terms)).slice(0, MAX_HITS).map((r) => ({ r })), ...textHits];
   const open = (h: Hit) => appUi.setObservatoryTarget({ code: h.r.code, tab: "Resources", resource: h.r.pdf, page: h.page });
