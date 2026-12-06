@@ -6,6 +6,7 @@ import {
   listNotesNative,
   moveVaultPath,
   restoreVaultPath,
+  revealVaultPath,
   trashVaultPath,
   onVaultChanged,
   parseFrontmatter,
@@ -199,6 +200,9 @@ describe("vault binary and moves", () => {
     invoke.mockImplementationOnce((async () => ({ path: "O/a" })) as never);
     await expect(restoreVaultPath(".trash/a", "O/a")).resolves.toEqual({ path: "O/a" });
     expect(invoke).toHaveBeenCalledWith("restore_vault_path", { trashPath: ".trash/a", to: "O/a" });
+    invoke.mockImplementationOnce((async () => undefined) as never);
+    await revealVaultPath("O/ECE150");
+    expect(invoke).toHaveBeenCalledWith("reveal_vault_path", { path: "O/ECE150" });
   });
 
   it("maps a restore conflict to NativeVaultError", async () => {

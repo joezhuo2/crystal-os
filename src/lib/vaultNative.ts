@@ -335,6 +335,10 @@ export function trashVaultPath(path: string): Promise<{ path: string }> {
   return invoke("trash_vault_path", { path });
 }
 
+export function revealVaultPath(path: string): Promise<void> {
+  return invoke("reveal_vault_path", { path });
+}
+
 export function restoreVaultPath(trashPath: string, to: string): Promise<{ path: string }> {
   return invoke("restore_vault_path", { trashPath, to });
 }
