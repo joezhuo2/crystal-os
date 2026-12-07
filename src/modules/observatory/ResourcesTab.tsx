@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Check, FileQuestion, FolderInput, Library, Play, Presentation, RefreshCw, Trash2, X } from "lucide-react";
+import { BookOpen, Check, FileQuestion, FolderInput, FolderOpen, Library, Play, Presentation, RefreshCw, Trash2, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { isDesktop } from "@/lib/platform";
 import { undoToast } from "@/lib/undo";
+import { revealVaultPath } from "@/lib/vaultNative";
 import { unverifiedBadge } from "./CardSource";
 import { errorText } from "./errorText";
 import { FileSearch } from "./FileSearch";
@@ -243,6 +244,16 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
                           />
                           <FindQuestionsButton jobs={[{ resource: r, code: course.code, topics }]} label={`Find questions in ${r.name} with AI`} />
                           <IconAction icon={BookOpen} label={`Open ${r.name}`} hint="Read it with its question pool" action={() => setReading(r)} />
+                          <IconAction
+                            icon={FolderOpen}
+                            label={`Show ${r.name} in File Explorer`}
+                            hint="Opens its folder with the file selected"
+                            className="hover:bg-primary/10 hover:text-primary"
+                            action={async () => {
+                              await revealVaultPath(r.pdf).catch((err: unknown) => toast.error("Could not open the folder", { description: errorText(err) }));
+                              return false;
+                            }}
+                          />
                           <IconAction icon={FolderInput} label={`Move ${r.name}`} hint="Another course or type" action={() => setMoving(r)} />
                           <IconAction icon={Trash2} label={`Delete ${r.name}`} hint="Asks first, then moves it to the trash" className="hover:text-destructive" action={() => { setDeleting(r); return false; }} />
                         </span>
