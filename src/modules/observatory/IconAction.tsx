@@ -3,7 +3,6 @@ import { AnimatePresence, m } from "framer-motion";
 import { Check, RefreshCw, RotateCw, type LucideIcon } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { GlassTip } from "@/components/ui/glass-tooltip";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppActivity } from "@/lib/appActivity";
 import { cn } from "@/lib/utils";
 import { DONE_MS, type Phase } from "./useActionPhase";
@@ -78,7 +77,6 @@ export const IconAction = forwardRef<HTMLButtonElement, Props>(function IconActi
   };
 
   return (
-    <TooltipProvider delayDuration={250}>
     <GlassTip label={label} hint={hint}>
       <Button
         ref={ref}
@@ -96,6 +94,5 @@ export const IconAction = forwardRef<HTMLButtonElement, Props>(function IconActi
         {badge}
       </Button>
     </GlassTip>
-    </TooltipProvider>
   );
 });

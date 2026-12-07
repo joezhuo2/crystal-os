@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { useAppActivity } from "@/lib/appActivity";
 import { ThemedSelect } from "@/components/ui/field-controls";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -117,7 +117,7 @@ function StatsStrip({ stats, title }: { stats: TradeStats; title?: string }) {
 
 function SuperficialBadge() {
   return (
-    <Tooltip>
+    <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
         <span tabIndex={0} className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-1 text-[10px] uppercase tracking-wide text-amber-400">
           <AlertTriangle className="w-3 h-3" aria-hidden /> Superficial loss
@@ -828,29 +828,27 @@ export default function TradesPage({ onNavigate }: { onNavigate?: (tab: TabId) =
   const sync = useTradesSync();
 
   return (
-    <TooltipProvider delayDuration={150}>
-      <div className="space-y-4">
-        {trades.isLoading ? (
-          <>
-            <div className="glass-card p-6">
-              <SkeletonLines count={2} />
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 rounded-xl" />
-              ))}
-            </div>
-            <Skeleton className="h-52 rounded-xl" />
-          </>
-        ) : trades.isError || !trades.data ? (
-          <div role="alert" className="glass-card p-6 flex items-center gap-3 text-sm">
-            <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />
-            Could not load your trades: {errorText(trades.error)}
+    <div className="space-y-4">
+      {trades.isLoading ? (
+        <>
+          <div className="glass-card p-6">
+            <SkeletonLines count={2} />
           </div>
-        ) : (
-          <Ledger data={trades.data} sync={sync} onNavigate={onNavigate} />
-        )}
-      </div>
-    </TooltipProvider>
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-16 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-52 rounded-xl" />
+        </>
+      ) : trades.isError || !trades.data ? (
+        <div role="alert" className="glass-card p-6 flex items-center gap-3 text-sm">
+          <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />
+          Could not load your trades: {errorText(trades.error)}
+        </div>
+      ) : (
+        <Ledger data={trades.data} sync={sync} onNavigate={onNavigate} />
+      )}
+    </div>
   );
 }

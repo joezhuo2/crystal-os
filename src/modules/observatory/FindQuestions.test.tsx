@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Topic } from "./model";
 import type { FindJob } from "./resources/find";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const findQuestions = vi.fn(async (..._a: unknown[]) => ({ found: 2, added: 1, log: "x.md" }));
 const countPages = vi.fn(async (pdf: string) => (pdf.includes("ps1") ? 3 : 4));

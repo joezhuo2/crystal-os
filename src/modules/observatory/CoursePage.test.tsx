@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { askAi } from "@/lib/ai";
 import { createVaultNote } from "@/hooks/useVault";
 import { AI_UNVERIFIED, parseQuestions } from "./questions";
 import { setObservatoryAiProvider, setObservatoryFlag } from "./settings";
 import { emptyProgress, parseCourse, parseTopic, serializeCourse, serializeTopic, type Course, type Progress, type Topic } from "./model";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const files = new Map<string, { content: string; mtime: number }>();
 let clock = 1;

@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CourseEntry } from "./useObservatory";
 import type { Course } from "./model";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const outlineHtml = readFileSync("src/modules/observatory/fixtures/math117-outline.html", "utf8");
 
