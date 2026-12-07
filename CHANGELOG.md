@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.9] - 2026-12-07 - Warm tooltips everywhere, and show an Observatory file in File Explorer.
+
+### Added
+
+- **Show a file in File Explorer.** Each file on an Observatory course's **Resources** tab has an icon button, beside Process, Find questions and Open, that opens its folder in File Explorer with the file selected. ([#198](https://github.com/joezhuo2/crystal-os/issues/198))
+
+### Changed
+
+- **Warm tooltips.** After one tooltip has shown, moving to another control within half a second shows its tooltip at once, with no delay and no fade-in. This now holds everywhere, including the Observatory's icon buttons and The Ledger, which used to wait for the full delay on every button. ([#197](https://github.com/joezhuo2/crystal-os/issues/197))
+
 ## [v0.21.8] - 2026-12-06 - Search your Observatory files, open their folders, and keep the AI question box in view.
 
 ### Added
