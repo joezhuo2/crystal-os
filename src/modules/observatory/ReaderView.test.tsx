@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Resource } from "./resources/ingest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const R = "Observatory/MATH117/resources/textbooks/calc";
 const book = `---\ntype: textbook\nsource: "[[${R}/book.pdf]]"\ntitle: Calculus\nchapters:\n  - {number: '1', title: Limits, start: 1, end: 1}\n  - {number: '2', title: Derivatives, start: 2, end: 2}\nneeds_ocr: [2]\n---\n`;

@@ -824,19 +824,20 @@ pub async fn restore_vault_path<R: Runtime>(
   blocking(move || restore_path(&root, &trash_path, &to)).await
 }
 
-/// Open a folder inside the vault in the system file manager.
+/// Open a folder inside the vault in the system file manager, or show a file selected in its folder.
 #[tauri::command]
 pub async fn reveal_vault_path<R: Runtime>(app: AppHandle<R>, path: String) -> Result<(), VaultError> {
   use tauri_plugin_opener::OpenerExt;
   let root = active_root(&app)?;
   let (abs, rel) = resolve(&root, &path)?;
-  if !abs.is_dir() {
-    return Err(VaultError::new(ErrorCode::NotFound, format!("Folder not found: {rel}")));
-  }
-  app
-    .opener()
-    .open_path(abs.to_string_lossy(), None::<&str>)
-    .map_err(|err| VaultError::new(ErrorCode::Io, format!("Could not open {rel}: {err}")))
+  let opened = if abs.is_dir() {
+    app.opener().open_path(abs.to_string_lossy(), None::<&str>)
+  } else if abs.is_file() {
+    app.opener().reveal_item_in_dir(&abs)
+  } else {
+    return Err(VaultError::new(ErrorCode::NotFound, format!("Not found: {rel}")));
+  };
+  opened.map_err(|err| VaultError::new(ErrorCode::Io, format!("Could not open {rel}: {err}")))
 }
 
 /// Restart the file watcher, e.g. after the webview notices events stopped.

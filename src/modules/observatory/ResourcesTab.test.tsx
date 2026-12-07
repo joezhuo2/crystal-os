@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Course, Topic } from "./model";
 import type { Resource } from "./resources/ingest";
 import type { ProcessProgress } from "./resources/process";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const R = "Observatory/MATH117/resources";
 const resources: Resource[] = [
@@ -30,6 +33,8 @@ vi.mock("./resources/ingest", () => ({
   deleteResource: (...a: unknown[]) => deleteResource(...a),
   restoreResource: (...a: unknown[]) => restoreResource(...a),
 }));
+const revealVaultPath = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/lib/vaultNative", async (orig) => ({ ...(await orig<object>()), revealVaultPath: (...a: unknown[]) => revealVaultPath(...a) }));
 vi.mock("@/lib/undo", () => ({ undoToast: (title: string, onUndo: () => void) => undoToast(title, onUndo) }));
 vi.mock("./resources/process", () => ({ processResource: (...a: Parameters<typeof processResource>) => processResource(...a) }));
 vi.mock("./useObservatory", () => ({ useCourses: () => ({ courses: [{ course: { code: "MATH117" } }, { course: { code: "MATH115" } }], loading: false }) }));
@@ -96,6 +101,12 @@ describe("ResourcesTab", () => {
     fireEvent.change(screen.getByTestId("resource-upload"), { target: { files: [file] } });
     await waitFor(() => expect(fileDrop).toHaveBeenCalled());
     expect(fileDrop.mock.calls[0]![2]).toEqual({ courseHint: "MATH117", typeHint: "question-sheet" });
+  });
+
+  it("shows a resource in File Explorer", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Show ps1.pdf in File Explorer" }));
+    await waitFor(() => expect(revealVaultPath).toHaveBeenCalledWith(resources[1]!.pdf));
   });
 
   it("deletes a resource and restores it on undo", async () => {
