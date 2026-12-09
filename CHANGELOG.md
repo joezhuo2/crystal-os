@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.10] - 2026-12-09 - Search The Ledger, fetch mail in the background, and credit card reminders in The Vault.
+
+### Added
+
+- **Ledger search.** The Ledger has a search box beside its filters. Words match a trade's name, ticker, account, notes, tags, grade and dates, and typed filters narrow further: `grade>B` (A is best; also `>=`, `<`, `<=`, `grade:A`, `grade:none`), `rules:yes` or `rules:no`, `date:11/05/2026-12/09/2026` (a range, or one day), `pl:>20%` (percent) or `pl:>100` (amount), `held:>30` (days), `tag:`, `account:`, `ticker:`, `type:stock|option|call|put`, `side:long|short` and `status:win|loss|open|closed|expired|incomplete`. Words and filters mix freely, every one must match, and the stats and charts follow the search like the other filters. The **?** button beside the box lists the syntax. ([#201](https://github.com/joezhuo2/crystal-os/issues/201))
+- **Grade and Rules columns.** The **Closed** and **Open** lists in The Ledger show each trade's journal grade and a checkmark when you followed your rules. ([#201](https://github.com/joezhuo2/crystal-os/issues/201))
+- **Background mail.** **Settings → The Courier** has **Auto fetch in the background**: every that many minutes (0, the default, is off; up to 1440) Crystal OS fetches your mail, even from the tray, and sends one notification when new mail arrives, with the sender and subject or a count. Do Not Disturb silences it. ([#202](https://github.com/joezhuo2/crystal-os/issues/202))
+- **Credit card reminders.** An account in The Vault can be marked as a **Credit card** with a **Payment due day** (1 to 31; a day past the end of a short month falls on its last day). The next payment shows in **Upcoming** with the amount owed, and a notification reminds you when it is three days away or less and again on the due date. It follows the **Bill reminders** switch. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+
+### Fixed
+
+- **Open in File Explorer.** The Observatory's Open in File Explorer and Show in File Explorer buttons always answered "Not found". They now open the folder, or the file's folder with the file selected. ([#200](https://github.com/joezhuo2/crystal-os/issues/200))
+
 ## [v0.21.9] - 2026-12-07 - Warm tooltips everywhere, and show an Observatory file in File Explorer.
 
 ### Added
