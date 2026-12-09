@@ -824,14 +824,23 @@ pub async fn restore_vault_path<R: Runtime>(
   blocking(move || restore_path(&root, &trash_path, &to)).await
 }
 
+fn without_verbatim_prefix(abs: &Path) -> String {
+  let shown = abs.to_string_lossy().into_owned();
+  if let Some(rest) = shown.strip_prefix(r"\\?\UNC\") {
+    return format!(r"\\{rest}");
+  }
+  shown.strip_prefix(r"\\?\").unwrap_or(&shown).to_string()
+}
+
 /// Open a folder inside the vault in the system file manager, or show a file selected in its folder.
 #[tauri::command]
 pub async fn reveal_vault_path<R: Runtime>(app: AppHandle<R>, path: String) -> Result<(), VaultError> {
   use tauri_plugin_opener::OpenerExt;
   let root = active_root(&app)?;
-  let (abs, rel) = resolve(&root, &path)?;
+  let rel = clean_relative(&path)?;
+  let abs = join_inside(&root, &rel)?;
   let opened = if abs.is_dir() {
-    app.opener().open_path(abs.to_string_lossy(), None::<&str>)
+    app.opener().open_path(without_verbatim_prefix(&abs), None::<&str>)
   } else if abs.is_file() {
     app.opener().reveal_item_in_dir(&abs)
   } else {
@@ -856,6 +865,13 @@ mod tests {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     (dir, root)
+  }
+
+  #[test]
+  fn strips_the_verbatim_prefix_for_the_shell() {
+    assert_eq!(without_verbatim_prefix(Path::new(r"\\?\C:\Vault\Observatory")), r"C:\Vault\Observatory");
+    assert_eq!(without_verbatim_prefix(Path::new(r"\\?\UNC\nas\share\Vault")), r"\\nas\share\Vault");
+    assert_eq!(without_verbatim_prefix(Path::new(r"C:\Vault")), r"C:\Vault");
   }
 
   #[test]

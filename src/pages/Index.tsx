@@ -35,6 +35,7 @@ import OrbitDailyAutoSave from "@/modules/orbit/OrbitDailyAutoSave";
 import VaultAutomation from "@/modules/financials/VaultAutomation";
 import OrbitReadyNotifier from "@/modules/orbit/OrbitReadyNotifier";
 import NotificationScheduler from "@/components/NotificationScheduler";
+import MailAutoFetch from "@/modules/mail/MailAutoFetch";
 import { IslandBridge } from "@/modules/island/bridge";
 import { useShortcut } from "@/hooks/useShortcut";
 import { stepTab } from "@/lib/stepTab";
@@ -178,6 +179,7 @@ const GlobalOverlays = memo(function GlobalOverlays() {
       {autoSaveDaily && has("orbit") && <OrbitDailyAutoSave />}
       {has("financials") && <VaultAutomation />}
       <NotificationScheduler />
+      {has("mail") && <MailAutoFetch />}
       <IslandBridge />
       <Suspense fallback={null}>
         <TaskFormOverlay />

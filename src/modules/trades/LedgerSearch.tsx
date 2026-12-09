@@ -1,0 +1,53 @@
+import { CircleHelp, Search, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+const HINTS: [string, string][] = [
+  ["grade>B  grade<=C  grade:none", "Journal grade, A is best"],
+  ["rules:yes  rules:no", "Followed your rules"],
+  ["date:11/05/2026-12/09/2026", "Close date, or one day"],
+  ["pl:>20%  pl:<-50", "P/L percent or amount"],
+  ["held:>30", "Days held"],
+  ["tag:  account:  ticker:", "Tag, account or symbol"],
+  ["type:option  status:win", "stock, option, call, put; win, loss, open"],
+];
+
+export function LedgerSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex items-center gap-1 min-w-[12rem] flex-[2_1_14rem] max-w-md">
+      <div className="relative w-full">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          type="search"
+          aria-label="Search trades"
+          placeholder="Search trades, e.g. grade>B rules:yes"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-8 pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {value && (
+          <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      <Tooltip delayDuration={150}>
+        <TooltipTrigger asChild>
+          <button type="button" aria-label="Search syntax" className="p-1 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded">
+            <CircleHelp className="w-4 h-4" aria-hidden />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80">
+          <p className="mb-1">Words match name, account, notes, tags, grade and dates. Filters:</p>
+          <ul className="space-y-0.5">
+            {HINTS.map(([code, text]) => (
+              <li key={code}>
+                <code className="font-mono">{code}</code> <span className="text-muted-foreground">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}

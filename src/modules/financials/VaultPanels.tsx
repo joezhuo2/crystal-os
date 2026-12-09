@@ -6,10 +6,12 @@ import { useFinance, useFinanceActions } from "@/hooks/useFinance";
 import { Button } from "@/components/ui/button";
 import { DateField, ThemedSelect } from "@/components/ui/field-controls";
 import { NumberInput } from "@/components/ui/number-input";
+import { Switch } from "@/components/ui/switch";
 import {
   INTERVALS,
   accountBalances,
   budgetLines,
+  cardPayments,
   categorise,
   goalProgress,
   money,
@@ -69,7 +71,7 @@ export function BudgetsCard() {
 }
 
 export function UpcomingCard({ onManage }: { onManage: () => void }) {
-  const { recurring, rules } = useFinance();
+  const { recurring, rules, accounts } = useFinance();
   const transactions = useTransactions();
   const { addTransaction } = useAppActions();
   const { skip } = useFinanceActions();
@@ -77,7 +79,8 @@ export function UpcomingCard({ onManage }: { onManage: () => void }) {
   const known = useKnownSources();
   const today = toLocalDateStr();
   const bills = useMemo(() => upcomingBills(mailItems ?? [], known), [mailItems, known]);
-  const sorted = useMemo(() => [...recurring].sort((a, b) => a.nextDate.localeCompare(b.nextDate)), [recurring]);
+  const cards = useMemo(() => cardPayments(accounts, today), [accounts, today]);
+  const balances = useMemo(() => accountBalances(accounts, transactions), [accounts, transactions]);
   const cost = monthlyCost(recurring);
 
   return (
@@ -96,65 +99,88 @@ export function UpcomingCard({ onManage }: { onManage: () => void }) {
           recurring costs per month
         </p>
       )}
-      {sorted.length === 0 && bills.length === 0 && <p className="text-xs text-muted-foreground">Nothing upcoming. Add a recurring item or connect your mail.</p>}
+      {recurring.length === 0 && bills.length === 0 && cards.length === 0 && <p className="text-xs text-muted-foreground">Nothing upcoming. Add a recurring item or connect your mail.</p>}
       <ul className="space-y-1.5">
-        {sorted.map((r) => (
-          <li key={r.id} className="flex items-center gap-3 text-sm">
-            <span className="flex-1 min-w-0">
-              <span className="block truncate font-medium">{r.name}</span>
-              <span className="block text-[10px] text-muted-foreground">
-                {INTERVALS.find((i) => i.value === r.interval)?.label} · {r.nextDate}
+        {[
+          ...recurring.map((r) => [r.nextDate, (
+            <li key={r.id} className="flex items-center gap-3 text-sm">
+              <span className="flex-1 min-w-0">
+                <span className="block truncate font-medium">{r.name}</span>
+                <span className="block text-[10px] text-muted-foreground">
+                  {INTERVALS.find((i) => i.value === r.interval)?.label} · {r.nextDate}
+                </span>
               </span>
-            </span>
-            <span data-private className={`tabular-nums font-semibold ${r.type === "income" ? "text-accent" : ""}`}>
-              {r.type === "income" ? "+" : "-"}${r.amount.toFixed(2)}
-            </span>
-          </li>
-        ))}
-        {bills.map((b) => (
-          <li key={b.sourceId} className="flex items-center gap-2 text-sm">
-            <span className="flex-1 min-w-0">
-              <span className="block truncate font-medium">{b.name}</span>
-              <span className="block text-[10px] text-muted-foreground">{dueLabel(b.dueDate, today)}</span>
-            </span>
-            {b.amount !== null && (
-              <span data-private className="tabular-nums font-semibold">
-                {money(b.amount)}
+              <span data-private className={`tabular-nums font-semibold ${r.type === "income" ? "text-accent" : ""}`}>
+                {r.type === "income" ? "+" : "-"}${r.amount.toFixed(2)}
               </span>
-            )}
-            <button type="button" aria-label={`Open email for ${b.name}`} title="Open email" className={ICON_BUTTON} onClick={() => void openExternal(b.url)}>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
-            {b.amount !== null && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  addTransaction({
-                    name: b.name,
-                    amount: b.amount!,
-                    type: "expense",
-                    categoryId: categorise(b.name, rules, transactions),
-                    date: today,
-                    sourceId: b.sourceId,
-                  })
-                }
-              >
-                Log
+            </li>
+          )] as const),
+          ...bills.map((b) => [b.dueDate, (
+            <li key={b.sourceId} className="flex items-center gap-2 text-sm">
+              <span className="flex-1 min-w-0">
+                <span className="block truncate font-medium">{b.name}</span>
+                <span className="block text-[10px] text-muted-foreground">{dueLabel(b.dueDate, today)}</span>
+              </span>
+              {b.amount !== null && (
+                <span data-private className="tabular-nums font-semibold">
+                  {money(b.amount)}
+                </span>
+              )}
+              <button type="button" aria-label={`Open email for ${b.name}`} title="Open email" className={ICON_BUTTON} onClick={() => void openExternal(b.url)}>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+              {b.amount !== null && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    addTransaction({
+                      name: b.name,
+                      amount: b.amount!,
+                      type: "expense",
+                      categoryId: categorise(b.name, rules, transactions),
+                      date: today,
+                      sourceId: b.sourceId,
+                    })
+                  }
+                >
+                  Log
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="ghost" onClick={() => void skip(b.sourceId)}>
+                Dismiss
               </Button>
-            )}
-            <Button type="button" size="sm" variant="ghost" onClick={() => void skip(b.sourceId)}>
-              Dismiss
-            </Button>
-          </li>
-        ))}
+            </li>
+          )] as const),
+          ...cards.map(({ account, dueDate, days }) => {
+            const owed = -(balances.get(account.id) ?? 0);
+            return [dueDate, (
+              <li key={`card:${account.id}`} className="flex items-center gap-3 text-sm">
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate font-medium">{account.name}</span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    Card payment · {dueLabel(dueDate, today)}
+                    {days > 1 && ` · in ${days} days`}
+                  </span>
+                </span>
+                {owed > 0 && (
+                  <span data-private className="tabular-nums font-semibold">
+                    {money(owed)}
+                  </span>
+                )}
+              </li>
+            )] as const;
+          }),
+        ]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([, row]) => row)}
       </ul>
     </div>
   );
 }
 
-const BLANK_ACCOUNT = { id: "", name: "", opening: "" };
+const BLANK_ACCOUNT = { id: "", name: "", opening: "", card: false, dueDay: "" };
 
 export function AccountsCard() {
   const { accounts } = useFinance();
@@ -166,11 +192,18 @@ export function AccountsCard() {
   const balances = useMemo(() => accountBalances(accounts, transactions), [accounts, transactions]);
   const trend = useMemo(() => netWorthTrend(accounts, transactions, today), [accounts, transactions, today]);
   const opening = Number(form.opening);
-  const valid = form.name.trim() !== "" && Number.isFinite(opening);
+  const dueDay = Number(form.dueDay);
+  const dueValid = !form.card || (Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31);
+  const valid = form.name.trim() !== "" && Number.isFinite(opening) && dueValid;
 
   const submit = async () => {
     if (!valid) return;
-    const ok = await save("accounts", { ...(form.id ? { id: form.id } : {}), name: form.name.trim(), openingBalance: opening });
+    const ok = await save("accounts", {
+      ...(form.id ? { id: form.id } : {}),
+      name: form.name.trim(),
+      openingBalance: opening,
+      dueDay: form.card ? dueDay : null,
+    });
     if (ok) setForm(BLANK_ACCOUNT);
   };
 
@@ -206,7 +239,7 @@ export function AccountsCard() {
               type="button"
               aria-label={`Edit ${a.name}`}
               className={ICON_BUTTON}
-              onClick={() => setForm({ id: a.id, name: a.name, opening: String(a.openingBalance) })}
+              onClick={() => setForm({ id: a.id, name: a.name, opening: String(a.openingBalance), card: !!a.dueDay, dueDay: a.dueDay ? String(a.dueDay) : "" })}
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -239,6 +272,23 @@ export function AccountsCard() {
           onChange={(e) => setForm((f) => ({ ...f, opening: e.target.value }))}
           className={`${FIELD} w-36 text-right`}
         />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch aria-label="Credit card" checked={form.card} onCheckedChange={(card) => setForm((f) => ({ ...f, card }))} />
+          Credit card
+        </label>
+        {form.card && (
+          <NumberInput
+            unstyled
+            min={1}
+            max={31}
+            step="1"
+            aria-label="Payment due day"
+            placeholder="Payment due day"
+            value={form.dueDay}
+            onChange={(e) => setForm((f) => ({ ...f, dueDay: e.target.value }))}
+            className={`${FIELD} w-36 text-right`}
+          />
+        )}
         <Button type="submit" size="sm" disabled={!valid}>
           {form.id ? "Save" : "Add"}
         </Button>

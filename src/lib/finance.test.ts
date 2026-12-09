@@ -5,6 +5,7 @@ import {
   amountLabel,
   budgetAlerts,
   budgetLines,
+  cardAlerts,
   cashFlow,
   categorise,
   dueOccurrences,
@@ -13,6 +14,7 @@ import {
   netTrend,
   netWorth,
   netWorthTrend,
+  nextDueDate,
   periodStart,
   since,
   spendingSlices,
@@ -155,5 +157,54 @@ describe("accounts", () => {
     expect(goalProgress(goal, balances, "2026-11-18")).toEqual({ saved: 300, left: 300, ratio: 0.5, perMonth: 100 });
     expect(goalProgress({ ...goal, accountId: null, deadline: null }, balances, "2026-11-18")).toEqual({ saved: 50, left: 550, ratio: 50 / 600, perMonth: null });
     expect(goalProgress({ ...goal, target: 100 }, balances, "2026-11-18")).toMatchObject({ left: 0, ratio: 1, perMonth: null });
+  });
+});
+
+describe("nextDueDate", () => {
+  it("is today when the due day is today", () => {
+    expect(nextDueDate(9, "2026-12-09")).toBe("2026-12-09");
+  });
+
+  it("is later this month when the day is still ahead", () => {
+    expect(nextDueDate(20, "2026-11-09")).toBe("2026-11-20");
+  });
+
+  it("rolls from December into January", () => {
+    expect(nextDueDate(5, "2026-12-09")).toBe("2027-01-05");
+  });
+
+  it("falls on the last day of a short month", () => {
+    expect(nextDueDate(31, "2026-02-10")).toBe("2026-02-28");
+    expect(nextDueDate(31, "2028-02-10")).toBe("2028-02-29");
+    expect(nextDueDate(31, "2026-04-30")).toBe("2026-04-30");
+    expect(nextDueDate(31, "2026-01-31")).toBe("2026-01-31");
+  });
+
+  it("clamps the next month after the day has passed", () => {
+    expect(nextDueDate(31, "2026-03-01")).toBe("2026-03-31");
+    expect(nextDueDate(30, "2026-01-31")).toBe("2026-02-28");
+  });
+});
+
+describe("cardAlerts", () => {
+  const visa = { id: "v", name: "Visa", openingBalance: 0, dueDay: 12 };
+  const chequing = { id: "c", name: "Chequing", openingBalance: 0 };
+  const cleared = { id: "x", name: "Old card", openingBalance: 0, dueDay: null };
+
+  it("warns 3 days ahead and on the day, keyed per card, date and stage", () => {
+    expect(cardAlerts([visa, chequing, cleared], "2026-12-09")).toEqual([
+      { key: "card-due:v:2026-12-12:soon", title: "Visa payment due in 3 days", body: "Your card payment is due on 2026-12-12." },
+    ]);
+    expect(cardAlerts([visa], "2026-12-12").map((a) => [a.key, a.title])).toEqual([["card-due:v:2026-12-12:today", "Visa payment due today"]]);
+  });
+
+  it("is silent more than 3 days out and for accounts that are not cards", () => {
+    expect(cardAlerts([visa], "2026-12-08")).toEqual([]);
+    expect(cardAlerts([visa], "2026-12-13")).toEqual([]);
+    expect(cardAlerts([chequing, cleared], "2026-12-12")).toEqual([]);
+  });
+
+  it("still warns when the app opens a day or two late", () => {
+    expect(cardAlerts([visa], "2026-12-11").map((a) => [a.key, a.title])).toEqual([["card-due:v:2026-12-12:soon", "Visa payment due in 1 day"]]);
   });
 });
