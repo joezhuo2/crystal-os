@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useAppActions, useAppLoading, useFinancialCategories, useTransactions } from "@/contexts/AppContext";
 import { useNow } from "@/hooks/useOrbitReview";
 import { useFinanceActions, useFinanceQuery } from "@/hooks/useFinance";
-import { budgetAlerts, budgetLines, categorise, dueOccurrences, recurringSourceId } from "@/lib/finance";
+import { budgetAlerts, budgetLines, cardAlerts, categorise, dueOccurrences, recurringSourceId } from "@/lib/finance";
 import { db } from "@/lib/localDb";
 import { billAlerts, mailPurchases, upcomingBills } from "@/lib/mailPurchases";
 import { deliver } from "@/lib/notifications";
@@ -87,6 +87,8 @@ export default function VaultAutomation() {
       deliver(budgetAlerts(budgetLines(transactions, categories, month), month));
     }
     if (settings.billReminders && items && finance && !loading) deliver(billAlerts(upcomingBills(items, known), today, addDays(today, 1)));
+    const cards = settings.billReminders && finance && !loading ? cardAlerts(finance.accounts, today) : [];
+    if (cards.length > 0) deliver(cards);
   }, [now, settings, loading, finance, transactions, categories, items, known]);
 
   return null;

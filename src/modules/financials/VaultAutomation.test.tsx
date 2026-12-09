@@ -5,6 +5,7 @@ import { DEFAULT_NOTIFY_SETTINGS } from "@/lib/notifySettings";
 const h = vi.hoisted(() => ({
   loading: false,
   recurring: [] as unknown[],
+  accounts: [] as unknown[],
   items: undefined as unknown,
   known: new Set<string>(),
   existing: new Set<string>(),
@@ -25,7 +26,7 @@ vi.mock("@/contexts/AppContext", () => ({
   useAppActions: () => ({ addTransaction: h.addTransaction }),
 }));
 vi.mock("@/hooks/useFinance", () => ({
-  useFinanceQuery: () => ({ data: { accounts: [], recurring: h.recurring, rules: [], goals: [], skips: [] } }),
+  useFinanceQuery: () => ({ data: { accounts: h.accounts, recurring: h.recurring, rules: [], goals: [], skips: [] } }),
   useFinanceActions: () => ({ save: h.save }),
 }));
 vi.mock("./shared", () => ({ useMailItems: () => h.items, useKnownSources: () => h.known }));
@@ -63,7 +64,7 @@ const spend = { id: "t1", name: "Lunch", amount: 90, type: "expense", categoryId
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 18, 12));
-  Object.assign(h, { loading: false, recurring: [], items: undefined, known: new Set(), existing: new Set(), categories: [], transactions: [], quiet: false });
+  Object.assign(h, { loading: false, recurring: [], accounts: [], items: undefined, known: new Set(), existing: new Set(), categories: [], transactions: [], quiet: false });
   h.settings = { ...DEFAULT_NOTIFY_SETTINGS };
   h.addTransaction.mockReset().mockResolvedValue(undefined);
   h.save.mockReset().mockResolvedValue(undefined);
@@ -141,6 +142,23 @@ describe("VaultAutomation budget alerts", () => {
 
   it("does not deliver while quiet", () => {
     h.quiet = true;
+    render(<VaultAutomation />);
+    expect(h.deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe("VaultAutomation card reminders", () => {
+  beforeEach(() => {
+    h.accounts = [{ id: "v", name: "Visa", openingBalance: 0, dueDay: 21 }, { id: "c", name: "Chequing", openingBalance: 0 }];
+  });
+
+  it("delivers a card payment reminder without mail connected", () => {
+    render(<VaultAutomation />);
+    expect(h.deliver).toHaveBeenCalledWith([expect.objectContaining({ key: "card-due:v:2026-11-21:soon", title: "Visa payment due in 3 days" })]);
+  });
+
+  it("does not deliver when bill reminders are off", () => {
+    h.settings = { ...DEFAULT_NOTIFY_SETTINGS, billReminders: false, budgetAlerts: false };
     render(<VaultAutomation />);
     expect(h.deliver).not.toHaveBeenCalled();
   });

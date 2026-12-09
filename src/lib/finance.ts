@@ -1,4 +1,5 @@
 import type { FinancialCategory, Transaction } from "@/contexts/AppContext";
+import { daysBetween } from "@/lib/timeGrid";
 import { addDays, toLocalDateStr } from "@/lib/utils";
 
 export type Period = "month" | "3m" | "ytd" | "all";
@@ -43,6 +44,7 @@ export interface Account {
   id: string;
   name: string;
   openingBalance: number;
+  dueDay?: number | null;
 }
 
 export interface SavingsGoal {
@@ -243,6 +245,33 @@ export function netWorthTrend(accounts: Account[], transactions: Transaction[], 
     d.setMonth(d.getMonth() + 1);
   }
   return out;
+}
+
+export function nextDueDate(dueDay: number, today: string): string {
+  const [y, m] = today.split("-").map(Number);
+  const on = (year: number, month: number) => `${year}-${pad(month)}-${pad(Math.min(dueDay, new Date(year, month, 0).getDate()))}`;
+  const date = on(y, m);
+  if (date >= today) return date;
+  return m === 12 ? on(y + 1, 1) : on(y, m + 1);
+}
+
+export function cardPayments(accounts: Account[], today: string) {
+  return accounts
+    .filter((a) => a.dueDay)
+    .map((a) => {
+      const dueDate = nextDueDate(a.dueDay!, today);
+      return { account: a, dueDate, days: daysBetween(today, dueDate) };
+    });
+}
+
+export function cardAlerts(accounts: Account[], today: string) {
+  return cardPayments(accounts, today)
+    .filter((c) => c.days <= 3)
+    .map(({ account, dueDate, days }) => ({
+      key: `card-due:${account.id}:${dueDate}:${days === 0 ? "today" : "soon"}`,
+      title: `${account.name} payment due ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`}`,
+      body: `Your card payment is due on ${dueDate}.`,
+    }));
 }
 
 export function goalProgress(goal: SavingsGoal, balances: Map<string, number>, today: string) {
