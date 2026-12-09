@@ -52,6 +52,7 @@ import { buildDiagnosticsReport } from "@/lib/diagnostics";
 import { MAX_EVENT_LEAD, notifySettings, useNotifySettings } from "@/lib/notifySettings";
 import { notify } from "@/lib/notifications";
 import { capacitySettings, useCapacitySettings } from "@/lib/capacitySettings";
+import { MAX_MAIL_AUTO_FETCH_MINUTES, mailAutoFetchSettings, useMailAutoFetchMinutes } from "@/lib/mailAutoFetchSettings";
 import { ThemedCombobox, TimeField } from "@/components/ui/field-controls";
 import { secondZone, useSecondZone } from "@/lib/homeExtras";
 
@@ -794,6 +795,7 @@ function CourierAiSettings() {
   const ai = status.data?.ai;
   const cache = status.data?.cache;
   const saveCache = useSaveMailCache();
+  const autoFetch = useMailAutoFetchMinutes();
   const saveDays = (key: "fetchDays" | "retainDays", draft: string) => {
     const days = Number.parseInt(draft, 10);
     if (Number.isNaN(days)) return;
@@ -841,6 +843,9 @@ function CourierAiSettings() {
           </Row>
         </>
       )}
+      <Row title="Auto fetch in the background" description="Refreshes mail every this many minutes, even from the tray, and notifies you of new mail. 0 turns it off.">
+        <NumberInput value={autoFetch} min={0} max={MAX_MAIL_AUTO_FETCH_MINUTES} unit="minutes" label="Auto fetch mail every N minutes" onCommit={mailAutoFetchSettings.setMinutes} />
+      </Row>
     </>
   );
 }
