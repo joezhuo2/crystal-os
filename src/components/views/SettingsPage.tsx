@@ -1322,7 +1322,7 @@ export default function SettingsPage() {
           <Row title="Budget alerts" description="When a category reaches 80% of its monthly budget in The Vault, and again when it is used up. Once each per month.">
             <Switch checked={notifications.budgetAlerts} onCheckedChange={(on) => notifySettings.setFlag("budgetAlerts", on)} />
           </Row>
-          <Row title="Bill reminders" description="The day before and on the day a bill found in your mail is due, until you log or dismiss it in The Vault.">
+          <Row title="Bill reminders" description="The day before and on the day a bill found in your mail is due, until you log or dismiss it in The Vault. Also a credit card payment, from three days before its due day.">
             <Switch checked={notifications.billReminders} onCheckedChange={(on) => notifySettings.setFlag("billReminders", on)} />
           </Row>
           <Row title="Job follow-up reminders" description="When a job application or interview found in your mail has had no reply for a week, shown when you open The Courier.">
