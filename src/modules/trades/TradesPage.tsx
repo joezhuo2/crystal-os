@@ -3,7 +3,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { m } from "framer-motion";
 import { toast } from "sonner";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
-import { AlertTriangle, ArrowDown, ArrowUp, FileUp, Mail, NotebookPen, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, FileUp, Mail, NotebookPen, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
@@ -24,6 +24,7 @@ import { useDeleteTradeEvent, useImportTradesCsv, useTrades, useTradesSync } fro
 import { relativeDate } from "@/lib/mail";
 import { formatMoney, formatPct, instrumentLabel, type TradeCurrency, type TradeEvent, type TradeJournal, type TradesData } from "@/lib/trades";
 import { buildLedger, filterPositions, fxSummary, inUsd, tagStats, tradeStats, usdPerCad, type Position, type TradeFilter, type TradeStats } from "@/lib/tradeLedger";
+import { tradeMatcher } from "@/lib/tradeSearch";
 import { toLocalDateStr } from "@/lib/utils";
 import type { TabId } from "@/modules/registry";
 import { CumulativeChart, PnlCalendar, TickerBars } from "./TradesCharts";
@@ -32,6 +33,7 @@ import { TradeDialog, type TradeDraft } from "./TradeDialog";
 import { DataTable, EmailLink, Empty, Td, Th } from "./shared";
 import { AcbSection, DividendsTable } from "./LedgerSections";
 import { ContributionRoom } from "./ContributionRoom";
+import { LedgerSearch } from "./LedgerSearch";
 import { dateTime, pnlClass, qtyLabel, shortDate } from "./format";
 
 type Section = "closed" | "open" | "orders" | "tags" | "fx" | "dividends" | "acb" | "room";
@@ -170,6 +172,21 @@ function NotesButton({ p, journal, onOpen }: { p: Position; journal?: TradeJourn
   );
 }
 
+function JournalCells({ journal }: { journal?: TradeJournal }) {
+  return (
+    <>
+      <Td hide className="font-semibold">{journal?.grade}</Td>
+      <Td hide>
+        {journal?.followedRules && (
+          <span role="img" aria-label="Followed rules" className="inline-flex text-accent">
+            <Check className="w-3.5 h-3.5" aria-hidden />
+          </span>
+        )}
+      </Td>
+    </>
+  );
+}
+
 function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]; journal: Record<string, TradeJournal>; onOpen: (p: Position) => void; onAddMissing: (p: Position) => void }) {
   const [sort, setSort] = useState<{ key: "date" | "pnl"; dir: 1 | -1 }>({ key: "date", dir: -1 });
   const sorted = useMemo(() => {
@@ -203,6 +220,8 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
           {sortHead("pnl", "P/L", true)}
           <Th right>P/L %</Th>
           <Th>Status</Th>
+          <Th hide>Grade</Th>
+          <Th hide>Rules</Th>
           <Th hide>Tags</Th>
           <Th>Notes</Th>
         </>
@@ -251,6 +270,7 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
                 {p.superficialLoss && <SuperficialBadge />}
               </div>
             </Td>
+            <JournalCells journal={j} />
             <Td hide>
               <div className="flex flex-wrap gap-1">
                 <TagChips tags={j?.tags ?? []} />
@@ -266,11 +286,11 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
   );
 }
 
-function OpenTable({ rows, journal, today, onOpen }: { rows: Position[]; journal: Record<string, TradeJournal>; today: string; onOpen: (p: Position) => void }) {
+function OpenTable({ rows, journal, today, onOpen, searching }: { rows: Position[]; journal: Record<string, TradeJournal>; today: string; onOpen: (p: Position) => void; searching: boolean }) {
   return (
     <div className="space-y-2">
       {rows.length === 0 ? (
-        <Empty>No open positions.</Empty>
+        <Empty>{searching ? "No open positions match this search." : "No open positions."}</Empty>
       ) : (
         <DataTable
           head={
@@ -283,6 +303,8 @@ function OpenTable({ rows, journal, today, onOpen }: { rows: Position[]; journal
               <Th hide>Opened</Th>
               <Th right>Held</Th>
               <Th>Expiry</Th>
+              <Th hide>Grade</Th>
+              <Th hide>Rules</Th>
               <Th>Notes</Th>
             </>
           }
@@ -310,6 +332,7 @@ function OpenTable({ rows, journal, today, onOpen }: { rows: Position[]; journal
                 <Td>
                   {left === null ? "-" : left < 0 ? "Expired" : left === 0 ? "Expires today" : `${left}d left`}
                 </Td>
+                <JournalCells journal={journal[p.id]} />
                 <Td>
                   <NotesButton p={p} journal={journal[p.id]} onOpen={onOpen} />
                 </Td>
@@ -533,6 +556,8 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   const now = new Date();
 
   const [filter, setFilter] = useState({ account: "", kind: "", period: "all", tag: "" });
+  const [query, setQuery] = useState("");
+  const search = useDeferredValue(query.trim());
   const [view, setView] = useState<CurrencyView>("ALL");
   const [section, setSection] = useState<Section>("closed");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -551,9 +576,12 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
     tag: filter.tag || undefined,
   };
   const filtered = useMemo(
-    () => filterPositions(ledger.positions, tradeFilter, data.journal),
+    () => {
+      const matches = tradeMatcher(search);
+      return filterPositions(ledger.positions, tradeFilter, data.journal).filter((p) => matches(p, data.journal[p.id]));
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ledger.positions, data.journal, filter.account, filter.kind, filter.period, filter.tag, today],
+    [ledger.positions, data.journal, filter.account, filter.kind, filter.period, filter.tag, today, search],
   );
   const currencies = useMemo(() => [...new Set(data.events.map((e) => e.currency))], [data.events]);
   const rate = useMemo(() => usdPerCad(data.fx), [data.fx]);
@@ -661,7 +689,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
       shownSection === "closed" ? (
         <ClosedTable rows={closedRows} journal={data.journal} onOpen={openPosition} onAddMissing={addMissing} />
       ) : shownSection === "open" ? (
-        <OpenTable rows={openRows} journal={data.journal} today={today} onOpen={openPosition} />
+        <OpenTable rows={openRows} journal={data.journal} today={today} onOpen={openPosition} searching={!!search} />
       ) : shownSection === "orders" ? (
         <OrdersTable rows={orders} onEdit={editEvent} onDelete={setDeleting} />
       ) : shownSection === "tags" ? (
@@ -675,7 +703,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
       ) : (
         <FxTable fx={data.fx} />
       ),
-    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, today, openPosition, addMissing, editEvent],
+    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, today, openPosition, addMissing, editEvent, search],
   );
   const hasData = data.events.length > 0 || data.dividends.length > 0;
 
@@ -771,6 +799,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
             <div className="ledger-filter">
               <ThemedSelect aria-label="Tag filter" value={filter.tag} onChange={(v) => setFilter((f) => ({ ...f, tag: v }))} options={[{ value: "", label: "All tags" }, ...allTags.map((t) => ({ value: t, label: t }))]} />
             </div>
+            <LedgerSearch value={query} onChange={setQuery} />
           </div>
 
           {statsView}

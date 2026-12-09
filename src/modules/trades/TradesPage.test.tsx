@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { TradeEvent, TradesData } from "@/lib/trades";
 
 const base = { source: "manual", status: "filled", account: "TFSA", orderType: "Limit", currency: "USD" } as const;
@@ -21,7 +23,15 @@ const events: TradeEvent[] = [
   },
 ];
 
-const data: TradesData = { events, fx: [], dividends: [], journal: {}, lastSync: null, errors: [], connected: true };
+const data: TradesData = {
+  events,
+  fx: [],
+  dividends: [],
+  journal: { b1: { grade: "A", followedRules: true, tags: [], updatedAt: "2026-01-12T15:00:00.000Z" } },
+  lastSync: null,
+  errors: [],
+  connected: true,
+};
 
 vi.mock("@/hooks/useTrades", () => ({
   useTrades: () => ({ data, isLoading: false, isError: false, error: null }),
@@ -36,6 +46,8 @@ vi.mock("@/hooks/useTrades", () => ({
 vi.mock("@/components/ItemNoteLink", () => ({ ItemNoteLink: () => null }));
 
 import TradesPage from "./TradesPage";
+
+const render = (ui: ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
 
 describe("TradesPage", () => {
   it("shows the stats strip and the closed, incomplete and open positions", () => {
@@ -53,5 +65,28 @@ describe("TradesPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /Orders/ }));
     expect(screen.getAllByRole("button", { name: /Edit the .* order/ })).toHaveLength(4);
+  });
+
+  it("shows the grade and rules columns and filters the rows as you type", async () => {
+    render(<TradesPage />);
+    expect(screen.getByRole("columnheader", { name: "Grade" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Rules" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "A" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Followed rules" })).toBeInTheDocument();
+
+    const search = screen.getByRole("searchbox", { name: "Search trades" });
+    fireEvent.change(search, { target: { value: "grade>B rules:yes" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add the missing buy" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "NVDA" })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "amd" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "NVDA" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Add the missing buy" })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "rules:no" } });
+    expect(await screen.findByText("No closed trades match these filters.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(await screen.findByRole("button", { name: "NVDA" })).toBeInTheDocument();
   });
 });
