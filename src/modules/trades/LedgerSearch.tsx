@@ -8,8 +8,9 @@ const HINTS: [string, string][] = [
   ["date:11/05/2026-12/09/2026", "Close date, or one day"],
   ["pl:>20%  pl:<-50", "P/L percent or amount"],
   ["held:>30", "Days held"],
-  ["tag:  account:  ticker:", "Tag, account or symbol"],
+  ["tag:  account:  ticker:  setup:", "Tag, account, symbol or setup"],
   ["type:option  status:win", "stock, option, call, put; win, loss, open"],
+  ["taken:no  missed:skipped  missed:gut", "Trades not taken (Not taken tab)"],
 ];
 
 export function LedgerSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {

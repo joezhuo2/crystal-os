@@ -51,6 +51,9 @@ export interface Dividend {
 
 export type TradeGrade = "A" | "B" | "C" | "D" | "F";
 
+export type TradeEventDay = "cpi" | "fomc" | "earnings" | "other";
+export type HoldingStyle = "trade" | "investment";
+
 export interface TradeJournal {
   thesis?: string;
   target?: number;
@@ -59,6 +62,31 @@ export interface TradeJournal {
   followedRules?: boolean;
   grade?: TradeGrade;
   tags: string[];
+  plannedEntry?: number;
+  mae?: number;
+  mfe?: number;
+  eventDay?: TradeEventDay;
+  setup?: string;
+  style?: HoldingStyle;
+  updatedAt: string;
+}
+
+export type MissedKind = "skipped" | "gut";
+
+export interface MissedTrade {
+  id: string;
+  taken: false;
+  kind: MissedKind;
+  account?: string;
+  symbol: string;
+  side: "buy" | "sell";
+  quantity: number;
+  entryPrice: number;
+  exitPrice?: number;
+  currency: TradeCurrency;
+  enteredAt: string;
+  exitedAt?: string;
+  journal: Omit<TradeJournal, "updatedAt">;
   updatedAt: string;
 }
 
@@ -67,6 +95,8 @@ export interface TradesData {
   fx: FxConversion[];
   dividends: Dividend[];
   journal: Record<string, TradeJournal>;
+  missed: MissedTrade[];
+  sectors: Record<string, string>;
   lastSync: string | null;
   syncing?: boolean;
   errors: { account: string; message: string }[];

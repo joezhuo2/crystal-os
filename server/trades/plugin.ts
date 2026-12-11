@@ -9,7 +9,7 @@ import { createMailStore } from "../mail/store";
 import type { FetchedMessage, MailConfig, StoredAccount } from "../mail/types";
 import { parseTradesCsv, parseWealthsimpleEmail } from "./parse";
 import { createTradesStore, toTradesData } from "./store";
-import type { Dividend, FxConversion, TradeEvent, TradeGrade, TradeJournal, TradesData } from "./types";
+import type { Dividend, FxConversion, HoldingStyle, MissedKind, MissedTrade, TradeEvent, TradeEventDay, TradeGrade, TradeJournal, TradesData } from "./types";
 
 const ROUTE_PREFIX = "/api/trades";
 const GMAIL_QUERY = 'from:wealthsimple.com subject:("your order has" OR "your funds have been converted" OR dividend)';
@@ -23,6 +23,11 @@ const MAX_CSV_BODY_BYTES = 5 * 1024 * 1024;
 
 const STATUSES = ["filled", "partial", "cancelled", "expired", "rejected"];
 const GRADES = ["A", "B", "C", "D", "F"];
+const EVENT_DAYS = ["cpi", "fomc", "earnings", "other"];
+const STYLES = ["trade", "investment"];
+const MISSED_KINDS = ["skipped", "gut"];
+const MAX_MISSED = 2000;
+const MAX_SECTOR = 60;
 
 type NewEvent = Omit<TradeEvent, "id" | "source">;
 
@@ -134,7 +139,53 @@ function validateJournal(raw: unknown): Omit<TradeJournal, "updatedAt"> {
   }
   const grade = oneOf<TradeGrade>(b.grade, "grade", GRADES, false);
   if (grade) journal.grade = grade;
+  const plannedEntry = num(b.plannedEntry, "plannedEntry", false);
+  if (plannedEntry !== undefined) journal.plannedEntry = plannedEntry;
+  const mae = num(b.mae, "mae", false);
+  if (mae !== undefined) journal.mae = mae;
+  const mfe = num(b.mfe, "mfe", false);
+  if (mfe !== undefined) journal.mfe = mfe;
+  const eventDay = oneOf<TradeEventDay>(b.eventDay, "eventDay", EVENT_DAYS, false);
+  if (eventDay) journal.eventDay = eventDay;
+  const setup = text(b.setup, "setup", false, MAX_TAG_LENGTH)?.trim();
+  if (setup) journal.setup = setup;
+  const style = oneOf<HoldingStyle>(b.style, "style", STYLES, false);
+  if (style) journal.style = style;
   return journal;
+}
+
+function day(value: unknown, name: string, required: boolean): string | undefined {
+  const raw = text(value, name, required, 64);
+  if (raw === undefined) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(`${raw}T12:00:00Z`))) throw new TradesError(`${name} must be YYYY-MM-DD`);
+  return raw;
+}
+
+function validateMissed(raw: unknown): Omit<MissedTrade, "id" | "updatedAt"> {
+  const b = asObject(raw, "Body");
+  const symbol = (text(b.symbol, "symbol", true, 20) as string).trim().toUpperCase();
+  if (!symbol) throw new TradesError("symbol is required");
+  const missed: Omit<MissedTrade, "id" | "updatedAt"> = {
+    taken: false,
+    kind: oneOf<MissedKind>(b.kind, "kind", MISSED_KINDS, true) as MissedKind,
+    symbol,
+    side: oneOf<"buy" | "sell">(b.side, "side", ["buy", "sell"], true) as "buy" | "sell",
+    quantity: num(b.quantity, "quantity", true, true) as number,
+    entryPrice: num(b.entryPrice, "entryPrice", true, true) as number,
+    currency: oneOf<"USD" | "CAD">(b.currency, "currency", ["USD", "CAD"], true) as "USD" | "CAD",
+    enteredAt: day(b.enteredAt, "enteredAt", true) as string,
+    journal: validateJournal(b.journal ?? { tags: [] }),
+  };
+  const account = text(b.account, "account", false, 100)?.trim();
+  if (account) missed.account = account;
+  const exitPrice = num(b.exitPrice, "exitPrice", false);
+  if (exitPrice !== undefined) missed.exitPrice = exitPrice;
+  const exitedAt = day(b.exitedAt, "exitedAt", false);
+  if (exitedAt !== undefined) {
+    if (exitedAt < missed.enteredAt) throw new TradesError("exitedAt must not be before enteredAt");
+    missed.exitedAt = exitedAt;
+  }
+  return missed;
 }
 
 export interface TradesMiddlewareOptions {
@@ -280,6 +331,44 @@ export function createTradesMiddleware(
           await store.update((s) => {
             if (empty) delete s.journal[id];
             else s.journal[id] = { ...journal, updatedAt: new Date().toISOString() };
+          });
+          sendJson(res, 200, await data());
+          return;
+        }
+
+        if (route === "/missed") {
+          if (method !== "POST") throw new TradesError("Use POST", 405);
+          const missed: MissedTrade = { ...validateMissed(await readJsonBody(req)), id: `missed:${randomUUID()}`, updatedAt: new Date().toISOString() };
+          await store.update((s) => {
+            if (s.missed.length >= MAX_MISSED) throw new TradesError(`At most ${MAX_MISSED} trades not taken`);
+            s.missed.push(missed);
+          });
+          sendJson(res, 200, await data());
+          return;
+        }
+
+        if (route.startsWith("/missed/")) {
+          const id = eventId(route, "/missed/");
+          if (method !== "PUT" && method !== "DELETE") throw new TradesError("Use PUT or DELETE", 405);
+          const edited = method === "PUT" ? validateMissed(await readJsonBody(req)) : null;
+          await store.update((s) => {
+            const index = s.missed.findIndex((m) => m.id === id);
+            if (index < 0) throw new TradesError("Unknown trade", 404);
+            if (edited) s.missed[index] = { ...edited, id, updatedAt: new Date().toISOString() };
+            else s.missed.splice(index, 1);
+          });
+          sendJson(res, 200, await data());
+          return;
+        }
+
+        if (route.startsWith("/sectors/")) {
+          const symbol = eventId(route, "/sectors/").trim().toUpperCase();
+          if (symbol.length > 20) throw new TradesError("Invalid symbol");
+          if (method !== "PUT") throw new TradesError("Use PUT", 405);
+          const sector = text(asObject(await readJsonBody(req), "Body").sector, "sector", false, MAX_SECTOR)?.trim();
+          await store.update((s) => {
+            if (sector) s.sectors[symbol] = sector;
+            else delete s.sectors[symbol];
           });
           sendJson(res, 200, await data());
           return;

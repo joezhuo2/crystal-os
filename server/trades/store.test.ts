@@ -29,7 +29,7 @@ const event = (id: string, time: string): TradeEvent => ({
 describe("trades store", () => {
   it("starts empty and round-trips updates", async () => {
     const store = createTradesStore(dir);
-    expect(await store.read()).toEqual({ known: {}, events: [], fx: [], dividends: [], edits: {}, journal: {}, lastSync: null });
+    expect(await store.read()).toEqual({ known: {}, events: [], fx: [], dividends: [], edits: {}, journal: {}, missed: [], sectors: {}, lastSync: null });
 
     await store.update((s) => {
       s.events.push(event("a", "2026-10-01T00:00:00.000Z"));
@@ -72,6 +72,8 @@ describe("trades store", () => {
       dividends: [],
       edits: { b: edited, gone: null },
       journal: {},
+      missed: [],
+      sectors: {},
       lastSync: null,
     });
     expect(view.events.map((e) => [e.id, e.quantity])).toEqual([
@@ -79,5 +81,32 @@ describe("trades store", () => {
       ["b", 5],
       ["c", 1],
     ]);
+  });
+
+  it("reads files saved before trades not taken and sectors existed", async () => {
+    await writeFile(path.join(dir, "trades.json"), JSON.stringify({ events: [event("a", "2026-10-01T00:00:00.000Z")], journal: { a: { tags: [], updatedAt: "x" } }, sectors: ["bad"] }));
+    const state = await createTradesStore(dir).read();
+    expect(state.missed).toEqual([]);
+    expect(state.sectors).toEqual({});
+    expect(state.journal).toEqual({ a: { tags: [], updatedAt: "x" } });
+    expect(toTradesData(state)).toMatchObject({ missed: [], sectors: {} });
+  });
+
+  it("sorts trades not taken by entry date", () => {
+    const missed = (id: string, enteredAt: string) => ({
+      id,
+      taken: false as const,
+      kind: "gut" as const,
+      symbol: "AAA",
+      side: "buy" as const,
+      quantity: 1,
+      entryPrice: 1,
+      currency: "USD" as const,
+      enteredAt,
+      journal: { tags: [] },
+      updatedAt: enteredAt,
+    });
+    const view = toTradesData({ known: {}, events: [], fx: [], dividends: [], edits: {}, journal: {}, missed: [missed("b", "2026-10-02"), missed("a", "2026-10-01")], sectors: {}, lastSync: null });
+    expect(view.missed.map((m) => m.id)).toEqual(["a", "b"]);
   });
 });

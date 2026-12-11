@@ -190,20 +190,24 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 ```
 +----------------------------------------------+
 | StatsStrip | PillTabs (sections/periods)     |
-| Closed / Open / Orders / Tags / FX / Dividends / ACB tables |
+| Closed / Open / Not taken / Stats / Orders / Tags / FX / Dividends / ACB tables |
 +----------------------------------------------+
- TradeDialog, PositionDialog, ContributionRoom
+ TradeDialog, PositionDialog, MissedTradeDialog, ContributionRoom
 ```
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
 | Page, tabs, stats | Layout | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
 | Tables | Closed, open, orders, tags, FX | `src/modules/trades/TradesPage.tsx` | `ClosedTable`, `OpenTable`, `OrdersTable`, `TagsTable`, `FxTable` |
+| Not taken tab | Paper trades skipped or passed on, "Not taken" badge, add/edit/delete | `src/modules/trades/MissedTrades.tsx` | `MissedTrades`, `MissedTradeDialog`, `NotTakenBadge` |
+| Stats tab | R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
 | Dividends, ACB | Tax sections | `src/modules/trades/LedgerSections.tsx` | `DividendsTable`, `AcbSection` |
 | Charts | Performance charts | `src/modules/trades/TradesCharts.tsx` | exports in file |
 | Search | Ledger search | `src/modules/trades/LedgerSearch.tsx` | file |
 | Dialogs | Add trade / position | `src/modules/trades/TradeDialog.tsx`, `src/modules/trades/PositionDialog.tsx` | `TradeDialog`, `PositionDialog` |
+| Journal editor | Plan, review, collapsible More (setup, style, event day, planned entry, MAE/MFE, sector) | `src/modules/trades/PositionDialog.tsx` | `JournalFields` |
 | Registered room | TFSA/RRSP room | `src/modules/trades/ContributionRoom.tsx` | file |
+| Settings | Show results in Dollars/R, account size | `src/components/views/SettingsPage.tsx` (section `ledger`), `src/modules/trades/AccountSizeInput.tsx` | `AccountSizeInput` |
 
 ## 9. The Atmosphere (weather)
 
@@ -321,7 +325,7 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 +-----------------+--------------------------------+
 ```
 
-Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, nebula, engine, notifications, orbit, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
+Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, nebula, engine, notifications, orbit, ledger, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|

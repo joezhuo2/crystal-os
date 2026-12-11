@@ -78,13 +78,13 @@ const manual = {
 
 describe("trades middleware", () => {
   it("requires a user on every route", async () => {
-    for (const [method, route] of [["GET", ""], ["POST", "/sync"], ["POST", "/events"], ["PUT", "/events/x"], ["DELETE", "/events/x"], ["PUT", "/journal/x"], ["POST", "/import"]]) {
+    for (const [method, route] of [["GET", ""], ["POST", "/sync"], ["POST", "/events"], ["PUT", "/events/x"], ["DELETE", "/events/x"], ["PUT", "/journal/x"], ["POST", "/missed"], ["PUT", "/missed/x"], ["DELETE", "/missed/x"], ["PUT", "/sectors/X"], ["POST", "/import"]]) {
       expect((await fetch(`${base}${route}`, { method })).status).toBe(401);
     }
   });
 
   it("starts empty and connected", async () => {
-    expect(await json(await call("GET", ""))).toEqual({ events: [], fx: [], dividends: [], journal: {}, lastSync: null, syncing: false, errors: [], connected: true });
+    expect(await json(await call("GET", ""))).toEqual({ events: [], fx: [], dividends: [], journal: {}, missed: [], sectors: {}, lastSync: null, syncing: false, errors: [], connected: true });
   });
 
   it("answers unknown routes and wrong methods", async () => {
@@ -182,6 +182,45 @@ describe("trades middleware", () => {
       expect((await call("PUT", `/journal/${key}`, bad)).status).toBe(400);
     }
     expect((await json(await call("PUT", `/journal/${key}`, { tags: [] }))).journal).toEqual({});
+  });
+
+  it("stores the extra journal fields and validates them", async () => {
+    const key = encodeURIComponent("manual:xyz");
+    const saved = await json(await call("PUT", `/journal/${key}`, { tags: [], plannedEntry: 10, mae: 9, mfe: 13, eventDay: "fomc", setup: " breakout ", style: "trade" }));
+    expect(saved.journal["manual:xyz"]).toMatchObject({ plannedEntry: 10, mae: 9, mfe: 13, eventDay: "fomc", setup: "breakout", style: "trade" });
+    for (const bad of [{ eventDay: "nfp" }, { style: "swing" }, { mae: -1 }, { mfe: "2" }, { setup: "x".repeat(41) }]) {
+      expect((await call("PUT", `/journal/${key}`, bad)).status).toBe(400);
+    }
+    await call("PUT", `/journal/${key}`, { tags: [] });
+  });
+
+  it("adds, edits and deletes a trade not taken without touching events or journal", async () => {
+    const before = await json(await call("GET", ""));
+    const body = { kind: "skipped", symbol: " spy ", side: "buy", quantity: 10, entryPrice: 500, exitPrice: 510, currency: "USD", enteredAt: "2026-10-01", exitedAt: "2026-10-03", journal: { thesis: "valid breakout", stop: 495, followedRules: true, tags: ["a"] } };
+    const added = await json(await call("POST", "/missed", body));
+    expect(added.missed).toHaveLength(1);
+    const [missed] = added.missed;
+    expect(missed).toMatchObject({ taken: false, kind: "skipped", symbol: "SPY", entryPrice: 500, exitPrice: 510, journal: { thesis: "valid breakout", stop: 495, tags: ["a"] } });
+    expect(missed.id).toMatch(/^missed:/);
+    expect(added.events).toEqual(before.events);
+    expect(added.journal).toEqual(before.journal);
+
+    const edited = await json(await call("PUT", `/missed/${encodeURIComponent(missed.id)}`, { ...body, kind: "gut", exitPrice: undefined, exitedAt: undefined }));
+    expect(edited.missed[0]).toMatchObject({ id: missed.id, kind: "gut" });
+    expect(edited.missed[0]).not.toHaveProperty("exitPrice");
+
+    for (const bad of [{ ...body, kind: "maybe" }, { ...body, quantity: 0 }, { ...body, entryPrice: "1" }, { ...body, enteredAt: "10/01/2026" }, { ...body, exitedAt: "2026-09-01" }, { ...body, journal: { grade: "Z" } }, { ...body, symbol: "" }]) {
+      expect((await call("POST", "/missed", bad)).status).toBe(400);
+    }
+    expect((await call("PUT", "/missed/missing", body)).status).toBe(404);
+    expect((await json(await call("DELETE", `/missed/${encodeURIComponent(missed.id)}`))).missed).toEqual([]);
+  });
+
+  it("stores and clears a sector per symbol", async () => {
+    expect((await json(await call("PUT", "/sectors/nvda", { sector: " Semiconductors " }))).sectors).toEqual({ NVDA: "Semiconductors" });
+    expect((await call("PUT", "/sectors/NVDA", { sector: 3 })).status).toBe(400);
+    expect((await call("POST", "/sectors/NVDA", { sector: "x" })).status).toBe(405);
+    expect((await json(await call("PUT", "/sectors/NVDA", { sector: "" }))).sectors).toEqual({});
   });
 
   it("imports a CSV once and counts skipped rows", async () => {

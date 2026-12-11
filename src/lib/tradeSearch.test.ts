@@ -146,6 +146,24 @@ describe("tradeMatcher", () => {
     expect(hit("held:<=4d", p)).toBe(true);
   });
 
+  it("tells trades not taken apart and filters on setup", () => {
+    const skipped = pos({ notTaken: "skipped" });
+    const gut = pos({ notTaken: "gut" });
+    expect(hit("taken:no", skipped)).toBe(true);
+    expect(hit("taken:no", p)).toBe(false);
+    expect(hit("taken:yes", p)).toBe(true);
+    expect(hit("taken:yes", gut)).toBe(false);
+    expect(hit("missed:gut", gut)).toBe(true);
+    expect(hit("missed:gut", skipped)).toBe(false);
+    expect(hit("missed:skipped", skipped)).toBe(true);
+    expect(hit("missed:any", gut)).toBe(true);
+    expect(hit("missed", skipped)).toBe(true);
+    expect(hit("missed", p)).toBe(false);
+    expect(hit("setup:break", p, journal({ setup: "Breakout" }))).toBe(true);
+    expect(hit("setup:break", p, journal({ setup: "Pullback" }))).toBe(false);
+    expect(hit("breakout", p, journal({ setup: "Breakout" }))).toBe(true);
+  });
+
   it("mixes tokens with plain words", () => {
     const j = journal({ grade: "A", followedRules: true, thesis: "earnings gap" });
     expect(hit("aapl grade>B rules:yes gap", p, j)).toBe(true);
