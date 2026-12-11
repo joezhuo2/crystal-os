@@ -38,6 +38,12 @@
     --glass-border: 0 0% 100%;
     --glow-indigo: 239 84% 67%;
     --glow-emerald: 160 84% 39%;
+    --glass-shadow: 0 0% 0%;
+    --backdrop-black: 0 0% 0%;
+    --mesh-mid: 224 47% 14%;
+    --mesh-deep: 230 40% 12%;
+    --scrollbar: 217 33% 24%;
+    --scrollbar-thumb: 217 33% 30%;
 
     --sidebar-background: 222 47% 9%;
     --sidebar-foreground: 210 40% 85%;
@@ -220,6 +226,12 @@
     --sidebar-border: 0 0% 16%;
     --sidebar-ring: 0 0% 80%;
     --so-accent: #fafafa;
+    --mono-50: 0 0% 98%;
+    --mono-200: 0 0% 89.8%;
+    --mono-300: 0 0% 83.1%;
+    --mono-400: 0 0% 63.9%;
+    --mono-950: 0 0% 3.9%;
+    --mono-surface: 0 0% 7%;
   }
 }
 
