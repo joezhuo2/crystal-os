@@ -13,7 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSaveSector, useSaveTradeJournal } from "@/hooks/useTrades";
 import { formatMoney, formatPct, instrumentLabel, type TradeEvent, type TradeGrade, type TradeJournal } from "@/lib/trades";
 import type { Position } from "@/lib/tradeLedger";
+import { tradeFeedbackInput } from "@/lib/ledgerAi";
 import { draftJournal, journalDraft, type JournalDraft } from "./journalDraft";
+import { TradeFeedback } from "./LedgerAi";
 import { EmailLink, FeedbackButton } from "./shared";
 import { dateTime, pnlClass, qtyLabel } from "./format";
 
@@ -242,21 +244,35 @@ function Journal({ position, journal, suggestions, setups, sector }: { position:
   const [sectorText, setSectorText] = useState(sector ?? "");
   const [saved, setSaved] = useState(false);
 
-  const submit = () => {
-    const fail = (err: Error) => toast.error("Could not save the journal", { description: err.message });
-    const done = () => {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 1800);
-    };
-    const next = sectorText.trim();
-    const sectorChanged = next !== (sector ?? "");
-    save.mutate(
-      { positionId: position.id, journal: draftJournal(draft) },
-      {
-        onSuccess: () => (sectorChanged ? saveSector.mutate({ symbol: position.symbol, sector: next }, { onSuccess: done, onError: fail }) : done()),
-        onError: fail,
-      },
-    );
+  const persist = (value: JournalDraft) =>
+    new Promise<boolean>((resolve) => {
+      const fail = (err: Error) => {
+        toast.error("Could not save the journal", { description: err.message });
+        resolve(false);
+      };
+      const done = () => {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 1800);
+        resolve(true);
+      };
+      const next = sectorText.trim();
+      const sectorChanged = next !== (sector ?? "");
+      save.mutate(
+        { positionId: position.id, journal: draftJournal(value) },
+        {
+          onSuccess: () => (sectorChanged ? saveSector.mutate({ symbol: position.symbol, sector: next }, { onSuccess: done, onError: fail }) : done()),
+          onError: fail,
+        },
+      );
+    });
+
+  const submit = () => void persist(draft);
+
+  const saveFeedback = async (text: string | null) => {
+    const feedback = { aiFeedback: text ?? undefined, aiFeedbackAt: text ? new Date().toISOString() : undefined };
+    const ok = await persist({ ...draft, ...feedback });
+    if (ok) setDraft((d) => ({ ...d, ...feedback }));
+    return ok;
   };
 
   return (
@@ -281,6 +297,7 @@ function Journal({ position, journal, suggestions, setups, sector }: { position:
           </div>
         }
       />
+      <TradeFeedback build={(ai) => tradeFeedbackInput(ai, position, draftJournal(draft))} saved={draft.aiFeedback} savedAt={draft.aiFeedbackAt} onSave={saveFeedback} />
       <div className="flex justify-end">
         <FeedbackButton type="submit" pending={save.isPending || saveSector.isPending} done={saved} doneLabel="Journal saved">
           Save journal

@@ -16,6 +16,7 @@ const GMAIL_QUERY = 'from:wealthsimple.com subject:("your order has" OR "your fu
 const SYNC_THROTTLE_MS = 60 * 1000;
 const GMAIL_CONCURRENCY = 2;
 const MAX_TEXT = 5000;
+const MAX_AI_FEEDBACK = 8000;
 const MAX_TAGS = 20;
 const MAX_TAG_LENGTH = 40;
 const MAX_CSV_CHARS = 4_000_000;
@@ -151,6 +152,16 @@ function validateJournal(raw: unknown): Omit<TradeJournal, "updatedAt"> {
   if (setup) journal.setup = setup;
   const style = oneOf<HoldingStyle>(b.style, "style", STYLES, false);
   if (style) journal.style = style;
+  const aiFeedback = text(b.aiFeedback, "aiFeedback", false, MAX_AI_FEEDBACK)?.trim();
+  if (aiFeedback) {
+    journal.aiFeedback = aiFeedback;
+    const at = text(b.aiFeedbackAt, "aiFeedbackAt", false, 64);
+    if (at !== undefined) {
+      const time = new Date(at);
+      if (Number.isNaN(time.getTime())) throw new TradesError("aiFeedbackAt must be a valid date");
+      journal.aiFeedbackAt = time.toISOString();
+    }
+  }
   return journal;
 }
 

@@ -20,11 +20,14 @@ import { NumberInput } from "@/components/ui/number-input";
 import { useDialogExit } from "@/hooks/useDialogExit";
 import { useAddMissedTrade, useDeleteMissedTrade, useUpdateMissedTrade } from "@/hooks/useTrades";
 import type { ResultUnit } from "@/lib/ledgerSettings";
-import { formatMoney, type MissedKind, type MissedTrade, type TradeCurrency } from "@/lib/trades";
+import type { AiProvider } from "@/lib/ai";
+import { missedFeedbackInput } from "@/lib/ledgerAi";
+import { formatMoney, type MissedKind, type MissedTrade, type MissedTradeInput, type TradeCurrency } from "@/lib/trades";
 import { missedPnl, missedR } from "@/lib/tradeStats";
 import { toLocalDateStr } from "@/lib/utils";
 import { JournalFields } from "./PositionDialog";
-import { MISSED_KIND_LABEL, draftJournal, journalDraft } from "./journalDraft";
+import { MISSED_KIND_LABEL, draftJournal, journalDraft, type JournalDraft } from "./journalDraft";
+import { TradeFeedback } from "./LedgerAi";
 import { DataTable, Empty, FeedbackButton, Td, Th } from "./shared";
 import { pnlClass, qtyLabel, rLabel, shortDate } from "./format";
 
@@ -68,17 +71,17 @@ function MissedTradeDialog({ trade, accounts, suggestions, setups, onClose }: { 
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const submit = () => {
+  const build = (draft: JournalDraft): MissedTradeInput | string => {
     const qty = Number(quantity);
     const entryN = Number(entry);
     const exitN = exit.trim() === "" ? undefined : Number(exit);
-    if (!symbol.trim()) return setError("Enter a symbol.");
-    if (!(qty > 0)) return setError("Quantity must be above zero.");
-    if (!(entryN > 0)) return setError("Enter the price you would have entered at.");
-    if (exitN !== undefined && !(exitN >= 0)) return setError("The exit price must be a number.");
-    if (!enteredAt) return setError("Pick the entry date.");
-    if (exitedAt && exitedAt < enteredAt) return setError("The exit date cannot be before the entry date.");
-    const body = {
+    if (!symbol.trim()) return "Enter a symbol.";
+    if (!(qty > 0)) return "Quantity must be above zero.";
+    if (!(entryN > 0)) return "Enter the price you would have entered at.";
+    if (exitN !== undefined && !(exitN >= 0)) return "The exit price must be a number.";
+    if (!enteredAt) return "Pick the entry date.";
+    if (exitedAt && exitedAt < enteredAt) return "The exit date cannot be before the entry date.";
+    return {
       taken: false as const,
       kind,
       symbol: symbol.trim().toUpperCase(),
@@ -90,8 +93,53 @@ function MissedTradeDialog({ trade, accounts, suggestions, setups, onClose }: { 
       account: account || undefined,
       enteredAt,
       exitedAt: exitN === undefined ? undefined : exitedAt || undefined,
-      journal: draftJournal(journal),
+      journal: draftJournal(draft),
     };
+  };
+
+  const feedbackInput = (ai: { provider: AiProvider; model: string }) => {
+    const body = build(journal);
+    if (typeof body === "string") {
+      setError(body);
+      return null;
+    }
+    setError(null);
+    return missedFeedbackInput(ai, { ...body, id: trade?.id ?? "draft", updatedAt: "" }, toLocalDateStr());
+  };
+
+  const saveFeedback = (text: string | null) => {
+    const feedback = { aiFeedback: text ?? undefined, aiFeedbackAt: text ? new Date().toISOString() : undefined };
+    const next = { ...journal, ...feedback };
+    if (!trade) {
+      setJournal(next);
+      return Promise.resolve(true);
+    }
+    const body = build(next);
+    if (typeof body === "string") {
+      setError(body);
+      return Promise.resolve(false);
+    }
+    return new Promise<boolean>((resolve) =>
+      update.mutate(
+        { ...body, id: trade.id },
+        {
+          onSuccess: () => {
+            setJournal((d) => ({ ...d, ...feedback }));
+            toast.success(text ? "AI feedback saved" : "AI feedback removed");
+            resolve(true);
+          },
+          onError: (err) => {
+            setError(err.message);
+            resolve(false);
+          },
+        },
+      ),
+    );
+  };
+
+  const submit = () => {
+    const body = build(journal);
+    if (typeof body === "string") return setError(body);
     const finish = () => {
       setDone(true);
       setTimeout(close, 800);
@@ -174,6 +222,7 @@ function MissedTradeDialog({ trade, accounts, suggestions, setups, onClose }: { 
             </Field>
           </div>
           <JournalFields value={journal} onChange={setJournal} suggestions={suggestions} setups={setups} execution={false} />
+          <TradeFeedback build={feedbackInput} saved={journal.aiFeedback} savedAt={journal.aiFeedbackAt} onSave={saveFeedback} saveLabel={trade ? "Save to journal" : "Keep with this trade"} />
           {error && (
             <p role="alert" className="text-xs text-destructive">
               {error}

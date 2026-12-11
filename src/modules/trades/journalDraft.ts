@@ -21,6 +21,8 @@ export interface JournalDraft {
   eventDay: "" | TradeEventDay;
   setup: string;
   style: "" | HoldingStyle;
+  aiFeedback?: string;
+  aiFeedbackAt?: string;
 }
 
 export const journalDraft = (j?: Omit<TradeJournal, "updatedAt">): JournalDraft => ({
@@ -38,6 +40,8 @@ export const journalDraft = (j?: Omit<TradeJournal, "updatedAt">): JournalDraft 
   eventDay: j?.eventDay ?? "",
   setup: j?.setup ?? "",
   style: j?.style ?? "",
+  aiFeedback: j?.aiFeedback,
+  aiFeedbackAt: j?.aiFeedbackAt,
 });
 
 export const draftJournal = (d: JournalDraft): Omit<TradeJournal, "updatedAt"> => ({
@@ -54,4 +58,6 @@ export const draftJournal = (d: JournalDraft): Omit<TradeJournal, "updatedAt"> =
   eventDay: d.eventDay || undefined,
   setup: text(d.setup),
   style: d.style || undefined,
+  aiFeedback: d.aiFeedback || undefined,
+  aiFeedbackAt: d.aiFeedback ? d.aiFeedbackAt : undefined,
 });
