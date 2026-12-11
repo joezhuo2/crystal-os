@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_LEDGER_SETTINGS, LEDGER_SETTINGS_KEY, ledgerSettings, parseLedgerSettings } from "./ledgerSettings";
+import { DEFAULT_LEDGER_SETTINGS, LEDGER_SETTINGS_KEY, ledgerAi, ledgerSettings, parseLedgerSettings } from "./ledgerSettings";
 
 beforeEach(() => {
   localStorage.clear();
@@ -16,8 +16,8 @@ describe("ledger settings", () => {
     ledgerSettings.setAccountSize(25_000);
     expect(ledgerSettings.setBenchmark(" qqq ")).toBe(true);
     ledgerSettings._reset();
-    expect(ledgerSettings.getState()).toEqual({ unit: "r", accountSize: 25_000, benchmark: "QQQ" });
-    expect(JSON.parse(localStorage.getItem(LEDGER_SETTINGS_KEY) ?? "null")).toEqual({ unit: "r", accountSize: 25_000, benchmark: "QQQ" });
+    expect(ledgerSettings.getState()).toEqual({ ...DEFAULT_LEDGER_SETTINGS, unit: "r", accountSize: 25_000, benchmark: "QQQ" });
+    expect(JSON.parse(localStorage.getItem(LEDGER_SETTINGS_KEY) ?? "null")).toEqual({ ...DEFAULT_LEDGER_SETTINGS, unit: "r", accountSize: 25_000, benchmark: "QQQ" });
   });
 
   it("refuses a bad benchmark and clears a non-positive account size", () => {
@@ -32,6 +32,19 @@ describe("ledger settings", () => {
     expect(parseLedgerSettings(null)).toEqual(DEFAULT_LEDGER_SETTINGS);
     expect(parseLedgerSettings("nope")).toEqual(DEFAULT_LEDGER_SETTINGS);
     expect(parseLedgerSettings(JSON.stringify({ unit: "euros", accountSize: "10", benchmark: "bad symbol" }))).toEqual(DEFAULT_LEDGER_SETTINGS);
-    expect(parseLedgerSettings(JSON.stringify({ unit: "r", accountSize: 5000, benchmark: "^gspc" }))).toEqual({ unit: "r", accountSize: 5000, benchmark: "^GSPC" });
+    expect(parseLedgerSettings(JSON.stringify({ unit: "r", accountSize: 5000, benchmark: "^gspc" }))).toEqual({ ...DEFAULT_LEDGER_SETTINGS, unit: "r", accountSize: 5000, benchmark: "^GSPC" });
+  });
+
+  it("keeps AI off by default and stores the Ledger provider and model", () => {
+    expect(ledgerAi()).toBeNull();
+    ledgerSettings.setAiProvider("claude");
+    ledgerSettings.setAiModel(" claude-haiku-5-5 ");
+    ledgerSettings._reset();
+    expect(ledgerAi()).toEqual({ provider: "claude", model: "claude-haiku-5-5" });
+    ledgerSettings.setAiModel("bad model!");
+    ledgerSettings.setAiProvider("none");
+    expect(ledgerAi()).toBeNull();
+    expect(ledgerSettings.getState().aiModel).toBe("");
+    expect(parseLedgerSettings(JSON.stringify({ aiProvider: "gpt" })).aiProvider).toBe("none");
   });
 });

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ThemedSelect } from "@/components/ui/field-controls";
 import { Input } from "@/components/ui/input";
 import { useSaveSector } from "@/hooks/useTrades";
+import { JOURNAL_TRADES, journalAnalysisInput } from "@/lib/ledgerAi";
 import { ledgerSettings, useLedgerSettings, type ResultUnit } from "@/lib/ledgerSettings";
 import { isDesktop } from "@/lib/platform";
 import { formatMoney, formatPct, type FxConversion, type MissedTrade, type TradeCurrency, type TradeEvent } from "@/lib/trades";
@@ -33,6 +34,7 @@ import {
 import { islandApi } from "@/modules/island/api";
 import { ChartFrame, LineAreaChart } from "../financials/FinanceCharts";
 import { MISSED_KIND_LABEL } from "./journalDraft";
+import { JournalAnalysis } from "./LedgerAi";
 import { DataTable, Td, Th } from "./shared";
 import { pnlClass, rLabel, shortDate } from "./format";
 
@@ -297,6 +299,8 @@ export function LedgerStats({
         />
         <span>{rows.length} closed {rows.length === 1 ? "trade" : "trades"} in view. R = P/L ÷ (|entry − stop| × quantity), from the journal stop.</span>
       </div>
+
+      <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Tile label="Expectancy (avg R per trade)" value={opt(s.r.expectancyR, rLabel)} tone={pnlClass(s.r.expectancyR ?? 0)} hint={`${opt(s.r.expectancyDollars, money)} per trade`} />
