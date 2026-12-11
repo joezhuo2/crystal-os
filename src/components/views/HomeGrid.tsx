@@ -214,7 +214,8 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
 
   const onPointerDown = (id: string) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    if ((e.target as HTMLElement).closest(NO_DRAG)) return;
+    const control = (e.target as HTMLElement).closest(NO_DRAG);
+    if (control && !control.hasAttribute("data-card-link")) return;
     const r = e.currentTarget.getBoundingClientRect();
     drag.current = {
       id,

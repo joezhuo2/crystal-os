@@ -75,6 +75,19 @@ describe("ObservatoryWidget", () => {
     expect(screen.queryByText("The value approached.")).toBeNull();
   });
 
+  it("opens the page from a real button, not from the nested ones", () => {
+    const onClick = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ObservatoryWidget onClick={onClick} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open The Observatory" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /review/i }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("offers Deep Sky when there are no courses", () => {
     summary.hasCourses = false;
     const onDeepSky = vi.fn();

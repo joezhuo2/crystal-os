@@ -384,7 +384,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Page enter fade | `src/lib/viewFade.ts` |
 | Global CSS, Tailwind layers, per-page roots (`home-root`, `orbit-root`, ...) | `src/index.css`, `src/lite.css` |
 | Theme tokens and themes | `src/theme.css`, `tailwind.config.ts`, `src/lib/themeSettings.ts` |
-| Shared UI primitives (shadcn + custom) | `src/components/ui/` (`button`, `dialog`, `alert-dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `slider`, `input`, `tooltip`, `glass-tooltip`, `toast`/`toaster`/`sonner`, `command`, `calendar`, `color-picker`, `field-controls`, `number-input`, `animated-number`, `dashboard-skeletons`) |
+| Shared UI primitives (shadcn + custom) | `src/components/ui/` (`button`, `dialog`, `alert-dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `slider`, `input`, `tooltip`, `glass-tooltip`, `toast`/`toaster`/`sonner`, `command`, `calendar`, `color-picker`, `field-controls`, `number-input`, `animated-number`, `dashboard-skeletons`, `modal-dialog`). Home cards open their page through `CardLink` (`src/components/views/CardLink.tsx`) |
 | App data context (tasks, transactions, categories) | `src/contexts/AppContext.tsx` |
 | Auth context | `src/contexts/AuthContext.tsx` |
 | UI state store (quick add open etc.) | `src/lib/appUi.ts` |

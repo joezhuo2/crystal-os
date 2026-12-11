@@ -48,6 +48,7 @@ import { splitByParent, subtaskProgress } from "@/lib/subtasks";
 import { SubtaskChip } from "@/modules/tasks/TaskSubtasks";
 import { ArcadeSpace, NebulaSpace, PortalSpace, TerminalSpace } from "./HomeSpaces";
 import HomeGrid, { type HomeWidget } from "./HomeGrid";
+import { CardLink } from "./CardLink";
 import OnboardingCard from "@/components/OnboardingCard";
 import { CapacityStrip } from "@/modules/tasks/CapacityBar";
 import { useOrbitReady, useOrbitTeaser } from "@/hooks/useOrbitReview";
@@ -94,8 +95,7 @@ function Clock({ onClick }: { onClick?: () => void }) {
     orbitStore.land(unseen.length > 0 ? null : "current");
     onClick?.();
   };
-  const openToday = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openToday = () => {
     orbitStore.land("today");
     onClick?.();
   };
@@ -105,7 +105,8 @@ function Clock({ onClick }: { onClick?: () => void }) {
       <span aria-hidden="true" className="home-backdrop-scene">
         {backdropUrl && <span className="home-backdrop-image" style={{ backgroundImage: `url("${backdropUrl}")`, opacity: backdropOpacity }} />}
       </span>
-      <div onClick={openOrbit} className="home-card-orbit h-full p-6 cursor-pointer group">
+      <div className="home-card-orbit relative h-full p-6 group">
+        <CardLink label="Open The Orbit" onClick={openOrbit} />
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="text-xs text-muted-foreground uppercase tracking-widest">{greeting}</p>
           <div className="flex items-center gap-1.5 min-w-0">
@@ -116,7 +117,7 @@ function Clock({ onClick }: { onClick?: () => void }) {
               </span>
             )}
             <GlassTip label="Log today's orbit" hint="Focus, mood, and a line to end the day" tone="orbit">
-              <button type="button" onClick={openToday} className="orbit-daily-button">
+              <button type="button" onClick={openToday} className="orbit-daily-button relative z-10">
                 <PenLine className="w-3 h-3" aria-hidden="true" />
                 Daily review
               </button>
@@ -213,7 +214,8 @@ function WeatherWidget({ onClick }: { onClick?: () => void }) {
         {snow && <span className="home-atmo-precip" data-kind="snow" />}
         {effects && weather.lightning && <span className="home-atmo-flash" />}
       </span>
-      <div className="home-card-atmosphere h-full p-6 flex items-center gap-4 cursor-pointer" onClick={onClick}>
+      <div className="home-card-atmosphere relative h-full p-6 flex items-center gap-4">
+        <CardLink label="Open Atmosphere" onClick={onClick} />
         <div className="p-3 rounded-xl bg-white/[0.08] shrink-0">
           <HomeWeatherIcon code={data.current.iconCode} className="w-8 h-8 text-primary" />
         </div>
@@ -251,8 +253,7 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
     limit: 4,
   });
 
-  const openQuickAdd = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openQuickAdd = () => {
     setQuickAddDraft("");
     setShowQuickAdd(true);
   };
@@ -262,7 +263,8 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
       <span aria-hidden="true" className="home-backdrop-scene">
         {backdropUrl && <span className="home-backdrop-image" style={{ backgroundImage: `url("${backdropUrl}")`, opacity: backdropOpacity }} />}
       </span>
-      <div onClick={onClick} className="home-card-archive h-full p-6 cursor-pointer group">
+      <div className="home-card-archive relative h-full p-6 group">
+        <CardLink label="Open The Archive" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
             <Gem className="w-3.5 h-3.5 home-archive-gem" />
@@ -272,7 +274,7 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
             <button
               onClick={openQuickAdd}
               aria-label="Quick add to vault"
-              className="p-1.5 rounded-lg text-purple-300 hover:bg-purple-500/15 transition-colors"
+              className="relative z-10 p-1.5 rounded-lg text-purple-300 hover:bg-purple-500/15 transition-colors"
             >
               <NotebookPen className="w-4 h-4" />
             </button>
@@ -291,12 +293,9 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
                 return (
                   <button
                     key={tag}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveTag(active ? null : tag);
-                    }}
+                    onClick={() => setActiveTag(active ? null : tag)}
                     data-active={active || undefined}
-                    className="obsidian-chip px-2 py-0.5 rounded-full text-[11px] transition-colors border"
+                    className="obsidian-chip relative z-10 px-2 py-0.5 rounded-full text-[11px] transition-colors border"
                   >
                     {tag}
                   </button>
@@ -311,12 +310,11 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
               {data.notes.map((note, i) => (
                 <m.button
                   key={note.path}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={() => {
                     setSelectedNotePath(note.path);
                     onClick?.();
                   }}
-                  className="w-full flex items-center gap-2 text-left group/note"
+                  className="relative z-10 w-full flex items-center gap-2 text-left group/note"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-purple-300/60 shrink-0" />
                   <span data-private className="text-sm truncate group-hover/note:text-primary transition-colors">
@@ -405,7 +403,8 @@ function TodayHorizon({ onClick }: { onClick?: () => void }) {
       <span aria-hidden="true" className="home-backdrop-scene">
         {backdropUrl && <span className="home-backdrop-image" style={{ backgroundImage: `url("${backdropUrl}")`, opacity: backdropOpacity }} />}
       </span>
-      <div onClick={onClick} className="home-card-horizon h-full p-6 cursor-pointer group">
+      <div className="home-card-horizon relative h-full p-6 group">
+        <CardLink label="Open The Horizon" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs text-muted-foreground uppercase tracking-widest">Today on the Horizon</p>
           <span className="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-primary">
@@ -530,8 +529,7 @@ function EngineWidget({ onClick }: { onClick?: () => void }) {
   const topRows = rows.slice(0, 3);
   const remaining = rows.length - topRows.length;
 
-  const openNewTask = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openNewTask = () => {
     setEditingTask(null);
     setShowTaskForm(true);
   };
@@ -541,14 +539,15 @@ function EngineWidget({ onClick }: { onClick?: () => void }) {
       <span aria-hidden="true" className="home-backdrop-scene">
         {backdropUrl && <span className="home-backdrop-image" style={{ backgroundImage: `url("${backdropUrl}")`, opacity: backdropOpacity }} />}
       </span>
-      <div onClick={onClick} className="home-card-engine h-full p-6 cursor-pointer group">
+      <div className="home-card-engine relative h-full p-6 group">
+        <CardLink label="Open The Engine" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs text-muted-foreground uppercase tracking-widest">The Engine</p>
           <GlassTip label="Add task" hint="New task in The Engine">
             <button
               onClick={openNewTask}
               aria-label="Add task"
-              className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
+              className="relative z-10 p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -588,12 +587,9 @@ function EngineWidget({ onClick }: { onClick?: () => void }) {
                   >
                     <GlassTip label="Complete task" tone="emerald" side="left">
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          completeTask(task);
-                        }}
+                        onClick={() => completeTask(task)}
                         aria-label="Complete task"
-                        className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 hover:border-accent hover:bg-accent/20 flex items-center justify-center shrink-0 transition-colors group/check"
+                        className="relative z-10 w-4 h-4 rounded-full border-2 border-muted-foreground/40 hover:border-accent hover:bg-accent/20 flex items-center justify-center shrink-0 transition-colors group/check"
                       >
                         <Check className="w-2.5 h-2.5 text-accent opacity-0 group-hover/check:opacity-100" />
                       </button>
@@ -656,7 +652,8 @@ function VaultSticker({ onClick }: { onClick?: () => void }) {
   const money = (n: number) => `$${Math.abs(n).toFixed(2)}`;
 
   return (
-    <div onClick={onClick} className="glass-card-hover glass-card-emerald p-6 cursor-pointer group">
+    <div className="glass-card-hover glass-card-emerald p-6 group">
+      <CardLink label="Open The Vault" onClick={onClick} />
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs uppercase tracking-widest text-accent">The Vault</p>
         <span className="p-1.5 rounded-lg" style={{ background: "hsl(160 84% 39% / 0.12)" }}>

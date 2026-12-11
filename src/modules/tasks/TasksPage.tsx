@@ -1,5 +1,4 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { modalMotion } from "@/lib/motion";
 import { useAppActions, useLoadError, useTaskCategories, useTasks, type Task, type Priority } from "@/contexts/AppContext";
 import { appUi } from "@/lib/appUi";
 import { m, AnimatePresence } from "framer-motion";
@@ -16,9 +15,10 @@ import {
   type RepeatRule,
 } from "@/lib/utils";
 import { DateField, ThemedSelect, TimeField } from "@/components/ui/field-controls";
+import { DialogTitle } from "@/components/ui/dialog";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { NumberInput } from "@/components/ui/number-input";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useAppActivity } from "@/lib/appActivity";
 import { withStartTime } from "@/lib/autoEndTime";
 import {
@@ -698,28 +698,15 @@ export function TaskForm({ onClose, editingTask }: { onClose: () => void; editin
     }
     onClose();
   };
-  useEscapeKey(onClose);
 
   return (
-    <m.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      {/* Modal */}
-      <m.div
-        {...modalMotion}
-        className="glass-card p-6 space-y-4 w-full max-w-md relative z-10 max-h-[calc(100vh-2rem)] overflow-y-auto"
-      >
+    <ModalDialog onClose={onClose} className="p-6 space-y-4 max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <p className="text-lg font-semibold">{editingTask ? "Edit Task" : "New Task"}</p>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
+          <DialogTitle className="text-lg tracking-normal">{editingTask ? "Edit Task" : "New Task"}</DialogTitle>
+          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
         <input
-          autoFocus
+          data-autofocus
           value={form.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           placeholder="Task name..."
@@ -845,8 +832,7 @@ export function TaskForm({ onClose, editingTask }: { onClose: () => void; editin
         <button onClick={submit} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg py-2.5 text-sm font-medium transition-colors">
           {editingTask ? "Save Changes" : "Add Task"}
         </button>
-      </m.div>
-    </m.div>
+    </ModalDialog>
   );
 }
 

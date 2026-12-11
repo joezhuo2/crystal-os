@@ -11,6 +11,7 @@ import { ChevronRight, Gamepad2, Orbit, Sparkles } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppIcon } from "@/components/portal/PortalNavbar";import { GlassTip } from "@/components/ui/glass-tooltip";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { CardLink } from "./CardLink";
 import { useHarness } from "@/hooks/useHarness";
 import { usePortal } from "@/hooks/usePortal";
 import { harnessNative } from "@/lib/harness/native";
@@ -51,7 +52,8 @@ export function NebulaSpace({ onClick }: { onClick?: () => void }) {
 
   return (
     <div className="home-space home-space-nebula" data-stars={theme.stars.enabled || undefined} style={style}>
-      <div onClick={onClick} className="home-card-nebula h-full p-6 cursor-pointer group">
+      <div className="home-card-nebula relative h-full p-6 group">
+        <CardLink label="Open The Nebula" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Nebula</p>
           <Sparkles className="w-4 h-4 home-nebula-icon" />
@@ -104,8 +106,7 @@ export function PortalSpace({ onClick }: { onClick?: () => void }) {
   const { url: backdropUrl, opacity: backdropOpacity } = useImageBackdrop("portal", "card");
   const shown = apps.slice(0, 6);
 
-  const openApp = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const openApp = (id: string) => {
     portal.setActive(id);
     onClick?.();
   };
@@ -115,7 +116,8 @@ export function PortalSpace({ onClick }: { onClick?: () => void }) {
       <span aria-hidden="true" className="home-backdrop-scene">
         {backdropUrl && <span className="home-backdrop-image" style={{ backgroundImage: `url("${backdropUrl}")`, opacity: backdropOpacity }} />}
       </span>
-      <div onClick={onClick} className="home-card-portal h-full p-6 cursor-pointer group">
+      <div className="home-card-portal relative h-full p-6 group">
+        <CardLink label="Open The Portal" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Portal</p>
           <Orbit className="w-4 h-4 portal-accent portal-orbit-icon" />
@@ -142,7 +144,7 @@ export function PortalSpace({ onClick }: { onClick?: () => void }) {
                     hint="Open in the Portal"
                     tone="portal"
                   >
-                    <button onClick={(e) => openApp(e, app.id)} className="home-portal-app" aria-label={`Open ${app.name}`}>
+                    <button onClick={() => openApp(app.id)} className="home-portal-app z-10" aria-label={`Open ${app.name}`}>
                       <AppIcon app={app} size={18} />
                       {badge != null && (
                         <span className={`sidebar-badge ${badge === "dot" ? "sidebar-badge-dot" : ""}`}>
@@ -175,15 +177,15 @@ export function ArcadeSpace({ onClick }: { onClick?: () => void }) {
   const best = Math.max(0, ...games.map((g) => streak(results, g.id, today)));
   const shown = games.slice(0, 6);
 
-  const openGame = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const openGame = (id: string) => {
     fun.setActive(id);
     onClick?.();
   };
 
   return (
     <div className="home-space home-space-portal">
-      <div onClick={onClick} className="home-card-portal h-full p-6 cursor-pointer group">
+      <div className="home-card-portal relative h-full p-6 group">
+        <CardLink label="Open The Arcade" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Arcade</p>
           <Gamepad2 className="w-4 h-4 portal-accent" />
@@ -203,7 +205,7 @@ export function ArcadeSpace({ onClick }: { onClick?: () => void }) {
             <div className="flex flex-wrap gap-2">
               {shown.map((game) => (
                 <GlassTip key={game.id} label={game.name} hint="Play in the Arcade" tone="portal">
-                  <button onClick={(e) => openGame(e, game.id)} className="home-portal-app" aria-label={`Play ${game.name}`}>
+                  <button onClick={() => openGame(game.id)} className="home-portal-app z-10" aria-label={`Play ${game.name}`}>
                     <AppIcon app={game} size={18} />
                   </button>
                 </GlassTip>
@@ -235,7 +237,8 @@ export function TerminalSpace({ onClick }: { onClick?: () => void }) {
 
   return (
     <div className="home-space home-space-terminal">
-      <div onClick={onClick} className="home-card-terminal terminal-glitch-frame h-full p-6 cursor-pointer group terminal-font">
+      <div className="home-card-terminal terminal-glitch-frame relative h-full p-6 group terminal-font">
+        <CardLink label="Open Terminal" onClick={onClick} />
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs uppercase tracking-[0.2em] font-semibold">
             <span className="terminal-glitch-text" data-text="Terminal">Terminal</span>

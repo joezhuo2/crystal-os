@@ -3,6 +3,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { CalendarClock, FileUp, Flame, GraduationCap, Telescope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { CardLink } from "@/components/views/CardLink";
 import { useAppActivity } from "@/lib/appActivity";
 import { isDesktop } from "@/lib/platform";
 import { DEEP_SKY_COURSE } from "./deepsky/deepsky";
@@ -48,7 +49,6 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
   return (
     <>
     <div
-      onClick={onClick}
       data-testid="observatory-widget"
       onDragEnter={(e) => {
         if (!desktop || !hasFiles(e)) return;
@@ -63,8 +63,9 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
         leave();
         void handle([...e.dataTransfer.files]);
       }}
-      className={`glass-card-hover p-6 cursor-pointer group h-full relative ${over ? "ring-2 ring-primary/70 border-primary/60" : ""}`}
+      className={`glass-card-hover p-6 group h-full relative ${over ? "ring-2 ring-primary/70 border-primary/60" : ""}`}
     >
+      <CardLink label="Open The Observatory" onClick={onClick} />
       {over && (
         <div data-testid="observatory-widget-drop" className={`pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-[inherit] bg-background/70 ${still ? "" : "backdrop-blur-sm"}`}>
           <FileUp className="h-6 w-6 text-primary" aria-hidden />
@@ -83,10 +84,8 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
           <Button
             size="sm"
             variant="outline"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDeepSky?.();
-            }}
+            className="relative z-10"
+            onClick={onDeepSky}
           >
             Deep Sky
           </Button>
@@ -110,11 +109,8 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
               All caught up{s.exam ? `. Get ahead on ${s.exam.code} before its ${s.exam.name}.` : "."}{" "}
               <button
                 type="button"
-                className="text-primary underline-offset-2 hover:underline"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeepSky?.();
-                }}
+                className="relative z-10 text-primary underline-offset-2 hover:underline"
+                onClick={onDeepSky}
               >
                 Deep Sky
               </button>
@@ -137,9 +133,8 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
             <Button
               size="sm"
               variant="outline"
-              className="mt-1"
-              onClick={(e) => {
-                e.stopPropagation();
+              className="relative z-10 mt-1"
+              onClick={() => {
                 setReviewSky(s.due === 0);
                 setReviewing(true);
               }}

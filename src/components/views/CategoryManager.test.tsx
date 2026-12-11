@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const updateFinancialCategory = vi.fn();
 
@@ -15,7 +15,7 @@ vi.mock("@/contexts/AppContext", () => ({
   useFinancialCategories: () => [{ id: "f1", name: "Dining", color: "#445566", budget: 200 }],
 }));
 
-const { default: CategoryManager } = await import("./CategoryManager");
+const { default: CategoryManager, CategoryManagerButton } = await import("./CategoryManager");
 
 beforeEach(() => updateFinancialCategory.mockClear());
 
@@ -34,6 +34,22 @@ describe("CategoryManager", () => {
     fireEvent.change(budget, { target: { value: "" } });
     fireEvent.blur(budget);
     expect(updateFinancialCategory).toHaveBeenCalledWith("f1", { budget: null });
+  });
+
+  it("is a labelled modal dialog that returns focus to its trigger", async () => {
+    render(<CategoryManagerButton mode="task" />);
+    const trigger = screen.getByRole("button", { name: "Categories" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole("dialog", { name: "Task Categories" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAccessibleDescription("Add or remove categories");
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("renders no budget inputs for task categories", () => {
