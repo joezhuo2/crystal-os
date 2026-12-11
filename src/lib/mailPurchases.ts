@@ -40,7 +40,7 @@ export function mailPurchases(items: MailItem[], known: ReadonlySet<string>): Ma
     if (amount === null || known.has(sourceId) || known.has(mailSourceId(item))) continue;
     const date = toLocalDateStr(new Date(item.receivedAt));
     const earlier = found.get(sourceId);
-    if (!earlier || date < earlier.date) found.set(sourceId, { sourceId, name: (item.from.trim() || item.subject.trim()).slice(0, 120), amount, date });
+    if (!earlier || date < earlier.date) found.set(sourceId, { sourceId, name: (detail(item, "Merchant") ?? (item.from.trim() || item.subject.trim())).slice(0, 120), amount, date });
   }
   return [...found.values()];
 }

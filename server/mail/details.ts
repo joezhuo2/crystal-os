@@ -5,6 +5,8 @@ const ID = String.raw`((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,33})`;
 const ORDER_NUMBER = new RegExp(String.raw`\border\s*(?:number|no\.?|id|confirmation)?\s*(?:is\s*)?[:#]?\s*#?\s*${ID}`, "i");
 const TRACKING = new RegExp(String.raw`\btracking\s*(?:number|no\.?|id|code)?\s*(?:is\s*)?[:#]?\s*#?\s*${ID}`, "i");
 const TOTAL = new RegExp(String.raw`\b(?:order |grand )?total\b[^\n\d$€£¥]{0,30}(${AMOUNT.source})`, "i");
+const CARD_AMOUNT = new RegExp(String.raw`\bamount\s*:\s*(${AMOUNT.source})`, "i");
+const CARD_MERCHANT = /\b(?:at|merchant)\s*:[ \t]*\n?[ \t]*([^\n]+)/i;
 const CARRIER = /\b(UPS|FedEx|USPS|DHL|Canada Post|Purolator|Amazon Logistics|OnTrac|Royal Mail|Australia Post)\b/i;
 const MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?`;
 const ARRIVING = new RegExp(
@@ -31,7 +33,10 @@ export function extractOrderDetails(subject: string, body: string): MailDetail[]
 
   add("Status", (STATUS.find(([, re]) => re.test(subject)) ?? STATUS.find(([, re]) => re.test(text)))?.[0]);
   add("Order number", ORDER_NUMBER.exec(text)?.[1]);
-  add("Total", TOTAL.exec(text)?.[1]);
+  const total = TOTAL.exec(text)?.[1];
+  const cardAmount = total ? undefined : CARD_AMOUNT.exec(text)?.[1];
+  add("Total", total ?? cardAmount);
+  if (cardAmount) add("Merchant", CARD_MERCHANT.exec(body)?.[1]?.split("|")[0]);
   add("Arriving", ARRIVING.exec(text)?.[1]);
   add("Carrier", CARRIER.exec(text)?.[1]);
   add("Tracking", TRACKING.exec(text)?.[1]);
