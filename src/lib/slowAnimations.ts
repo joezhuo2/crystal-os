@@ -2,7 +2,6 @@ import { appActivity } from "@/lib/appActivity";
 import { perfSettings } from "@/lib/perfSettings";
 
 const FPS: Record<string, number> = {
-  "portal-text": 12,
   "terminal-glitch-slice": 20,
   "terminal-glitch-echo": 20,
   "terminal-glitch-text-a": 20,

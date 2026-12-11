@@ -44,7 +44,7 @@ function SnoozeMenu({
   }
   return (
     <div role="menu" aria-label="Snooze until" className="w-56 py-1">
-      <p className="px-3 pt-1 pb-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">Snooze until</p>
+      <p className="px-3 pt-1 pb-1.5 text-[11px] uppercase tracking-widest text-muted-foreground">Snooze until</p>
       {snoozePresets(today).map((preset) => (
         <button key={preset.id} type="button" role="menuitem" onClick={() => onPick(preset.date)} className={ROW}>
           <span className="flex-1">{preset.label}</span>
@@ -169,7 +169,7 @@ export function SnoozeChip({ task, today }: { task: Task; today: string }) {
           aria-expanded={open}
           aria-label={`Change snooze of ${task.name}`}
           title="Change snooze"
-          className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center gap-0.5"
+          className="text-[11px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center gap-0.5"
         >
           {task.someday ? <InfinityIcon className="w-2.5 h-2.5" /> : <AlarmClock className="w-2.5 h-2.5" />}
           {snoozeLabel(task, today)}

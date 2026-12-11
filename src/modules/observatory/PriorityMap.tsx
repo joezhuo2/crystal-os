@@ -88,10 +88,10 @@ export function PriorityMap({ code, courseName, topics, initialOpen }: { code: s
               {t.title}
             </button>
             {t.objective && (
-              <span className="rounded-full border border-primary/40 text-primary px-2 text-[10px] uppercase tracking-wide">Objective</span>
+              <span className="rounded-full border border-primary/40 text-primary px-2 text-[11px] uppercase tracking-wide">Objective</span>
             )}
             {t.tutorial !== undefined && (
-              <span className="rounded-full border border-border px-2 text-[10px] uppercase tracking-wide text-muted-foreground">Tutorial {t.tutorial}</span>
+              <span className="rounded-full border border-border px-2 text-[11px] uppercase tracking-wide text-muted-foreground">Tutorial {t.tutorial}</span>
             )}
             <span className="text-xs text-muted-foreground">{[weeksLabel(t.weeks), t.pages && `pp. ${t.pages}`].filter(Boolean).join(" · ")}</span>
             <div className="ml-auto flex items-center gap-3">

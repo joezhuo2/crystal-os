@@ -115,7 +115,7 @@ const NoteRow = memo(function NoteRow({
         {note.tags.length > 0 ? note.tags.join(" · ") : "untagged"} — {date}
       </p>
       {note.matchContext && (
-        <p data-private={!active || undefined} className="text-[11px] text-muted-foreground/70 mt-1 line-clamp-2">
+        <p data-private={!active || undefined} className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
           {note.matchContext}
         </p>
       )}
@@ -254,7 +254,7 @@ function ConnectionGroup({
   return (
     <div>
       <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1.5">
-        {label} <span className="text-muted-foreground/60">{notes.length}</span>
+        {label} <span className="text-muted-foreground">{notes.length}</span>
       </p>
       <ul className="space-y-1">
         {notes.map((n) => (
@@ -296,7 +296,7 @@ function RelatedGroup({
   return (
     <div className="mt-4">
       <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1.5">
-        Shares a category <span className="text-muted-foreground/60">{related.length}</span>
+        Shares a category <span className="text-muted-foreground">{related.length}</span>
       </p>
       <ul className="grid gap-1 sm:grid-cols-2">
         {shown.map(({ note: n, shared }) => (
@@ -375,7 +375,7 @@ function QuickNotes({ label, items, onSelect }: { label: string; items: { path: 
   if (items.length === 0) return null;
   return (
     <div className="shrink-0">
-      <p className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-1">
         {items.map((item) => (
           <button key={item.path} data-private onClick={() => onSelect(item.path)} className="obsidian-tag max-w-full truncate rounded-full px-2 py-0.5 text-[11px]">
@@ -623,7 +623,7 @@ function VaultUnavailable({ error }: { error: Error }) {
             {copy ? copy.hint : error.message}
           </p>
           {copy && !setup && (
-            <p className="text-xs text-muted-foreground/70 mt-1 break-all">{error.message}</p>
+            <p className="text-xs text-muted-foreground mt-1 break-all">{error.message}</p>
           )}
 
           {desktop ? (
@@ -647,7 +647,7 @@ function VaultUnavailable({ error }: { error: Error }) {
               )}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground/70 mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               Set <code>OBSIDIAN_VAULT_PATH</code> in <code>.env.local</code> and restart
               the dev server.
             </p>
@@ -724,7 +724,7 @@ export default function ArchivePage() {
     <div className="flex items-center justify-between gap-4 mb-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">
-          <span className="obsidian-title">The Archive</span>
+          <span className="text-foreground">The Archive</span>
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">Your Obsidian vault</p>
       </div>

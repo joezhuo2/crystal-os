@@ -89,7 +89,7 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             OCR text, page {n}
             {(!ocr || ocr.confidence < UNCLEAR_BELOW) && (
-              <span className="rounded-full border border-amber-300/60 px-2 text-[10px] uppercase tracking-wide text-amber-300">Unclear</span>
+              <span className="rounded-full border border-amber-300/60 px-2 text-[11px] uppercase tracking-wide text-amber-300">Unclear</span>
             )}
           </p>
           <p className="whitespace-pre-wrap text-muted-foreground">{ocr ? ocr.text || "No text recognised." : "Reading…"}</p>

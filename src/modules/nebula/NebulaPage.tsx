@@ -78,7 +78,7 @@ export default function NebulaPage() {
       <header className="flex items-center gap-3 px-1">
         <Sparkles className="h-6 w-6 text-[var(--nebula-c)] drop-shadow-[0_0_8px_var(--nebula-c)]" />
         <div>
-          <h2 className="nebula-title text-2xl font-bold tracking-tight">The Nebula</h2>
+          <h2 className="text-foreground text-2xl font-bold tracking-tight">The Nebula</h2>
           <p className="text-sm text-white/55">A coding agent for your project folders</p>
         </div>
         <GlideEffect className="nebula-segmented ml-auto" role="group" aria-label="Nebula view">
@@ -122,7 +122,7 @@ export default function NebulaPage() {
               </>
             ) : (
               <div className="nebula-panel flex flex-1 flex-col items-center justify-center gap-3 text-center">
-                <p className="nebula-title text-xl font-semibold">{state.projects.length ? "Pick a chat" : "Start with a project"}</p>
+                <p className="text-foreground text-xl font-semibold">{state.projects.length ? "Pick a chat" : "Start with a project"}</p>
                 <p className="max-w-sm text-sm text-white/55">
                   {state.projects.length ? "Choose a chat on the left, or start a new one from a project." : "Point the agent at an existing folder or create a new one."}
                 </p>

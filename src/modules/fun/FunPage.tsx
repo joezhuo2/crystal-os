@@ -42,7 +42,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center px-3">
       <span className="text-sm font-semibold tabular-nums">{value}</span>
-      <span className="text-[10px] uppercase tracking-widest text-white/45">{label}</span>
+      <span className="text-[11px] uppercase tracking-widest text-white/60">{label}</span>
     </div>
   );
 }
@@ -223,7 +223,7 @@ export default function FunPage() {
         <Gamepad2 className="w-6 h-6 portal-accent" />
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-bold tracking-tight">
-            <span className="portal-gradient-text">The Arcade</span>
+            <span className="text-foreground">The Arcade</span>
           </h2>
           <p className="text-xs text-white/50 truncate">Daily games, streaks and scores.</p>
         </div>
@@ -271,11 +271,11 @@ export default function FunPage() {
               <GlassTip key={date} tone="portal" label={date} hint={result?.text || "Not played"}>
               <li
                 className={`flex h-9 w-9 flex-col items-center justify-center rounded-md border text-[11px] tabular-nums ${
-                  result ? "border-white/25 bg-white/10" : "border-white/10 text-white/35"
+                  result ? "border-white/25 bg-white/10" : "border-white/10 text-white/60"
                 }`}
               >
                 <span>{scoreLabel(result)}</span>
-                <span className="text-[8px] text-white/40">{date.slice(8)}</span>
+                <span className="text-[11px] text-white/60">{date.slice(8)}</span>
               </li>
               </GlassTip>
             ))}

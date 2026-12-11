@@ -94,7 +94,7 @@ function TopicRow({ topic, courses, mastery, canDraft, busy, onDraft, onMove }: 
           <span data-private>{topic.title}</span>
         </button>
         {unverified > 0 && (
-          <span className="rounded-full border border-primary/40 text-primary px-2 text-[10px] uppercase tracking-wide" title="Written by AI and not checked yet. Editing a card marks it checked.">
+          <span className="rounded-full border border-primary/40 text-primary px-2 text-[11px] uppercase tracking-wide" title="Written by AI and not checked yet. Editing a card marks it checked.">
             {unverified} unverified
           </span>
         )}

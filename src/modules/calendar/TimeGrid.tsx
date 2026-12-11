@@ -322,7 +322,7 @@ export default function TimeGrid({
               disabled={!onSelectDate}
               className="flex flex-col items-center py-1.5 rounded-lg enabled:hover:bg-secondary/50 transition-colors"
             >
-              <span className="text-[10px] text-muted-foreground uppercase tracking-widest">
+              <span className="text-[11px] text-muted-foreground uppercase tracking-widest">
                 {d.toLocaleDateString("en-US", { weekday: "short" })}
               </span>
               <span
@@ -340,7 +340,7 @@ export default function TimeGrid({
       {/* All-day strip */}
       {hasAllDay && (
         <div className="grid border-b border-white/5 pb-1 mb-1" style={{ gridTemplateColumns: columns }}>
-          <span className="text-[10px] text-muted-foreground self-center pr-2 text-right">all day</span>
+          <span className="text-[11px] text-muted-foreground self-center pr-2 text-right">all day</span>
           {days.map(({ date, allDay, allDayTasks }) => (
             <div
               key={date}
@@ -414,7 +414,7 @@ export default function TimeGrid({
             {HOURS.map((h) => (
               <span
                 key={h}
-                className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground"
+                className="absolute right-2 -translate-y-1/2 text-[11px] text-muted-foreground"
                 style={{ top: h * HOUR_PX }}
               >
                 {hourLabel(h)}

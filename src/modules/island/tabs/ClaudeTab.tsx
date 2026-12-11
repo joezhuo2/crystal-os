@@ -58,7 +58,7 @@ function SoundToggle() {
         onClick={() => setSettings({ ...settings, sounds: { ...settings.sounds, enabled: !on } })}
         className={cn(
           "inline-flex size-6 shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70",
-          on ? "text-white/70 hover:text-white" : "text-white/40",
+          on ? "text-white/70 hover:text-white" : "text-white/60",
         )}
       >
         <Icon className="size-3.5" aria-hidden />

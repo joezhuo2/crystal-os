@@ -67,7 +67,7 @@ export function NotePicker({ value, onChange }: { value: string | undefined; onC
         >
           <FileText className="w-3 h-3 shrink-0" />
           <span className="truncate">{note.title}</span>
-          <span className="ml-auto truncate text-muted-foreground/60">{note.path}</span>
+          <span className="ml-auto truncate text-muted-foreground">{note.path}</span>
         </button>
       ))}
     </div>

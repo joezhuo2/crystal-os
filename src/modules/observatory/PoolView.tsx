@@ -25,7 +25,7 @@ import { saveQuestion } from "./store";
 
 const UNSORTED = "__unsorted";
 
-const badge = "rounded-full border px-2 text-[10px] uppercase tracking-wide";
+const badge = "rounded-full border px-2 text-[11px] uppercase tracking-wide";
 
 function RegionImage({ doc, region }: { doc: PDFDocumentProxy; region: Region }) {
   const ref = useRef<HTMLDivElement>(null);

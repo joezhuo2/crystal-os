@@ -106,7 +106,7 @@ export function UpcomingCard({ onManage }: { onManage: () => void }) {
             <li key={r.id} className="flex items-center gap-3 text-sm">
               <span className="flex-1 min-w-0">
                 <span className="block truncate font-medium">{r.name}</span>
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-[11px] text-muted-foreground">
                   {INTERVALS.find((i) => i.value === r.interval)?.label} · {r.nextDate}
                 </span>
               </span>
@@ -119,7 +119,7 @@ export function UpcomingCard({ onManage }: { onManage: () => void }) {
             <li key={b.sourceId} className="flex items-center gap-2 text-sm">
               <span className="flex-1 min-w-0">
                 <span className="block truncate font-medium">{b.name}</span>
-                <span className="block text-[10px] text-muted-foreground">{dueLabel(b.dueDate, today)}</span>
+                <span className="block text-[11px] text-muted-foreground">{dueLabel(b.dueDate, today)}</span>
               </span>
               {b.amount !== null && (
                 <span data-private className="tabular-nums font-semibold">
@@ -159,7 +159,7 @@ export function UpcomingCard({ onManage }: { onManage: () => void }) {
               <li key={`card:${account.id}`} className="flex items-center gap-3 text-sm">
                 <span className="flex-1 min-w-0">
                   <span className="block truncate font-medium">{account.name}</span>
-                  <span className="block text-[10px] text-muted-foreground">
+                  <span className="block text-[11px] text-muted-foreground">
                     Card payment · {dueLabel(dueDate, today)}
                     {days > 1 && ` · in ${days} days`}
                   </span>
@@ -355,7 +355,7 @@ export function GoalsCard() {
             </div>
             <Meter label={`${g.name} progress`} value={p.ratio} max={1} color="hsl(160 84% 39%)" />
             {(g.deadline || p.perMonth !== null) && (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {g.deadline && `By ${g.deadline}`}
                 {g.deadline && p.perMonth !== null && " · "}
                 {p.perMonth !== null && (

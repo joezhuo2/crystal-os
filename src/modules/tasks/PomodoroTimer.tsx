@@ -107,7 +107,7 @@ export default function PomodoroTimer() {
               {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
             </span>
           )}
-          <span className="text-[10px] text-muted-foreground mt-1">{isBreak ? "Relax" : "Focus"}</span>
+          <span className="text-[11px] text-muted-foreground mt-1">{isBreak ? "Relax" : "Focus"}</span>
         </div>
       </div>
       <div className="flex gap-3 mt-4">

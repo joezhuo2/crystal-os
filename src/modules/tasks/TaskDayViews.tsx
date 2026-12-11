@@ -42,11 +42,11 @@ export function TodayView({ tasks, today, card }: { tasks: Task[]; today: string
               onClick={() => setPicked(d)}
               className={`glass-card-hover rounded-xl py-2 text-center transition-colors ${on ? "ring-1 ring-primary bg-primary/10" : ""}`}
             >
-              <span className="block text-[10px] uppercase tracking-widest text-muted-foreground">
+              <span className="block text-[11px] uppercase tracking-widest text-muted-foreground">
                 {d === today ? "Today" : weekdayOf(d)}
               </span>
               <span className="block text-sm font-semibold tabular-nums">{Number(d.slice(8))}</span>
-              <span className={`block text-[10px] tabular-nums ${count ? "text-primary" : "text-muted-foreground/50"}`}><AnimatedNumber value={count} /></span>
+              <span className={`block text-[11px] tabular-nums ${count ? "text-primary" : "text-muted-foreground"}`}><AnimatedNumber value={count} /></span>
             </button>
           );
         })}

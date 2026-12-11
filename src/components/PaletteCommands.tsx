@@ -74,7 +74,7 @@ export function TerminalCommands({ text, itemClass, onNavigate }: Props) {
           <p className="flex-1 min-w-0 text-sm font-medium truncate">
             [{s.id}] {shellName(s.shell)}
           </p>
-          <span className="text-xs text-muted-foreground/50">running shell</span>
+          <span className="text-xs text-muted-foreground">running shell</span>
         </CommandItem>
       ))}
     </CommandGroup>

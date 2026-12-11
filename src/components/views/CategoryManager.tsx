@@ -222,7 +222,7 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
                 placeholder="#6366f1"
                 className="flex-1 bg-secondary/50 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-1 focus:ring-primary/50 font-mono"
               />
-              <span className="text-[10px] text-muted-foreground shrink-0">Hex</span>
+              <span className="text-[11px] text-muted-foreground shrink-0">Hex</span>
             </div>
           </div>
           <button

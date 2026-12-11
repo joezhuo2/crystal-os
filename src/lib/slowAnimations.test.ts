@@ -17,7 +17,7 @@ describe("slow animations", () => {
   });
 
   it("pauses and steps only the listed running animations", () => {
-    const text = fake("portal-text", "running");
+    const text = fake("terminal-glitch-slice", "running");
     const ring = fake("star-border-rotate", "running");
     const ended = fake("terminal-glitch-echo", "finished");
     (document as { getAnimations?: unknown }).getAnimations = () => [text, ring, ended];
@@ -28,10 +28,10 @@ describe("slow animations", () => {
     expect(ring.pause).not.toHaveBeenCalled();
     expect(ended.currentTime).toBe(0);
 
-    tickSlowAnimations(1050);
+    tickSlowAnimations(1020);
     expect(text.currentTime).toBe(1000);
-    tickSlowAnimations(1100);
-    expect(text.currentTime).toBeCloseTo(1083.33, 1);
+    tickSlowAnimations(1060);
+    expect(text.currentTime).toBe(1050);
     expect(text.pause).toHaveBeenCalledOnce();
   });
 });

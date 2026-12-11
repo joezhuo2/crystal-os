@@ -111,7 +111,7 @@ export function AirQualityCard({ data }: { data: WeatherData }) {
             ({peakRisk.label.toLowerCase()}) around {hourOnly(peak.at)}
           </p>
         )}
-        <p className="mt-1 text-[10px] text-muted-foreground">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           {obs.stationName} station · {Math.round(obs.distanceKm)} km away · measured {clock(obs.observedAt)}
         </p>
       </>

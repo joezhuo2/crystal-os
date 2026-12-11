@@ -70,13 +70,13 @@ function BlockView({ chatId, block }: { chatId: string; block: Block }) {
         <Collapsible icon={icon} label={<span className="flex items-center gap-1.5"><Wrench className="h-3 w-3 text-white/40" />{block.title}</span>}>
           {block.input && (
             <>
-              <p className="mb-1 text-[10px] uppercase tracking-wider text-white/40">Input</p>
+              <p className="mb-1 text-[11px] uppercase tracking-wider text-white/60">Input</p>
               <Pre text={block.input} />
             </>
           )}
           {block.output && (
             <>
-              <p className="mb-1 mt-2 text-[10px] uppercase tracking-wider text-white/40">Output</p>
+              <p className="mb-1 mt-2 text-[11px] uppercase tracking-wider text-white/60">Output</p>
               <Pre text={block.output} />
             </>
           )}
@@ -119,7 +119,7 @@ function BlockView({ chatId, block }: { chatId: string; block: Block }) {
     }
     case "handoff":
       return (
-        <div className="flex items-center gap-3 py-1 text-[11px] uppercase tracking-wider text-white/40">
+        <div className="flex items-center gap-3 py-1 text-[11px] uppercase tracking-wider text-white/60">
           <span className="h-px flex-1 bg-white/10" />
           <ArrowRightLeft className="h-3 w-3" />
           {ENGINE_LABEL[block.from]} → {ENGINE_LABEL[block.to]}, context summarised
@@ -150,7 +150,7 @@ const MessageView = memo(function MessageView({ chatId, message }: { chatId: str
   }
   return (
     <div className="space-y-2">
-      <p className="flex items-center gap-2 text-[11px] text-white/45">
+      <p className="flex items-center gap-2 text-[11px] text-white/60">
         <span className="nebula-model-badge">{message.model ?? ENGINE_LABEL[message.engine ?? "dsh"]}</span>
         {message.engine && ENGINE_LABEL[message.engine]}
       </p>
@@ -230,7 +230,7 @@ export default function ChatView({ chat, messages, running, stopping, loaded, ba
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-white/40" />
         ) : messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="nebula-title text-2xl font-semibold">What are we building?</p>
+            <p className="text-foreground text-2xl font-semibold">What are we building?</p>
             <p className="max-w-sm text-sm text-white/50">
               The agent works inside this project folder. Use Plan mode to explore safely, or Manual to approve each change.
             </p>
@@ -299,7 +299,7 @@ export default function ChatView({ chat, messages, running, stopping, loaded, ba
             </Button>
           )}
         </div>
-        <p className="mt-1.5 px-1 text-[11px] text-white/35">
+        <p className="mt-1.5 px-1 text-[11px] text-white/60">
           {stopping ? "Stopping… press Stop again to force it" : "Enter to send · Shift+Enter for a new line · Esc to stop"}
         </p>
       </form>

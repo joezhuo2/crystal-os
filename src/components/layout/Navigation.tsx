@@ -128,7 +128,7 @@ const SidebarButton = memo(function SidebarButton({
       : mode === "portal" || mode === "nebula" || mode === "atmosphere" || mode === "obsidian" || mode === "horizon" || mode === "engine" || mode === "orbit" || mode === "observatory"
         ? active
           ? "text-white"
-          : "text-white/45 hover:text-white hover:bg-white/5"
+          : "text-white/60 hover:text-white hover:bg-white/5"
         : active
           ? "text-[color:var(--nav-active-fg,hsl(var(--primary-foreground)))]"
           : "text-muted-foreground hover:text-foreground";
@@ -251,28 +251,6 @@ export function SidebarNav({ activeTab, onTabChange }: SidebarNavProps) {
                       : mode === "home"
                         ? "sidebar-home"
                         : "";
-  const gradientClass =
-    mode === "portal"
-      ? "portal-gradient-text"
-      : mode === "nebula"
-        ? "nebula-title"
-        : mode === "atmosphere"
-          ? "atmosphere-title"
-          : mode === "obsidian"
-            ? "obsidian-title"
-            : mode === "horizon"
-              ? "horizon-title"
-              : mode === "engine"
-                ? "engine-title"
-                : mode === "orbit"
-                  ? "orbit-title"
-                  : mode === "observatory"
-                    ? "observatory-title"
-                    : mode === "settings"
-                      ? "settings-title"
-                      : mode === "home"
-                        ? "home-title"
-                        : "text-gradient-indigo";
 
   // The highlight is one element moved with a CSS transform, so the slide runs
   // on the compositor and stays smooth while the next page mounts.
@@ -346,7 +324,7 @@ export function SidebarNav({ activeTab, onTabChange }: SidebarNavProps) {
                 </h1>
               ) : (
                 <h1 className="text-xl font-bold tracking-tight">
-                  <span className={gradientClass}>Crystal</span>{" "}
+                  <span className="text-gradient-indigo">Crystal</span>{" "}
                   <span className="text-muted-foreground font-light">OS</span>
                 </h1>
               )}
@@ -359,7 +337,7 @@ export function SidebarNav({ activeTab, onTabChange }: SidebarNavProps) {
                 {terminal ? (
                   <span className="terminal-glitch-text" data-text="C">C</span>
                 ) : (
-                  <span className={gradientClass}>C</span>
+                  <span className="text-gradient-indigo">C</span>
                 )}
               </h1>
             </div>
@@ -385,7 +363,7 @@ export function BottomNav({ activeTab, onTabChange }: SidebarNavProps) {
           <button
             key={tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`relative flex flex-col items-center gap-0.5 py-2 px-2 text-[10px] font-medium transition-colors ${
+            className={`relative flex flex-col items-center gap-0.5 py-2 px-2 text-[11px] font-medium transition-colors ${
               isActive ? "text-primary" : "text-muted-foreground"
             }`}
           >

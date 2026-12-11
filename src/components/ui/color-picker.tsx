@@ -49,7 +49,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
           aria-label="Hex colour"
           className="orbit-textarea py-1.5 font-mono text-xs"
         />
-        <span className="text-[10px] text-muted-foreground shrink-0">Hex</span>
+        <span className="text-[11px] text-muted-foreground shrink-0">Hex</span>
       </div>
     </div>
   );

@@ -418,7 +418,7 @@ export default function PortalPage() {
         <Orbit className="w-6 h-6 portal-accent portal-orbit-icon" />
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-bold tracking-tight">
-            <span className="portal-gradient-text">The Portal</span>
+            <span className="text-foreground">The Portal</span>
           </h2>
           <p className="text-xs text-white/50 truncate">
             {!desktop

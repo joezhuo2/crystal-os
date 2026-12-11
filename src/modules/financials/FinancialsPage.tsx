@@ -383,7 +383,7 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
               <div className="w-2 h-2 rounded-full shrink-0" style={{ background: (cat ?? UNCATEGORISED).color }} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{tx.name}</p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {isTransfer ? `Transfer · ${accountName(tx.accountId) ?? "?"} → ${accountName(tx.toAccountId) ?? "?"}` : (cat?.name ?? UNCATEGORISED.name)} · {tx.date}
                   {!isTransfer && account && ` · ${account}`}
                 </p>

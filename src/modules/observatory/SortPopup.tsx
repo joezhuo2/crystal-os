@@ -66,7 +66,7 @@ export function SortPopup({
                 <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.color }} aria-hidden="true" />
                 <span className="font-semibold">{c.code}</span>
                 <span className="truncate text-muted-foreground">{c.name}</span>
-                {c.code === suggested && <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-primary">Suggested</span>}
+                {c.code === suggested && <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-primary">Suggested</span>}
               </button>
             </li>
           ))}

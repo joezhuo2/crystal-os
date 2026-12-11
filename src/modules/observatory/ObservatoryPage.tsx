@@ -207,7 +207,7 @@ export default function ObservatoryPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            <span className="observatory-title">The Observatory</span>
+            <span className="text-foreground">The Observatory</span>
           </h1>
         </div>
         {courses.length > 0 && <StudyHeader codes={courses.map((e) => e.course.code)} />}

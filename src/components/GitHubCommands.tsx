@@ -58,7 +58,7 @@ export function GitHubCommands({ list, itemClass, tasksOn, nebulaOn, onNavigate,
     return (
       <CommandGroup heading={label}>
         {(inbox.isLoading || inbox.error || !items.length) && (
-          <p role="status" className="px-3 py-3 text-sm text-muted-foreground/70">
+          <p role="status" className="px-3 py-3 text-sm text-muted-foreground">
             {inbox.isLoading ? "Asking GitHub…" : inbox.error ? `Could not reach GitHub: ${inbox.error instanceof Error ? inbox.error.message : String(inbox.error)}` : empty}
           </p>
         )}

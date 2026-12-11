@@ -87,7 +87,7 @@ function ScoreRow({
           onChange={(e) => onPatch({ max: e.target.value === "" ? undefined : Number(e.target.value) })}
         />
       </div>
-      {dropped && <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Dropped</span>}
+      {dropped && <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Dropped</span>}
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Switch aria-label={`${label} excused`} disabled={!score} checked={!!score?.excused} onCheckedChange={(v) => onPatch({ excused: v || undefined, ...(v && { missed: undefined }) })} />
         Excused
