@@ -1,25 +1,24 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useDialogExit } from "@/hooks/useDialogExit";
 import { toast } from "sonner";
-import { AlertTriangle, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ThemedSelect } from "@/components/ui/field-controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useSaveTradeJournal } from "@/hooks/useTrades";
+import { useSaveSector, useSaveTradeJournal } from "@/hooks/useTrades";
 import { formatMoney, formatPct, instrumentLabel, type TradeEvent, type TradeGrade, type TradeJournal } from "@/lib/trades";
 import type { Position } from "@/lib/tradeLedger";
+import { draftJournal, journalDraft, type JournalDraft } from "./journalDraft";
 import { EmailLink, FeedbackButton } from "./shared";
 import { dateTime, pnlClass, qtyLabel } from "./format";
 
 const GRADES: TradeGrade[] = ["A", "B", "C", "D", "F"];
 
-const numText = (n: number | undefined) => (n === undefined ? "" : String(n));
-const text = (s: string) => s.trim() || undefined;
-const optNum = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? undefined : Number(s));
 
 export function TagInput({ tags, onChange, suggestions }: { tags: string[]; onChange: (tags: string[]) => void; suggestions: string[] }) {
   const id = useId();
@@ -70,70 +69,91 @@ export function TagInput({ tags, onChange, suggestions }: { tags: string[]; onCh
   );
 }
 
-function Journal({ position, journal, suggestions }: { position: Position; journal?: TradeJournal; suggestions: string[] }) {
-  const id = useId();
-  const save = useSaveTradeJournal();
-  const [thesis, setThesis] = useState(journal?.thesis ?? "");
-  const [target, setTarget] = useState(numText(journal?.target));
-  const [stop, setStop] = useState(numText(journal?.stop));
-  const [review, setReview] = useState(journal?.review ?? "");
-  const [followed, setFollowed] = useState(journal?.followedRules ?? false);
-  const [followedSet, setFollowedSet] = useState(journal?.followedRules !== undefined);
-  const [grade, setGrade] = useState<TradeGrade | undefined>(journal?.grade);
-  const [tags, setTags] = useState(journal?.tags ?? []);
-  const [saved, setSaved] = useState(false);
+function SuggestInput({ id, value, onChange, suggestions, placeholder, maxLength }: { id: string; value: string; onChange: (v: string) => void; suggestions: string[]; placeholder?: string; maxLength: number }) {
+  const q = value.trim().toLowerCase();
+  const matches = suggestions.filter((s) => s.toLowerCase() !== q && s.toLowerCase().includes(q)).slice(0, 6);
+  return (
+    <div className="space-y-1.5">
+      <Input id={id} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      {matches.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Suggestions">
+          {matches.map((s) => (
+            <button key={s} type="button" onClick={() => onChange(s)} className="rounded-full border border-border/60 px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:border-primary/60 transition-colors">
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-  const submit = () =>
-    save.mutate(
-      {
-        positionId: position.id,
-        journal: {
-          thesis: text(thesis),
-          target: optNum(target),
-          stop: optNum(stop),
-          review: text(review),
-          followedRules: followedSet ? followed : undefined,
-          grade,
-          tags,
-        },
-      },
-      {
-        onSuccess: () => {
-          setSaved(true);
-          setTimeout(() => setSaved(false), 1800);
-        },
-        onError: (err) => toast.error("Could not save the journal", { description: err.message }),
-      },
-    );
+const EVENT_OPTIONS = [
+  { value: "", label: "Normal day" },
+  { value: "cpi", label: "CPI" },
+  { value: "fomc", label: "FOMC" },
+  { value: "earnings", label: "Earnings" },
+  { value: "other", label: "Other event" },
+];
+
+const STYLE_OPTIONS = [
+  { value: "", label: "Not set" },
+  { value: "trade", label: "Short-term trade" },
+  { value: "investment", label: "Long-term investment" },
+];
+
+function NumField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </Label>
+      <NumberInput id={id} step="any" min="0" value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+export function JournalFields({
+  value: d,
+  onChange,
+  suggestions,
+  setups,
+  execution = true,
+  extra,
+}: {
+  value: JournalDraft;
+  onChange: (d: JournalDraft) => void;
+  suggestions: string[];
+  setups: string[];
+  execution?: boolean;
+  extra?: ReactNode;
+}) {
+  const id = useId();
+  const set = <K extends keyof JournalDraft>(key: K, v: JournalDraft[K]) => onChange({ ...d, [key]: v });
+  const [more, setMore] = useState(!!(d.plannedEntry || d.mae || d.mfe || d.eventDay || d.setup || d.style));
 
   return (
-    <form
-      className="space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
+    <>
       <section className="space-y-3">
         <h3 className="text-xs text-muted-foreground uppercase tracking-widest">Plan</h3>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-thesis`} className="text-xs text-muted-foreground">
             Thesis
           </Label>
-          <Textarea id={`${id}-thesis`} rows={3} maxLength={5000} value={thesis} onChange={(e) => setThesis(e.target.value)} placeholder="Why this trade, and what would prove you wrong?" />
+          <Textarea id={`${id}-thesis`} rows={3} maxLength={5000} value={d.thesis} onChange={(e) => set("thesis", e.target.value)} placeholder="Why this trade, and what would prove you wrong?" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-target`} className="text-xs text-muted-foreground">
               Target price
             </Label>
-            <NumberInput id={`${id}-target`} step="any" value={target} onChange={(e) => setTarget(e.target.value)} />
+            <NumberInput id={`${id}-target`} step="any" value={d.target} onChange={(e) => set("target", e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-stop`} className="text-xs text-muted-foreground">
               Stop price
             </Label>
-            <NumberInput id={`${id}-stop`} step="any" value={stop} onChange={(e) => setStop(e.target.value)} />
+            <NumberInput id={`${id}-stop`} step="any" value={d.stop} onChange={(e) => set("stop", e.target.value)} />
           </div>
         </div>
       </section>
@@ -143,17 +163,10 @@ function Journal({ position, journal, suggestions }: { position: Position; journ
           <Label htmlFor={`${id}-review`} className="text-xs text-muted-foreground">
             Reflection
           </Label>
-          <Textarea id={`${id}-review`} rows={3} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} placeholder="What happened, and what would you do again?" />
+          <Textarea id={`${id}-review`} rows={3} maxLength={5000} value={d.review} onChange={(e) => set("review", e.target.value)} placeholder="What happened, and what would you do again?" />
         </div>
         <div className="flex items-center gap-3">
-          <Switch
-            id={`${id}-rules`}
-            checked={followed}
-            onCheckedChange={(v) => {
-              setFollowed(v);
-              setFollowedSet(true);
-            }}
-          />
+          <Switch id={`${id}-rules`} checked={d.followed} onCheckedChange={(v) => onChange({ ...d, followed: v, followedSet: true })} />
           <Label htmlFor={`${id}-rules`} className="text-sm">
             I followed my rules
           </Label>
@@ -168,9 +181,9 @@ function Journal({ position, journal, suggestions }: { position: Position; journ
                 key={g}
                 type="button"
                 role="radio"
-                aria-checked={grade === g}
-                onClick={() => setGrade(grade === g ? undefined : g)}
-                className={`h-8 w-8 rounded-lg text-sm font-semibold transition-colors ${grade === g ? "bg-primary text-primary-foreground" : "bg-secondary/50 text-muted-foreground hover:text-foreground"}`}
+                aria-checked={d.grade === g}
+                onClick={() => set("grade", d.grade === g ? undefined : g)}
+                className={`h-8 w-8 rounded-lg text-sm font-semibold transition-colors ${d.grade === g ? "bg-primary text-primary-foreground" : "bg-secondary/50 text-muted-foreground hover:text-foreground"}`}
               >
                 {g}
               </button>
@@ -179,11 +192,97 @@ function Journal({ position, journal, suggestions }: { position: Position; journ
         </div>
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">Tags</p>
-          <TagInput tags={tags} onChange={setTags} suggestions={suggestions} />
+          <TagInput tags={d.tags} onChange={(tags) => set("tags", tags)} suggestions={suggestions} />
         </div>
       </section>
+      <section className="space-y-3">
+        <button
+          type="button"
+          aria-expanded={more}
+          aria-controls={`${id}-more`}
+          onClick={() => setMore((m) => !m)}
+          className="flex items-center gap-1 text-xs text-muted-foreground uppercase tracking-widest hover:text-foreground"
+        >
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${more ? "" : "-rotate-90"}`} aria-hidden /> More
+        </button>
+        {more && (
+          <div id={`${id}-more`} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor={`${id}-setup`} className="text-xs text-muted-foreground">
+                  Setup or strategy
+                </Label>
+                <SuggestInput id={`${id}-setup`} value={d.setup} onChange={(v) => set("setup", v)} suggestions={setups} placeholder="e.g. Breakout" maxLength={40} />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-xs text-muted-foreground">Holding style</p>
+                <ThemedSelect aria-label="Holding style" value={d.style} onChange={(v) => set("style", v as JournalDraft["style"])} options={STYLE_OPTIONS} />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-xs text-muted-foreground">Event day</p>
+                <ThemedSelect aria-label="Event day" value={d.eventDay} onChange={(v) => set("eventDay", v as JournalDraft["eventDay"])} options={EVENT_OPTIONS} />
+              </div>
+              {execution && <NumField id={`${id}-planned`} label="Planned entry price" value={d.plannedEntry} onChange={(v) => set("plannedEntry", v)} />}
+              {execution && <NumField id={`${id}-mae`} label="Worst price before exit (MAE)" value={d.mae} onChange={(v) => set("mae", v)} />}
+              {execution && <NumField id={`${id}-mfe`} label="Best price before exit (MFE)" value={d.mfe} onChange={(v) => set("mfe", v)} />}
+            </div>
+            {extra}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Journal({ position, journal, suggestions, setups, sector }: { position: Position; journal?: TradeJournal; suggestions: string[]; setups: string[]; sector?: string }) {
+  const id = useId();
+  const save = useSaveTradeJournal();
+  const saveSector = useSaveSector();
+  const [draft, setDraft] = useState(() => journalDraft(journal));
+  const [sectorText, setSectorText] = useState(sector ?? "");
+  const [saved, setSaved] = useState(false);
+
+  const submit = () => {
+    const fail = (err: Error) => toast.error("Could not save the journal", { description: err.message });
+    const done = () => {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    };
+    const next = sectorText.trim();
+    const sectorChanged = next !== (sector ?? "");
+    save.mutate(
+      { positionId: position.id, journal: draftJournal(draft) },
+      {
+        onSuccess: () => (sectorChanged ? saveSector.mutate({ symbol: position.symbol, sector: next }, { onSuccess: done, onError: fail }) : done()),
+        onError: fail,
+      },
+    );
+  };
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <JournalFields
+        value={draft}
+        onChange={setDraft}
+        suggestions={suggestions}
+        setups={setups}
+        extra={
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-sector`} className="text-xs text-muted-foreground">
+              Sector for {position.symbol} (all its trades)
+            </Label>
+            <Input id={`${id}-sector`} value={sectorText} maxLength={60} placeholder="Unassigned" onChange={(e) => setSectorText(e.target.value)} />
+          </div>
+        }
+      />
       <div className="flex justify-end">
-        <FeedbackButton type="submit" pending={save.isPending} done={saved} doneLabel="Journal saved">
+        <FeedbackButton type="submit" pending={save.isPending || saveSector.isPending} done={saved} doneLabel="Journal saved">
           Save journal
         </FeedbackButton>
       </div>
@@ -195,6 +294,8 @@ export function PositionDialog({
   position,
   journal,
   suggestions,
+  setups,
+  sector,
   onClose,
   onEdit,
   onDelete,
@@ -203,6 +304,8 @@ export function PositionDialog({
   position: Position;
   journal?: TradeJournal;
   suggestions: string[];
+  setups: string[];
+  sector?: string;
   onClose: () => void;
   onEdit: (event: TradeEvent) => void;
   onDelete: (event: TradeEvent) => void;
@@ -253,7 +356,7 @@ export function PositionDialog({
           </dl>
         )}
 
-        <Journal position={position} journal={journal} suggestions={suggestions} />
+        <Journal position={position} journal={journal} suggestions={suggestions} setups={setups} sector={sector} />
 
         <section className="space-y-2">
           <h3 className="text-xs text-muted-foreground uppercase tracking-widest">Fills</h3>

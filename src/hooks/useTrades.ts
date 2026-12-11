@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  addMissedTrade,
   addTradeEvent,
+  deleteMissedTrade,
   deleteTradeEvent,
   fetchTrades,
   importTradesCsv,
+  saveSector,
   saveTradeJournal,
   syncTrades,
+  updateMissedTrade,
   updateTradeEvent,
   type TradesData,
 } from "@/lib/trades";
@@ -48,6 +52,10 @@ export const useAddTradeEvent = () => useTradesMutation(addTradeEvent);
 export const useUpdateTradeEvent = () => useTradesMutation(updateTradeEvent);
 export const useDeleteTradeEvent = () => useTradesMutation(deleteTradeEvent);
 export const useImportTradesCsv = () => useTradesMutation(importTradesCsv);
+export const useAddMissedTrade = () => useTradesMutation(addMissedTrade);
+export const useUpdateMissedTrade = () => useTradesMutation(updateMissedTrade);
+export const useDeleteMissedTrade = () => useTradesMutation(deleteMissedTrade);
+export const useSaveSector = () => useTradesMutation(saveSector);
 export const useSaveTradeJournal = () =>
   useTradesMutation(({ positionId, journal }: { positionId: string; journal: Parameters<typeof saveTradeJournal>[1] }) =>
     saveTradeJournal(positionId, journal),

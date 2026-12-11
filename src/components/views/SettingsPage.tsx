@@ -3,7 +3,7 @@ import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { useAppActivity } from "@/lib/appActivity";
 import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
-import { ArrowDown, ArrowUp, Bell, Bot, Bug, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -53,8 +53,10 @@ import { MAX_EVENT_LEAD, notifySettings, useNotifySettings } from "@/lib/notifyS
 import { notify } from "@/lib/notifications";
 import { capacitySettings, useCapacitySettings } from "@/lib/capacitySettings";
 import { MAX_MAIL_AUTO_FETCH_MINUTES, mailAutoFetchSettings, useMailAutoFetchMinutes } from "@/lib/mailAutoFetchSettings";
-import { ThemedCombobox, TimeField } from "@/components/ui/field-controls";
+import { ThemedCombobox, ThemedSelect, TimeField } from "@/components/ui/field-controls";
 import { secondZone, useSecondZone } from "@/lib/homeExtras";
+import { ledgerSettings, useLedgerSettings, type ResultUnit } from "@/lib/ledgerSettings";
+import { AccountSizeInput } from "@/modules/trades/AccountSizeInput";
 
 const ZONE_OPTIONS = [
   { value: "", label: "None" },
@@ -84,6 +86,7 @@ const SECTION_ICONS: Record<string, React.ElementType> = {
   engine: ListTodo,
   notifications: Bell,
   orbit: Orbit,
+  ledger: CandlestickChart,
   observatory: Telescope,
   mail: Mail,
   atmosphere: CloudSun,
@@ -863,6 +866,7 @@ export default function SettingsPage() {
   const orbit = useOrbitStore();
   const notifications = useNotifySettings();
   const capacity = useCapacitySettings();
+  const ledger = useLedgerSettings();
   const { uninstalled } = useInstalledModules();
   const has = (id: TabId) => !uninstalled.includes(id);
 
@@ -1373,6 +1377,26 @@ export default function SettingsPage() {
                 searchPlaceholder="Search cities…"
                 options={ZONE_OPTIONS}
               />
+            </Row>
+          </Section>
+        )}
+
+        {has("trades") && (
+          <Section id="ledger" icon={CandlestickChart} title="The Ledger">
+            <Row title="Show results in" description="Dollars, or R: profit and loss divided by the risk you planned, |entry - stop| x quantity from the journal stop. Trades without a stop are left out of R figures.">
+              <ThemedSelect
+                aria-label="Show results in"
+                className="w-32"
+                value={ledger.unit}
+                onChange={(v) => ledgerSettings.setUnit(v as ResultUnit)}
+                options={[
+                  { value: "dollars", label: "Dollars" },
+                  { value: "r", label: "R" },
+                ]}
+              />
+            </Row>
+            <Row title="Account size" description="Used for risk per trade as a percent of your account and for the benchmark comparison on the Stats tab, in the currency the Ledger shows. Leave blank to unset.">
+              <AccountSizeInput value={ledger.accountSize} onChange={ledgerSettings.setAccountSize} />
             </Row>
           </Section>
         )}

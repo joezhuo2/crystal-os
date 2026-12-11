@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Dividend, FxConversion, TradeEvent, TradeJournal, TradesData } from "./types";
+import type { Dividend, FxConversion, MissedTrade, TradeEvent, TradeJournal, TradesData } from "./types";
 
 const FILE = "trades.json";
 
@@ -11,14 +11,18 @@ export interface TradesState {
   dividends: Dividend[];
   edits: Record<string, TradeEvent | null>;
   journal: Record<string, TradeJournal>;
+  missed: MissedTrade[];
+  sectors: Record<string, string>;
   lastSync: string | null;
 }
 
 function emptyState(): TradesState {
-  return { known: {}, events: [], fx: [], dividends: [], edits: {}, journal: {}, lastSync: null };
+  return { known: {}, events: [], fx: [], dividends: [], edits: {}, journal: {}, missed: [], sectors: {}, lastSync: null };
 }
 
-export function toTradesData(state: TradesState): Pick<TradesData, "events" | "fx" | "dividends" | "journal" | "lastSync"> {
+const isRecord = (v: unknown): v is Record<string, never> => !!v && typeof v === "object" && !Array.isArray(v);
+
+export function toTradesData(state: TradesState): Pick<TradesData, "events" | "fx" | "dividends" | "journal" | "missed" | "sectors" | "lastSync"> {
   const events = state.events
     .filter((e) => state.edits[e.id] !== null)
     .map((e) => state.edits[e.id] ?? e)
@@ -28,6 +32,8 @@ export function toTradesData(state: TradesState): Pick<TradesData, "events" | "f
     fx: [...state.fx].sort((a, b) => a.time.localeCompare(b.time)),
     dividends: [...state.dividends].sort((a, b) => a.time.localeCompare(b.time)),
     journal: state.journal,
+    missed: [...state.missed].sort((a, b) => a.enteredAt.localeCompare(b.enteredAt)),
+    sectors: state.sectors,
     lastSync: state.lastSync,
   };
 }
@@ -53,6 +59,8 @@ export function createTradesStore(rootDir: string) {
         dividends: Array.isArray(p?.dividends) ? p.dividends : [],
         edits: p?.edits && typeof p.edits === "object" ? p.edits : {},
         journal: p?.journal && typeof p.journal === "object" ? p.journal : {},
+        missed: Array.isArray(p?.missed) ? p.missed : [],
+        sectors: isRecord(p?.sectors) ? p.sectors : {},
         lastSync: typeof p?.lastSync === "string" ? p.lastSync : null,
       };
     } catch {

@@ -1,7 +1,8 @@
-import type { Dividend, FxConversion, OptionContract, TradeCurrency, TradeEvent, TradeJournal } from "./trades";
+import type { Dividend, FxConversion, MissedKind, OptionContract, TradeCurrency, TradeEvent, TradeJournal } from "./trades";
 
 export interface Position {
   id: string;
+  notTaken?: MissedKind;
   account: string;
   symbol: string;
   instrument: string;

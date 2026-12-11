@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { TradeEvent, TradesData } from "@/lib/trades";
 
@@ -28,6 +29,24 @@ const data: TradesData = {
   fx: [],
   dividends: [],
   journal: { b1: { grade: "A", followedRules: true, tags: [], updatedAt: "2026-01-12T15:00:00.000Z" } },
+  missed: [
+    {
+      id: "missed:1",
+      taken: false,
+      kind: "skipped",
+      symbol: "TSLA",
+      side: "buy",
+      quantity: 10,
+      entryPrice: 200,
+      exitPrice: 230,
+      currency: "USD",
+      enteredAt: "2026-02-10",
+      exitedAt: "2026-02-12",
+      journal: { tags: [], stop: 190, followedRules: true },
+      updatedAt: "2026-02-12T00:00:00.000Z",
+    },
+  ],
+  sectors: {},
   lastSync: null,
   errors: [],
   connected: true,
@@ -41,13 +60,22 @@ vi.mock("@/hooks/useTrades", () => ({
   useAddTradeEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateTradeEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useSaveTradeJournal: () => ({ mutate: vi.fn(), isPending: false }),
+  useSaveSector: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddMissedTrade: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateMissedTrade: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteMissedTrade: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/components/ItemNoteLink", () => ({ ItemNoteLink: () => null }));
 
 import TradesPage from "./TradesPage";
 
-const render = (ui: ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
+const render = (ui: ReactElement) =>
+  rtlRender(
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </QueryClientProvider>,
+  );
 
 describe("TradesPage", () => {
   it("shows the stats strip and the closed, incomplete and open positions", () => {
@@ -88,5 +116,30 @@ describe("TradesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await screen.findByRole("button", { name: "NVDA" })).toBeInTheDocument();
+  });
+
+  it("lists trades not taken in their own tab, badged and kept out of real stats", async () => {
+    render(<TradesPage />);
+    expect(screen.getByRole("region", { name: "USD statistics" })).toHaveTextContent("1 closed trade");
+    expect(screen.queryByText("TSLA")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Not taken/ }));
+    expect(await screen.findByText("TSLA")).toBeInTheDocument();
+    expect(screen.getAllByText("Not taken").length).toBeGreaterThan(0);
+    expect(screen.getByText("+US$300.00")).toBeInTheDocument();
+    expect(screen.getByText("+3.00R")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log a trade not taken" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search trades" }), { target: { value: "missed:gut" } });
+    expect(await screen.findByText("No trades not taken match this search.")).toBeInTheDocument();
+  });
+
+  it("shows the stats tab with missed trades and an unavailable benchmark outside the desktop app", async () => {
+    render(<TradesPage />);
+    fireEvent.click(screen.getByRole("tab", { name: /Stats/ }));
+    expect(await screen.findByRole("region", { name: "Missed trades" })).toHaveTextContent("Valid signal skipped");
+    expect(screen.getByRole("region", { name: "Missed trades" })).toHaveTextContent("+3.00R");
+    expect(screen.getByRole("region", { name: "Rules followed" })).toHaveTextContent("rules:yes");
+    expect(screen.getByText(/Benchmark unavailable/)).toBeInTheDocument();
   });
 });

@@ -62,6 +62,19 @@ function filterTest(key: string, op: Op | undefined, value: string): Test | null
     }
     case "tag":
       return op && op !== "=" ? null : (_p, j) => !!j?.tags.some((t) => t.toLowerCase().includes(v));
+    case "taken":
+      if (op && op !== "=") return null;
+      if (["yes", "y", "true"].includes(v)) return (p) => !p.notTaken;
+      if (["no", "n", "false"].includes(v)) return (p) => !!p.notTaken;
+      return null;
+    case "missed":
+      if (op && op !== "=") return null;
+      if (["yes", "any", "all"].includes(v)) return (p) => !!p.notTaken;
+      if (v === "skipped" || v === "signal") return (p) => p.notTaken === "skipped";
+      if (v === "gut") return (p) => p.notTaken === "gut";
+      return null;
+    case "setup":
+      return op && op !== "=" ? null : (_p, j) => !!j?.setup?.toLowerCase().includes(v);
     case "account":
       return op && op !== "=" ? null : (p) => p.account.toLowerCase().includes(v);
     case "ticker":
@@ -96,7 +109,8 @@ const usDay = (iso: string) => {
 
 function haystack(p: Position, j?: TradeJournal): string {
   const dates = [p.openedAt, p.closedAt].flatMap((iso) => (iso ? [shown(iso), usDay(iso), localDay(iso)] : []));
-  return [instrumentLabel(p), p.symbol, p.instrument, p.account, p.status, j?.thesis, j?.review, j?.grade, ...(j?.tags ?? []), ...dates].join(" \n ").toLowerCase();
+  const marker = p.notTaken ? ["not taken", "missed", p.notTaken === "gut" ? "gut call" : "skipped signal"] : [];
+  return [instrumentLabel(p), p.symbol, p.instrument, p.account, p.status, j?.thesis, j?.review, j?.grade, j?.setup, ...(j?.tags ?? []), ...marker, ...dates].join(" \n ").toLowerCase();
 }
 
 const TOKEN = /^([a-z]+)(:(?:>=|<=|>|<|=)?|>=|<=|>|<|=)(.+)$/i;

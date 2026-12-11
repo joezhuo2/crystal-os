@@ -399,7 +399,7 @@ export const tradeFx: FxConversion[] = [
 ];
 
 export function tradesData(): TradesData {
-  return { events: tradeEvents, fx: tradeFx, journal: tradeJournal, lastSync: NOW.toISOString(), errors: [], connected: true };
+  return { events: tradeEvents, fx: tradeFx, journal: tradeJournal, missed: [], sectors: {}, lastSync: NOW.toISOString(), errors: [], connected: true };
 }
 
 type NoteSeed = { path: string; tags: string[]; offset: number; body: string; extra?: Record<string, unknown> };
