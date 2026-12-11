@@ -236,17 +236,17 @@ function EventRow({
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{event.summary}</p>
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           {eventTimeLabel(event)}
         </p>
         {event.location && (
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
             <MapPin className="w-3 h-3 shrink-0" />
             <span className="truncate">{event.location}</span>
           </p>
         )}
         {event.recurringEventId && (
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
             <Repeat className="w-3 h-3 shrink-0" />
             Repeating event
           </p>
@@ -300,7 +300,7 @@ function TaskRow({ task, date }: { task: Task; date: string }) {
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{task.name}</p>
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           Task · {taskTimeLabel(task, date)}
         </p>
       </div>
@@ -388,7 +388,7 @@ function MonthGrid({
 
       <div className="grid grid-cols-7 gap-1 mb-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <p key={d} className="text-[10px] text-muted-foreground text-center py-1">
+          <p key={d} className="text-[11px] text-muted-foreground text-center py-1">
             {d}
           </p>
         ))}
@@ -893,7 +893,7 @@ function EventForm({
               ))}
             </div>
             {scope === "all" && (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 Editing the series moves every occurrence, including past ones.
               </p>
             )}
@@ -1540,7 +1540,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
             <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
           )}
           {accounts.map((account) => (
-            <span key={account} className="text-[10px] text-muted-foreground hidden sm:inline-flex items-center gap-1">
+            <span key={account} className="text-[11px] text-muted-foreground hidden sm:inline-flex items-center gap-1">
               {account}
               {accounts.length > 1 && (
                 <button
@@ -1638,7 +1638,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
                 <>
                 {openTasks.length > 0 && (
                   <div className="flex items-center gap-1.5 mb-3 overflow-x-auto scrollbar-thin pb-1">
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-widest shrink-0">
+                    <span className="text-[11px] text-muted-foreground uppercase tracking-widest shrink-0">
                       Drag onto the grid
                     </span>
                     {openTasks.map((task) => (

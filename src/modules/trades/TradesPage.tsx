@@ -121,7 +121,7 @@ function SuperficialBadge() {
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-1 text-[10px] uppercase tracking-wide text-amber-400">
+        <span tabIndex={0} className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-1 text-[11px] uppercase tracking-wide text-amber-400">
           <AlertTriangle className="w-3 h-3" aria-hidden /> Superficial loss
         </span>
       </TooltipTrigger>
@@ -136,7 +136,7 @@ function TagChips({ tags }: { tags: string[] }) {
   return (
     <>
       {tags.map((t) => (
-        <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+        <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
           {t}
         </span>
       ))}

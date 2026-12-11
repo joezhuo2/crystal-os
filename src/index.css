@@ -131,7 +131,7 @@
 @layer utilities {
   .text-gradient-indigo {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(239 84% 67%), hsl(239 84% 80%));
+    background-image: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--foreground)));
   }
 
   .scrollbar-thin {
@@ -362,7 +362,7 @@
 
   /* Split view: a title bar (also a drag handle) over each pane. */
   .terminal-pane-header {
-    @apply flex h-6 shrink-0 items-center gap-2 pl-2 pr-0.5 text-[10px] uppercase tracking-[0.14em] cursor-grab select-none;
+    @apply flex h-6 shrink-0 items-center gap-2 pl-2 pr-0.5 text-[11px] uppercase tracking-[0.14em] cursor-grab select-none;
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
     color: #737373;
   }
@@ -582,15 +582,6 @@
   }
 
   /* Text and icons */
-  .portal-gradient-text {
-    background: linear-gradient(90deg, var(--portal-a, hsl(239 84% 67%)), var(--portal-cream, #fff), var(--portal-b, hsl(160 84% 39%)), var(--portal-a, hsl(239 84% 67%)));
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: portal-text 6s linear infinite;
-  }
-
   .portal-accent {
     color: var(--portal-a, hsl(var(--primary)));
   }
@@ -774,12 +765,6 @@
     }
   }
 
-  @keyframes portal-text {
-    to {
-      background-position: 200% center;
-    }
-  }
-
   @keyframes portal-shimmer {
     0%, 100% { opacity: 0.55; }
     50%      { opacity: 1; }
@@ -787,7 +772,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .portal-fade,
-    .portal-gradient-text,
     .portal-orbit-icon {
       animation: none !important;
     }
@@ -805,13 +789,6 @@
   .nebula-root {
     background: #030209;
     color: #f5f3ff;
-  }
-
-  .nebula-title {
-    background: linear-gradient(100deg, var(--nebula-c), var(--nebula-b) 45%, var(--nebula-a));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   .nebula-panel {
@@ -1010,13 +987,6 @@
     --glow-indigo: 271 91% 65%;
     --muted-foreground: 268 22% 66%;
     --glass-border: 270 100% 90%;
-  }
-
-  .obsidian-title {
-    background: linear-gradient(100deg, #f5d0fe, #c084fc 45%, #818cf8);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   /* Page panels: tinted amethyst glass. The crystals and cursor light move
@@ -1506,13 +1476,6 @@
     }
   }
 
-  .atmosphere-title {
-    background: linear-gradient(100deg, #a7f3d0, #7dd3fc 45%, #c4b5fd);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
   /* Page panels: deep night glass, so text reads over a bright sky or rain.
      The sky is a canvas redrawn every frame, so every card re-blurs with it:
      a smaller radius keeps that cheap behind panels this opaque. In
@@ -1668,13 +1631,6 @@
     --glass-border: 210 100% 88%;
   }
 
-  .horizon-title {
-    background: linear-gradient(100deg, #e0f2fe, #60a5fa 45%, #2563eb);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
   /* Page panels: dark blue glass, so text reads over the bright disk. */
   .horizon-root main {
     --glass-card-bg: linear-gradient(160deg, rgb(12 22 48 / 0.55), rgb(2 5 16 / 0.65));
@@ -1751,13 +1707,6 @@
     --glow-indigo: 20 95% 58%;
     --muted-foreground: 24 28% 74%;
     --glass-border: 28 100% 88%;
-  }
-
-  .engine-title {
-    background: linear-gradient(100deg, #fff1e6, #fb923c 45%, #dc2626);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   /* Page panels: dark ember glass, so text reads over the bright disk. Same
@@ -1858,13 +1807,6 @@
     padding-right: 0.25rem;
   }
 
-  .observatory-title {
-    background: linear-gradient(100deg, #f1f5f9, #c7d2fe 45%, #818cf8);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
   .observatory-root main {
     --glass-card-bg: linear-gradient(160deg, rgb(24 26 64 / 0.55), rgb(8 9 28 / 0.65));
     --glass-card-border: rgb(203 213 225 / 0.16);
@@ -1939,13 +1881,6 @@
     background: #04040f;
   }
 
-  .home-title {
-    background: linear-gradient(100deg, #fffaf0, #f6dca4 35%, #cfe0ff 70%, #8ea6e8);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
   .sidebar-home {
     background: linear-gradient(180deg, rgb(22 28 60 / 0.72) 0%, rgb(4 6 18 / 0.85) 50%, rgb(40 36 30 / 0.6) 100%);
     border-color: transparent;
@@ -1984,13 +1919,6 @@
     --glow-emerald: 345 80% 66%;
     --muted-foreground: 330 22% 80%;
     --glass-border: 15 100% 92%;
-  }
-
-  .settings-title {
-    background: linear-gradient(100deg, #fff1ea, #fbb6a0 35%, #f472b6 65%, #8b7cf6);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   .sidebar-settings {
@@ -2069,13 +1997,6 @@
   .auth-submit:hover {
     filter: brightness(1.08);
     box-shadow: 0 4px 28px rgb(103 212 240 / 0.4);
-  }
-
-  .orbit-title {
-    background: linear-gradient(100deg, #f0fbff, #a5e9fb 35%, #8fa7d9 65%, #c9a9d8);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   /* Cards differ in height between Weekly and Monthly: keep the scrollbar's
@@ -4515,10 +4436,7 @@ html.perf-still .horizon-dot-cascade {
   }
 
   .search-overlay-brand {
-    background: linear-gradient(100deg, var(--so-accent), var(--so-accent-2));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--so-accent);
   }
 }
 
@@ -4575,10 +4493,6 @@ html.perf-still .horizon-dot-cascade {
 }
 
 @layer utilities {
-  html[data-theme="default"] :is(.nebula-title, .obsidian-title, .atmosphere-title, .horizon-title, .engine-title, .observatory-title, .home-title, .settings-title, .orbit-title) {
-    background-image: linear-gradient(135deg, #ffffff, #a3a3a3);
-  }
-
   html[data-theme="default"] .obsidian-chip:hover {
     border-color: rgb(255 255 255 / 0.3);
   }

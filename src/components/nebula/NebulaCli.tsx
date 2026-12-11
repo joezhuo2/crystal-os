@@ -142,7 +142,7 @@ export default function NebulaCli({ cli, projects }: { cli: CliKind; projects: {
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <SquareTerminal className="h-8 w-8 text-white/40" />
-            <p className="nebula-title text-xl font-semibold">{label}</p>
+            <p className="text-foreground text-xl font-semibold">{label}</p>
             <p className="max-w-sm text-sm text-white/55">Pick a folder and {product} starts there in a real terminal.</p>
             {folder && (
               <Button onClick={() => void start(folder)} disabled={busy}>

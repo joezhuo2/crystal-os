@@ -171,7 +171,7 @@ export function CapacityCard() {
         </button>
       )}
       {(capacity.unestimated > 0 || (!capacity.calendarConnected && !capacity.loadingEvents)) && (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground/80">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           {capacity.unestimated > 0 && <span className="text-amber-300/90">{unestimatedNote(capacity.unestimated)}</span>}
           {!capacity.calendarConnected && !capacity.loadingEvents && (
             <span>Calendar not connected: free time is the work window only</span>
@@ -252,7 +252,7 @@ export function CapacityStrip({
         )}
         {capacity.unestimated > 0 && <> · {capacity.unestimated} unestimated</>}
       </p>
-      {suggestion && <p data-private className="text-[11px] italic text-primary/90 truncate">{suggestion.text}</p>}
+      {suggestion && <p data-private className="text-[11px] italic text-primary truncate">{suggestion.text}</p>}
     </div>
   );
 }

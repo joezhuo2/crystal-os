@@ -94,7 +94,7 @@ export default function CommandBox() {
         spellCheck={false}
         className="w-full bg-transparent text-lg outline-none placeholder:text-white/35"
       />
-      <p id="command-status" role="status" className={`truncate text-xs ${status ? (status.ok ? "text-emerald-300" : "text-rose-300") : "text-white/45"}`}>
+      <p id="command-status" role="status" className={`truncate text-xs ${status ? (status.ok ? "text-emerald-300" : "text-rose-300") : "text-white/60"}`}>
         {waiting ? "Working…" : (status?.message ?? HINT)}
       </p>
     </form>

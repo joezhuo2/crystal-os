@@ -810,7 +810,7 @@ export default function OrbitPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            <span className="orbit-title">The Orbit</span>
+            <span className="text-foreground">The Orbit</span>
           </h1>
           <div className={`orbit-view flex items-center gap-2 mt-1`} data-fade={fade ?? undefined}>
             <p className="text-sm text-muted-foreground" data-fade-unit aria-live="polite">

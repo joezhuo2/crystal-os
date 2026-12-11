@@ -53,7 +53,7 @@ export function NebulaSpace({ onClick }: { onClick?: () => void }) {
     <div className="home-space home-space-nebula" data-stars={theme.stars.enabled || undefined} style={style}>
       <div onClick={onClick} className="home-card-nebula h-full p-6 cursor-pointer group">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-xs uppercase tracking-widest font-semibold nebula-title">The Nebula</p>
+          <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Nebula</p>
           <Sparkles className="w-4 h-4 home-nebula-icon" />
         </div>
 
@@ -73,9 +73,9 @@ export function NebulaSpace({ onClick }: { onClick?: () => void }) {
             </div>
             {latest && (
               <p className="text-sm truncate text-white/80">
-                <span className="text-white/45">Last · </span>
+                <span className="text-white/60">Last · </span>
                 <span data-private>{latest.title || "Untitled chat"}</span>
-                <span className="text-[10px] text-white/40 ml-2">
+                <span className="text-[11px] text-white/60 ml-2">
                   {formatDistanceToNow(latest.updatedAt, { addSuffix: true })}
                 </span>
               </p>
@@ -89,7 +89,7 @@ export function NebulaSpace({ onClick }: { onClick?: () => void }) {
           </>
         )}
 
-        <p className="flex items-center gap-1 text-xs text-white/45 group-hover:text-white transition-colors mt-3">
+        <p className="flex items-center gap-1 text-xs text-white/60 group-hover:text-white transition-colors mt-3">
           Enter the Nebula <ChevronRight className="w-3.5 h-3.5" />
         </p>
       </div>
@@ -117,7 +117,7 @@ export function PortalSpace({ onClick }: { onClick?: () => void }) {
       </span>
       <div onClick={onClick} className="home-card-portal h-full p-6 cursor-pointer group">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-xs uppercase tracking-widest font-semibold portal-gradient-text">The Portal</p>
+          <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Portal</p>
           <Orbit className="w-4 h-4 portal-accent portal-orbit-icon" />
         </div>
 
@@ -160,7 +160,7 @@ export function PortalSpace({ onClick }: { onClick?: () => void }) {
           </>
         )}
 
-        <p className="flex items-center gap-1 text-xs text-white/45 group-hover:text-white transition-colors mt-3">
+        <p className="flex items-center gap-1 text-xs text-white/60 group-hover:text-white transition-colors mt-3">
           Step through <ChevronRight className="w-3.5 h-3.5" />
         </p>
       </div>
@@ -185,7 +185,7 @@ export function ArcadeSpace({ onClick }: { onClick?: () => void }) {
     <div className="home-space home-space-portal">
       <div onClick={onClick} className="home-card-portal h-full p-6 cursor-pointer group">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-xs uppercase tracking-widest font-semibold portal-gradient-text">The Arcade</p>
+          <p className="text-xs uppercase tracking-widest font-semibold text-primary">The Arcade</p>
           <Gamepad2 className="w-4 h-4 portal-accent" />
         </div>
 
@@ -215,7 +215,7 @@ export function ArcadeSpace({ onClick }: { onClick?: () => void }) {
           </>
         )}
 
-        <p className="flex items-center gap-1 text-xs text-white/45 group-hover:text-white transition-colors mt-3">
+        <p className="flex items-center gap-1 text-xs text-white/60 group-hover:text-white transition-colors mt-3">
           Enter the Arcade <ChevronRight className="w-3.5 h-3.5" />
         </p>
       </div>
@@ -240,7 +240,7 @@ export function TerminalSpace({ onClick }: { onClick?: () => void }) {
           <p className="text-xs uppercase tracking-[0.2em] font-semibold">
             <span className="terminal-glitch-text" data-text="Terminal">Terminal</span>
           </p>
-          <span className="text-[10px] text-neutral-500">{desktop ? "tty" : "offline"}</span>
+          <span className="text-[11px] text-neutral-500">{desktop ? "tty" : "offline"}</span>
         </div>
 
         <div className="space-y-1 text-sm">

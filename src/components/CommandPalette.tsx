@@ -640,13 +640,13 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
             wrapperClassName="border-0 px-0 flex-1 min-w-0"
             className="h-8 text-base bg-transparent border-0 outline-none placeholder:text-muted-foreground/40 focus:ring-0"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-md border px-2 py-0.5 text-[10px] text-muted-foreground font-medium tracking-wider shrink-0">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground font-medium tracking-wider shrink-0">
             ESC
           </kbd>
         </div>
 
               <CommandList className="max-h-[min(420px,60vh)] overflow-y-auto scrollbar-thin px-2 py-2">
-                <CommandEmpty className="py-6 text-center text-sm text-muted-foreground/70">
+                <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">
                   {nestChild ? "No task to nest it under." : snoozeTask ? "No matching snooze." : githubList ? "Nothing matches." : 'No results found. Try "add Buy milk" or "log 25 for Lunch".'}
                 </CommandEmpty>
 
@@ -769,7 +769,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                 )}
 
                 {!search && (
-                  <p className="px-3 py-3 text-sm text-muted-foreground/70">
+                  <p className="px-3 py-3 text-sm text-muted-foreground">
                     Search for anything, or run a command: "complete …", "snooze … to friday", "focus on …", "toggle privacy". Narrow a search with filters: type:task due:&lt;7d #school.
                   </p>
                 )}
@@ -784,7 +784,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                         <p className="text-sm font-medium truncate">{commandLabel(command)[0]}</p>
                         <p className="text-xs text-muted-foreground">{commandLabel(command)[1]}</p>
                       </div>
-                      <kbd className="rounded-md border px-2 py-0.5 text-[10px] text-muted-foreground font-medium tracking-wider">ENTER</kbd>
+                      <kbd className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground font-medium tracking-wider">ENTER</kbd>
                     </CommandItem>
                   </CommandGroup>
                 )}
@@ -803,7 +803,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <Settings className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Open Settings</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">hotkeys, startup, vault</span>
+                        <span className="ml-auto text-xs text-muted-foreground">hotkeys, startup, vault</span>
                       </CommandItem>
                       {search &&
                         toggles.map(({ value, label, hint, Icon, run }) => (
@@ -820,7 +820,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                               <Icon className="w-4 h-4" />
                             </div>
                             <span className="text-sm font-medium">{label}</span>
-                            <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
+                            <span className="ml-auto text-xs text-muted-foreground">{hint}</span>
                           </CommandItem>
                         ))}
                       {/* Individual sections only once something is typed, or the list would crowd the empty bar. */}
@@ -854,7 +854,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <p className="text-sm font-medium truncate">{a.title}</p>
                             <p className="text-xs text-muted-foreground truncate">{KEYMAP_CATEGORY_LABELS[a.category]} shortcut</p>
                           </div>
-                          <kbd className="rounded-md border px-2 py-0.5 text-[10px] text-muted-foreground font-medium tracking-wider">{formatBinding(bindingFor(a.id) ?? a.defaultKey)}</kbd>
+                          <kbd className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground font-medium tracking-wider">{formatBinding(bindingFor(a.id) ?? a.defaultKey)}</kbd>
                         </CommandItem>
                       ))}
                       {search &&
@@ -866,7 +866,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                                 <Icon className="w-4 h-4" />
                               </div>
                               <span className="text-sm font-medium">Open {moduleById[id].label}</span>
-                              <span className="ml-auto text-xs text-muted-foreground/50">{hint}</span>
+                              <span className="ml-auto text-xs text-muted-foreground">{hint}</span>
                             </CommandItem>
                           );
                         })}
@@ -880,7 +880,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <Orbit className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Open The Portal</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">Discord, Instagram, web apps</span>
+                        <span className="ml-auto text-xs text-muted-foreground">Discord, Instagram, web apps</span>
                       </CommandItem>
                       )}
                       {on("fun") && (
@@ -893,7 +893,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <Gamepad2 className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Open The Arcade</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">Daily games, streaks</span>
+                        <span className="ml-auto text-xs text-muted-foreground">Daily games, streaks</span>
                       </CommandItem>
                       )}
                       {nebulaOn && isDesktop() && (
@@ -906,7 +906,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <Sparkles className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open The Nebula</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">coding agent</span>
+                          <span className="ml-auto text-xs text-muted-foreground">coding agent</span>
                         </CommandItem>
                       )}
                       {on("mail") && (
@@ -919,7 +919,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <Mail className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open The Courier</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">bills, jobs, orders</span>
+                          <span className="ml-auto text-xs text-muted-foreground">bills, jobs, orders</span>
                         </CommandItem>
                       )}
                       {on("trades") && (
@@ -932,7 +932,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <CandlestickChart className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open The Ledger</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">trades, profit/loss</span>
+                          <span className="ml-auto text-xs text-muted-foreground">trades, profit/loss</span>
                         </CommandItem>
                       )}
                       {on("observatory") && (
@@ -945,7 +945,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <Telescope className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open The Observatory</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">courses, study</span>
+                          <span className="ml-auto text-xs text-muted-foreground">courses, study</span>
                         </CommandItem>
                       )}
                       {isDesktop() && on("terminal") && (
@@ -958,7 +958,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <SquareTerminal className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open Terminal</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">PowerShell</span>
+                          <span className="ml-auto text-xs text-muted-foreground">PowerShell</span>
                         </CommandItem>
                       )}
                     </CommandGroup>
@@ -973,7 +973,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <Zap className="w-4 h-4" />
                         </div>
                         <p className="flex-1 min-w-0 text-sm font-medium truncate">{text}</p>
-                        <span className="text-xs text-muted-foreground/50">run again</span>
+                        <span className="text-xs text-muted-foreground">run again</span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -1296,7 +1296,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <AppWindow className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">{app.name}</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">The Portal</span>
+                          <span className="ml-auto text-xs text-muted-foreground">The Portal</span>
                         </CommandItem>
                       ))}
                     {on("fun") &&
@@ -1314,7 +1314,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <Gamepad2 className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">{game.name}</span>
-                          <span className="ml-auto text-xs text-muted-foreground/50">The Arcade</span>
+                          <span className="ml-auto text-xs text-muted-foreground">The Arcade</span>
                         </CommandItem>
                       ))}
                   </CommandGroup>
@@ -1391,7 +1391,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <Plus className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Add a new task</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">or type "add"</span>
+                        <span className="ml-auto text-xs text-muted-foreground">or type "add"</span>
                       </CommandItem>
                       )}
                       {financialsOn && (
@@ -1404,7 +1404,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <DollarSign className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Log an expense</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">or type "log"</span>
+                        <span className="ml-auto text-xs text-muted-foreground">or type "log"</span>
                       </CommandItem>
                       )}
                       {calendarOn && (
@@ -1417,7 +1417,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                           <CalendarPlus className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium">Add a new event</span>
-                        <span className="ml-auto text-xs text-muted-foreground/50">The Horizon</span>
+                        <span className="ml-auto text-xs text-muted-foreground">The Horizon</span>
                       </CommandItem>
                       )}
                     </CommandGroup>
@@ -1444,7 +1444,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                               <Icon className="w-4 h-4" />
                             </div>
                             <span className="text-sm font-medium">{GITHUB_LISTS[list].label}</span>
-                            <span className="ml-auto text-xs text-muted-foreground/50">{GITHUB_LISTS[list].hint}</span>
+                            <span className="ml-auto text-xs text-muted-foreground">{GITHUB_LISTS[list].hint}</span>
                           </CommandItem>
                         );
                       })}
@@ -1456,14 +1456,14 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
               </CommandList>
 
               {/* Footer */}
-              <div className="search-overlay-divider flex items-center justify-between px-4 py-2 border-t text-[11px] text-muted-foreground/50">
+              <div className="search-overlay-divider flex items-center justify-between px-4 py-2 border-t text-[11px] text-muted-foreground">
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1.5 py-0.5 rounded border text-[10px]">↑↓</kbd>
+                    <kbd className="px-1.5 py-0.5 rounded border text-[11px]">↑↓</kbd>
                     navigate
                   </span>
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1.5 py-0.5 rounded border text-[10px]">↵</kbd>
+                    <kbd className="px-1.5 py-0.5 rounded border text-[11px]">↵</kbd>
                     select
                   </span>
                 </div>

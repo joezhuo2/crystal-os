@@ -136,7 +136,7 @@ function Clock({ onClick }: { onClick?: () => void }) {
             : "This week · gathering orbit…"}
           {activeHabits.length > 0 && ` · Habits ${habitsDone}/${activeHabits.length} today`}
         </p>
-        <p className="text-xs text-muted-foreground/80 mt-1 truncate" title={journalPrompt(time)}>
+        <p className="text-xs text-muted-foreground mt-1 truncate" title={journalPrompt(time)}>
           {journalPrompt(time)}
         </p>
       </div>
@@ -228,7 +228,7 @@ function WeatherWidget({ onClick }: { onClick?: () => void }) {
           </div>
           <p className="text-xs text-muted-foreground">{data.current.condition} · {data.cityName}</p>
           {nudge && (
-            <p className="text-xs text-primary/90 mt-1 truncate" title={nudge}>
+            <p className="text-xs text-primary mt-1 truncate" title={nudge}>
               {nudge}
             </p>
           )}
@@ -266,7 +266,7 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
         <div className="flex items-center justify-between mb-3">
           <p className="flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
             <Gem className="w-3.5 h-3.5 home-archive-gem" />
-            <span className="obsidian-title">The Archive</span>
+            <span className="text-primary">The Archive</span>
           </p>
           <GlassTip label="Quick add to vault" hint="Capture a note without leaving home" tone="amethyst">
             <button
@@ -296,7 +296,7 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
                       setActiveTag(active ? null : tag);
                     }}
                     data-active={active || undefined}
-                    className="obsidian-chip px-2 py-0.5 rounded-full text-[10px] transition-colors border"
+                    className="obsidian-chip px-2 py-0.5 rounded-full text-[11px] transition-colors border"
                   >
                     {tag}
                   </button>
@@ -322,7 +322,7 @@ function ArchiveWidget({ onClick }: { onClick?: () => void }) {
                   <span data-private className="text-sm truncate group-hover/note:text-primary transition-colors">
                     {note.title}
                   </span>
-                  <span className="ml-auto text-[10px] text-muted-foreground/50 shrink-0">
+                  <span className="ml-auto text-[11px] text-muted-foreground shrink-0">
                     {formatDistanceToNow(new Date(note.date ? Date.parse(note.date) : note.mtime), {
                       addSuffix: true,
                     })}
@@ -442,7 +442,7 @@ function TodayHorizon({ onClick }: { onClick?: () => void }) {
                     <CalendarClock className="w-3.5 h-3.5 text-primary/60 shrink-0" />
                     <span data-private className="text-sm truncate">{event.summary || "(no title)"}</span>
                     {event.location && (
-                      <span className="text-[10px] text-muted-foreground/60 truncate hidden sm:inline">
+                      <span className="text-[11px] text-muted-foreground truncate hidden sm:inline">
                         {event.location}
                       </span>
                     )}
@@ -600,7 +600,7 @@ function EngineWidget({ onClick }: { onClick?: () => void }) {
                     </GlassTip>
                     <span data-private className="text-sm truncate">{task.name}</span>
                     {progress[task.id] && <SubtaskChip {...progress[task.id]} />}
-                    <span className={`ml-auto text-[10px] font-semibold shrink-0 ${PRIORITY_CLASS[task.priority]}`}>
+                    <span className={`ml-auto text-[11px] font-semibold shrink-0 ${PRIORITY_CLASS[task.priority]}`}>
                       {label}
                     </span>
                   </m.div>

@@ -74,7 +74,7 @@ export function DateChip({ task }: { task: Task }) {
   return (
     <Chip
       label={`Change the date of ${task.name}`}
-      className="text-[10px] text-muted-foreground truncate"
+      className="text-[11px] text-muted-foreground truncate"
       panel={(close) => (
         <Calendar
           mode="single"
@@ -103,7 +103,7 @@ export function PriorityChip({ task }: { task: Task }) {
   return (
     <Chip
       label={`Change the priority of ${task.name}`}
-      className={`text-[10px] font-semibold shrink-0 ${current.className}`}
+      className={`text-[11px] font-semibold shrink-0 ${current.className}`}
       panel={(close) => (
         <div role="menu" aria-label="Priority" className="flex flex-col">
           {PRIORITY_OPTIONS.map((o) => (
@@ -135,7 +135,7 @@ export function EstimateChip({ task }: { task: Task }) {
   return (
     <Chip
       label={`Change the estimate of ${task.name}`}
-      className="text-[10px] text-muted-foreground flex items-center gap-0.5 tabular-nums shrink-0"
+      className="text-[11px] text-muted-foreground flex items-center gap-0.5 tabular-nums shrink-0"
       panel={() => (
         <div className="w-64">
           <EstimatePicker value={task.estimateMinutes} onChange={(estimateMinutes) => updateTask(task.id, { estimateMinutes })} />

@@ -14,7 +14,7 @@ import { renderPage, renderRegion } from "./resources/pdf";
 import { useObservatoryAi, useObservatorySettings } from "./settings";
 import { saveQuestion } from "./store";
 
-export const unverifiedBadge = "rounded-full border border-amber-300/60 px-2 text-[10px] uppercase tracking-wide text-amber-300";
+export const unverifiedBadge = "rounded-full border border-amber-300/60 px-2 text-[11px] uppercase tracking-wide text-amber-300";
 
 async function sourceCanvas(src: QuestionSource): Promise<HTMLCanvasElement> {
   const bytes = new Uint8Array(await readVaultBinary(src.pdf!));

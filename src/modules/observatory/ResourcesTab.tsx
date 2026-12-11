@@ -232,7 +232,7 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="min-w-0 truncate">{r.title || r.name}</span>
                       <span className="text-xs text-muted-foreground truncate">{r.name}</span>
-                      {r.processed && <span className="rounded-full border border-primary/40 text-primary px-2 text-[10px] uppercase tracking-wide">Processed</span>}
+                      {r.processed && <span className="rounded-full border border-primary/40 text-primary px-2 text-[11px] uppercase tracking-wide">Processed</span>}
                       {desktop && (
                         <span className="ml-auto flex gap-0.5">
                           <IconAction

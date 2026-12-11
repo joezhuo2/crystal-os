@@ -194,7 +194,7 @@ function ItemRow({ item, now, showAccount, children }: { item: MailItem; now: Da
           <p className="text-xs text-muted-foreground truncate">
             <span data-private>{item.from}</span> · {relativeDate(item.receivedAt, now)}
             {showAccount && ` · ${item.account}`}
-            {!item.confident && <span className="ml-1.5 rounded border border-border px-1 text-[10px] uppercase tracking-wide">unsure</span>}
+            {!item.confident && <span className="ml-1.5 rounded border border-border px-1 text-[11px] uppercase tracking-wide">unsure</span>}
           </p>
         </div>
         {children}

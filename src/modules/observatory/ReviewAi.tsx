@@ -24,7 +24,7 @@ export function SolutionDetails({ text, open }: { text: string; open?: boolean }
   return (
     <details open={open} className="rounded-lg border border-dashed border-primary/40 px-3 py-2" data-testid="ai-solution">
       <summary className="cursor-pointer text-xs text-muted-foreground">
-        AI solution <span className="ml-1 rounded-full border border-amber-300/60 px-1.5 text-[10px] uppercase tracking-wide text-amber-300">unverified</span>
+        AI solution <span className="ml-1 rounded-full border border-amber-300/60 px-1.5 text-[11px] uppercase tracking-wide text-amber-300">unverified</span>
       </summary>
       <div className={`${PROSE} pt-2`}>
         <Markdown>{text}</Markdown>
