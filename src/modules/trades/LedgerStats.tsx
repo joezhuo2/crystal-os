@@ -55,7 +55,7 @@ function Tile({ label, value, tone, hint }: { label: string; value: ReactNode; t
         {value}
       </p>
       <p className="text-xs text-muted-foreground">{label}</p>
-      {hint && <p className="text-[11px] text-muted-foreground/80">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

@@ -30,7 +30,7 @@ import { pnlClass, qtyLabel, rLabel, shortDate } from "./format";
 
 export function NotTakenBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-sky-400/40 px-1 text-[10px] uppercase tracking-wide text-sky-400 whitespace-nowrap">
+    <span className="inline-flex items-center gap-1 rounded border border-sky-400/40 px-1 text-[11px] uppercase tracking-wide text-sky-400 whitespace-nowrap">
       <EyeOff className="w-3 h-3" aria-hidden /> Not taken
     </span>
   );
