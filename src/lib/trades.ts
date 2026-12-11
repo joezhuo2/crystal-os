@@ -53,6 +53,9 @@ export interface Dividend {
 
 export type TradeGrade = "A" | "B" | "C" | "D" | "F";
 
+export type TradeEventDay = "cpi" | "fomc" | "earnings" | "other";
+export type HoldingStyle = "trade" | "investment";
+
 export interface TradeJournal {
   thesis?: string;
   target?: number;
@@ -61,14 +64,43 @@ export interface TradeJournal {
   followedRules?: boolean;
   grade?: TradeGrade;
   tags: string[];
+  plannedEntry?: number;
+  mae?: number;
+  mfe?: number;
+  eventDay?: TradeEventDay;
+  setup?: string;
+  style?: HoldingStyle;
   updatedAt: string;
 }
+
+export type MissedKind = "skipped" | "gut";
+
+export interface MissedTrade {
+  id: string;
+  taken: false;
+  kind: MissedKind;
+  account?: string;
+  symbol: string;
+  side: "buy" | "sell";
+  quantity: number;
+  entryPrice: number;
+  exitPrice?: number;
+  currency: TradeCurrency;
+  enteredAt: string;
+  exitedAt?: string;
+  journal: Omit<TradeJournal, "updatedAt">;
+  updatedAt: string;
+}
+
+export type MissedTradeInput = Omit<MissedTrade, "id" | "updatedAt">;
 
 export interface TradesData {
   events: TradeEvent[];
   fx: FxConversion[];
   dividends: Dividend[];
   journal: Record<string, TradeJournal>;
+  missed: MissedTrade[];
+  sectors: Record<string, string>;
   lastSync: string | null;
   syncing?: boolean;
   errors: { account: string; message: string }[];
@@ -97,6 +129,17 @@ export const deleteTradeEvent = (id: string) => request<TradesData>(eventUrl(id)
 
 export const saveTradeJournal = (positionId: string, journal: Omit<TradeJournal, "updatedAt">) =>
   request<TradesData>(`/api/trades/journal/${encodeURIComponent(positionId)}`, send("PUT", journal));
+
+const missedUrl = (id: string) => `/api/trades/missed/${encodeURIComponent(id)}`;
+
+export const addMissedTrade = (body: MissedTradeInput) => request<TradesData>("/api/trades/missed", send("POST", body));
+
+export const updateMissedTrade = ({ id, ...body }: MissedTradeInput & { id: string }) => request<TradesData>(missedUrl(id), send("PUT", body));
+
+export const deleteMissedTrade = (id: string) => request<TradesData>(missedUrl(id), { method: "DELETE" });
+
+export const saveSector = ({ symbol, sector }: { symbol: string; sector: string }) =>
+  request<TradesData>(`/api/trades/sectors/${encodeURIComponent(symbol)}`, send("PUT", { sector }));
 
 export const importTradesCsv = (csv: string) =>
   request<TradesData & { imported: number; dividends_imported: number; skipped: number }>("/api/trades/import", send("POST", { csv }));

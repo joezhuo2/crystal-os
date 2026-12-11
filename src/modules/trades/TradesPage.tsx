@@ -22,9 +22,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useDeleteTradeEvent, useImportTradesCsv, useTrades, useTradesSync } from "@/hooks/useTrades";
 import { relativeDate } from "@/lib/mail";
-import { formatMoney, formatPct, instrumentLabel, type TradeCurrency, type TradeEvent, type TradeJournal, type TradesData } from "@/lib/trades";
+import { formatMoney, formatPct, instrumentLabel, type MissedTrade, type TradeCurrency, type TradeEvent, type TradeJournal, type TradesData } from "@/lib/trades";
 import { buildLedger, filterPositions, fxSummary, inUsd, tagStats, tradeStats, usdPerCad, type Position, type TradeFilter, type TradeStats } from "@/lib/tradeLedger";
 import { tradeMatcher } from "@/lib/tradeSearch";
+import { missedPosition, rMultiple, statRows } from "@/lib/tradeStats";
+import { useLedgerSettings, type ResultUnit } from "@/lib/ledgerSettings";
 import { toLocalDateStr } from "@/lib/utils";
 import type { TabId } from "@/modules/registry";
 import { CumulativeChart, PnlCalendar, TickerBars } from "./TradesCharts";
@@ -34,15 +36,19 @@ import { DataTable, EmailLink, Empty, Td, Th } from "./shared";
 import { AcbSection, DividendsTable } from "./LedgerSections";
 import { ContributionRoom } from "./ContributionRoom";
 import { LedgerSearch } from "./LedgerSearch";
-import { dateTime, pnlClass, qtyLabel, shortDate } from "./format";
+import { LedgerStats } from "./LedgerStats";
+import { MissedTrades } from "./MissedTrades";
+import { dateTime, pnlClass, qtyLabel, rLabel, shortDate } from "./format";
 
-type Section = "closed" | "open" | "orders" | "tags" | "fx" | "dividends" | "acb" | "room";
+type Section = "closed" | "open" | "missed" | "stats" | "orders" | "tags" | "fx" | "dividends" | "acb" | "room";
 
 type CurrencyView = "ALL" | TradeCurrency;
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "closed", label: "Closed" },
   { id: "open", label: "Open" },
+  { id: "missed", label: "Not taken" },
+  { id: "stats", label: "Stats" },
   { id: "orders", label: "Orders" },
   { id: "tags", label: "Tags" },
   { id: "fx", label: "FX" },
@@ -187,16 +193,16 @@ function JournalCells({ journal }: { journal?: TradeJournal }) {
   );
 }
 
-function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]; journal: Record<string, TradeJournal>; onOpen: (p: Position) => void; onAddMissing: (p: Position) => void }) {
+function ClosedTable({ rows, journal, unit, onOpen, onAddMissing }: { rows: Position[]; journal: Record<string, TradeJournal>; unit: ResultUnit; onOpen: (p: Position) => void; onAddMissing: (p: Position) => void }) {
   const [sort, setSort] = useState<{ key: "date" | "pnl"; dir: 1 | -1 }>({ key: "date", dir: -1 });
   const sorted = useMemo(() => {
-    const value = (p: Position) => (sort.key === "pnl" ? p.realizedPnl : (p.closedAt ?? p.openedAt));
+    const value = (p: Position) => (sort.key === "pnl" ? (unit === "r" ? (rMultiple(p, journal[p.id]) ?? -Infinity) : p.realizedPnl) : (p.closedAt ?? p.openedAt));
     return [...rows].sort((a, b) => {
       const x = value(a);
       const y = value(b);
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
     });
-  }, [rows, sort]);
+  }, [rows, sort, unit, journal]);
 
   const sortHead = (key: "date" | "pnl", label: string, right?: boolean) => (
     <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"} className={`px-3 py-2.5 font-medium whitespace-nowrap ${right ? "text-right" : ""}`}>
@@ -217,8 +223,8 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
           {sortHead("date", "Opened → closed")}
           <Th right>Qty</Th>
           <Th right>Entry → exit</Th>
-          {sortHead("pnl", "P/L", true)}
-          <Th right>P/L %</Th>
+          {sortHead("pnl", unit === "r" ? "R" : "P/L", true)}
+          <Th right>{unit === "r" ? "P/L" : "P/L %"}</Th>
           <Th>Status</Th>
           <Th hide>Grade</Th>
           <Th hide>Rules</Th>
@@ -229,6 +235,7 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
     >
       {sorted.map((p) => {
         const j = journal[p.id];
+        const r = unit === "r" ? rMultiple(p, j) : null;
         return (
           <tr key={p.id} onClick={() => onOpen(p)} className="border-t border-border/40 hover:bg-primary/5 transition-colors cursor-pointer">
             <Td>
@@ -254,6 +261,15 @@ function ClosedTable({ rows, journal, onOpen, onAddMissing }: { rows: Position[]
                   <AlertTriangle className="text-amber-400" /> Add the missing buy
                 </Button>
               </td>
+            ) : unit === "r" ? (
+              <>
+                <Td right className={`font-semibold ${r === null ? "text-muted-foreground" : pnlClass(r)}`}>
+                  <span data-private>{r === null ? "No stop" : rLabel(r)}</span>
+                </Td>
+                <Td right className={pnlClass(p.realizedPnl)}>
+                  <span data-private>{formatMoney(p.realizedPnl, p.currency, true)}</span>
+                </Td>
+              </>
             ) : (
               <>
                 <Td right className={`font-semibold ${pnlClass(p.realizedPnl)}`}>
@@ -567,7 +583,12 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   const ledger = useMemo(() => buildLedger(data.events, today), [data.events, today]);
   const accounts = useMemo(() => [...new Set(data.events.map((e) => e.account))].sort(), [data.events]);
   const knownIds = useMemo(() => new Set(data.events.map((e) => e.id)), [data.events]);
-  const allTags = useMemo(() => [...new Set(Object.values(data.journal).flatMap((j) => j.tags))].sort(), [data.journal]);
+  const allTags = useMemo(() => [...new Set([...Object.values(data.journal), ...data.missed.map((m) => m.journal)].flatMap((j) => j.tags))].sort(), [data.journal, data.missed]);
+  const setups = useMemo(
+    () => [...new Set([...Object.values(data.journal), ...data.missed.map((m) => m.journal)].flatMap((j) => (j.setup ? [j.setup] : [])))].sort(),
+    [data.journal, data.missed],
+  );
+  const { unit } = useLedgerSettings();
 
   const tradeFilter: TradeFilter = {
     account: filter.account || undefined,
@@ -595,6 +616,20 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
     return view === "ALL" ? inUsd(done, rate) : done;
   }, [closedRows, view, rate]);
   const stats = useMemo(() => tradeStats(counted), [counted]);
+  const statView = useMemo(() => statRows(closedRows, data.journal, view === "ALL" ? rate : null), [closedRows, data.journal, view, rate]);
+  const missedRows = useMemo(
+    () => {
+      const matches = tradeMatcher(search);
+      const byId = new Map(data.missed.map((m) => [m.id, m]));
+      const pseudo = data.missed.map((m) => missedPosition(m, today));
+      const journals = Object.fromEntries(data.missed.map((m) => [m.id, { ...m.journal, updatedAt: m.updatedAt }]));
+      return filterPositions(pseudo, tradeFilter, journals)
+        .filter((p) => inView(p.currency) && matches(p, journals[p.id]))
+        .map((p) => byId.get(p.id) as MissedTrade);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.missed, filter.account, filter.kind, filter.period, filter.tag, today, search, view],
+  );
   const orders = useMemo(
     () =>
       ledger.orders.filter(
@@ -662,7 +697,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   };
 
   const syncing = sync.isPending || !!data.syncing;
-  const counts: Record<Section, number> = { closed: closedRows.length, open: openRows.length, orders: orders.length, tags: 0, fx: data.fx.length, dividends: dividends.length, acb: 0, room: 0 };
+  const counts: Record<Section, number> = { closed: closedRows.length, open: openRows.length, missed: missedRows.length, stats: 0, orders: orders.length, tags: 0, fx: data.fx.length, dividends: dividends.length, acb: 0, room: 0 };
   const shownSection = useDeferredValue(section);
   const { still } = useAppActivity();
   const statsTitle = view === "ALL" && currencies.length > 1 ? `All in USD (C$1 = US$${rate.toFixed(3)})` : undefined;
@@ -687,9 +722,23 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   const panelView = useMemo(
     () =>
       shownSection === "closed" ? (
-        <ClosedTable rows={closedRows} journal={data.journal} onOpen={openPosition} onAddMissing={addMissing} />
+        <ClosedTable rows={closedRows} journal={data.journal} unit={unit} onOpen={openPosition} onAddMissing={addMissing} />
       ) : shownSection === "open" ? (
         <OpenTable rows={openRows} journal={data.journal} today={today} onOpen={openPosition} searching={!!search} />
+      ) : shownSection === "missed" ? (
+        <MissedTrades rows={missedRows} accounts={accounts} suggestions={allTags} setups={setups} unit={unit} searching={!!search} />
+      ) : shownSection === "stats" ? (
+        <LedgerStats
+          rows={statView}
+          missed={missedRows}
+          open={openRows}
+          sectors={data.sectors}
+          events={orders}
+          fx={data.fx}
+          currency={view === "ALL" ? "USD" : view}
+          usdPerCad={view === "ALL" ? rate : null}
+          today={today}
+        />
       ) : shownSection === "orders" ? (
         <OrdersTable rows={orders} onEdit={editEvent} onDelete={setDeleting} />
       ) : shownSection === "tags" ? (
@@ -703,9 +752,9 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
       ) : (
         <FxTable fx={data.fx} />
       ),
-    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, today, openPosition, addMissing, editEvent, search],
+    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, data.sectors, today, openPosition, addMissing, editEvent, search, unit, missedRows, accounts, allTags, setups, statView, view, rate],
   );
-  const hasData = data.events.length > 0 || data.dividends.length > 0;
+  const hasData = data.events.length > 0 || data.dividends.length > 0 || data.missed.length > 0;
 
   return (
     <>
@@ -825,6 +874,8 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
           position={selected}
           journal={data.journal[selected.id]}
           suggestions={allTags}
+          setups={setups}
+          sector={data.sectors[selected.symbol]}
           onClose={() => setSelectedId(null)}
           onEdit={editEvent}
           onDelete={setDeleting}
