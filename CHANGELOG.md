@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.13] - 2026-12-11 - AI coaching in The Ledger, and theme-ready page colors.
+
+### Added
+
+- **AI trade feedback.** Pick an AI provider and model in **Settings → The Ledger** (off by default). The journal editor and the Not taken dialog then have **AI feedback**: it reads the trade's facts and notes and streams short coaching on what went well, what to improve, rule adherence and risk. **Save to journal** keeps it with the trade. The **Stats** tab has **Analyze my journal**, which looks at your stats, your 50 most recent trades and your trades not taken and suggests patterns, mistakes, strengths and three rules to try; the last analysis is kept on this device. Nothing is sent until you pick a provider and click. ([#215](https://github.com/joezhuo2/crystal-os/issues/215))
+
+### Changed
+
+- **Theme colors.** Each page's palette in the stylesheet is now a set of theme variables instead of fixed colors, so themes can restyle them. Nothing looks different. Weather sky and sun art stays fixed. ([#209](https://github.com/joezhuo2/crystal-os/issues/209))
+
 ## [v0.21.12] - 2026-12-11 - Trades not taken and a Stats tab in The Ledger.
 
 ### Added

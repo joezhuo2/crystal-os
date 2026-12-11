@@ -101,11 +101,11 @@
 
   .mesh-gradient-bg {
     background: linear-gradient(135deg, 
-      hsl(222 47% 11%) 0%, 
-      hsl(224 47% 14%) 25%,
-      hsl(217 33% 15%) 50%,
-      hsl(230 40% 12%) 75%,
-      hsl(222 47% 11%) 100%
+      hsl(var(--background)) 0%, 
+      hsl(var(--mesh-mid)) 25%,
+      hsl(var(--popover)) 50%,
+      hsl(var(--mesh-deep)) 75%,
+      hsl(var(--background)) 100%
     );
   }
 
@@ -136,7 +136,7 @@
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: hsl(217 33% 24%) transparent;
+    scrollbar-color: hsl(var(--scrollbar)) transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -148,7 +148,7 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: hsl(217 33% 30%);
+    background: hsl(var(--scrollbar-thumb));
     border-radius: 4px;
   }
 
@@ -163,6 +163,18 @@
    glitching frame around the shell, plus a monochrome header, button and
    sidebar. Leaving the tab removes the classes, so the app returns to glass. */
 @layer components {
+  :root {
+    --terminal-black: 0 0% 0%;
+    --terminal-screen: 0 0% 2%;
+    --terminal-fg: 0 0% 98%;
+    --terminal-text: 0 0% 89.8%;
+    --terminal-soft: 0 0% 83.1%;
+    --terminal-muted: 0 0% 63.9%;
+    --terminal-dim: 0 0% 45.1%;
+    --terminal-glitch-red: 345.9 100% 50%;
+    --terminal-glitch-cyan: 183.5 100% 50%;
+  }
+
   .terminal-font {
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
   }
@@ -170,14 +182,14 @@
   .terminal-glitch-frame {
     position: relative;
     border-radius: 0.375rem;
-    background-color: #050505;
+    background-color: hsl(var(--terminal-screen));
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0,
       transparent 2px,
-      rgb(255 255 255 / 0.025) 3px
+      hsl(var(--glass-bg) / 0.025) 3px
     );
-    box-shadow: 0 0 0 2px #000, 0 0 0 3px rgb(255 255 255 / 0.1), 0 16px 48px rgb(0 0 0 / 0.65);
+    box-shadow: 0 0 0 2px hsl(var(--terminal-black)), 0 0 0 3px hsl(var(--glass-bg) / 0.1), 0 16px 48px hsl(var(--glass-shadow) / 0.65);
   }
 
   /* Thick black slices of the border tear off and jump sideways. */
@@ -192,16 +204,16 @@
 
   /* Faint white edges keep the black tears readable on the black backdrop. */
   .terminal-glitch-frame::before {
-    border: 5px solid #000;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    border: 5px solid hsl(var(--terminal-black));
+    box-shadow: 0 0 0 1px hsl(var(--glass-bg) / 0.3), inset 0 0 0 1px hsl(var(--glass-bg) / 0.18);
     animation: terminal-glitch-slice 2.6s steps(1, end) infinite;
   }
 
   /* A thin, faint chromatic echo flickering on a different rhythm. */
   .terminal-glitch-frame::after {
     inset: -9px;
-    border: 1px solid rgb(255 255 255 / 0.28);
-    box-shadow: -2px 0 0 rgb(255 0 60 / 0.35), 2px 0 0 rgb(0 240 255 / 0.35);
+    border: 1px solid hsl(var(--glass-bg) / 0.28);
+    box-shadow: -2px 0 0 hsl(var(--terminal-glitch-red) / 0.35), 2px 0 0 hsl(var(--terminal-glitch-cyan) / 0.35);
     animation: terminal-glitch-echo 1.9s steps(1, end) infinite;
   }
 
@@ -237,7 +249,7 @@
   .terminal-glitch-text {
     position: relative;
     display: inline-block;
-    color: #fafafa;
+    color: hsl(var(--terminal-fg));
   }
 
   .terminal-glitch-text::before,
@@ -250,13 +262,13 @@
   }
 
   .terminal-glitch-text::before {
-    color: rgb(255 255 255 / 0.9);
-    text-shadow: 0 0 6px rgb(255 255 255 / 0.35);
+    color: hsl(var(--glass-bg) / 0.9);
+    text-shadow: 0 0 6px hsl(var(--glass-bg) / 0.35);
     animation: terminal-glitch-text-a 3.1s steps(1, end) infinite;
   }
 
   .terminal-glitch-text::after {
-    color: rgb(115 115 115 / 0.9);
+    color: hsl(var(--terminal-dim) / 0.9);
     animation: terminal-glitch-text-b 2.3s steps(1, end) infinite;
   }
 
@@ -279,21 +291,21 @@
   .terminal-btn {
     @apply inline-flex h-9 items-center gap-2 rounded-sm px-3 text-xs font-semibold uppercase tracking-[0.18em] transition-colors duration-150 cursor-pointer;
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
-    background: #000;
-    color: #e5e5e5;
-    border: 1px solid rgb(255 255 255 / 0.22);
-    box-shadow: 0 0 0 1px #000;
+    background: hsl(var(--terminal-black));
+    color: hsl(var(--terminal-text));
+    border: 1px solid hsl(var(--glass-bg) / 0.22);
+    box-shadow: 0 0 0 1px hsl(var(--terminal-black));
   }
 
   .terminal-btn:hover:not(:disabled) {
-    background: #fafafa;
-    color: #000;
-    border-color: #fafafa;
+    background: hsl(var(--terminal-fg));
+    color: hsl(var(--terminal-black));
+    border-color: hsl(var(--terminal-fg));
     animation: terminal-btn-glitch 0.45s steps(1, end) infinite;
   }
 
   .terminal-btn:focus-visible {
-    outline: 2px solid #fafafa;
+    outline: 2px solid hsl(var(--terminal-fg));
     outline-offset: 2px;
   }
 
@@ -302,29 +314,29 @@
   }
 
   @keyframes terminal-btn-glitch {
-    0%   { box-shadow: -2px 0 0 rgb(255 0 60 / 0.7), 2px 0 0 rgb(0 240 255 / 0.7); }
-    33%  { box-shadow: 2px 0 0 rgb(255 0 60 / 0.7), -2px 0 0 rgb(0 240 255 / 0.7); }
-    66%  { box-shadow: 0 0 0 1px #000; }
+    0%   { box-shadow: -2px 0 0 hsl(var(--terminal-glitch-red) / 0.7), 2px 0 0 hsl(var(--terminal-glitch-cyan) / 0.7); }
+    33%  { box-shadow: 2px 0 0 hsl(var(--terminal-glitch-red) / 0.7), -2px 0 0 hsl(var(--terminal-glitch-cyan) / 0.7); }
+    66%  { box-shadow: 0 0 0 1px hsl(var(--terminal-black)); }
   }
 
   /* One pill per shell above the terminal frame. */
   .terminal-tab {
     @apply inline-flex h-8 max-w-[12rem] shrink-0 items-center rounded-sm text-[11px] uppercase tracking-[0.14em] transition-colors duration-150;
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
-    background: #000;
-    color: #a3a3a3;
-    border: 1px solid rgb(255 255 255 / 0.12);
+    background: hsl(var(--terminal-black));
+    color: hsl(var(--terminal-muted));
+    border: 1px solid hsl(var(--glass-bg) / 0.12);
   }
 
   .terminal-tab:hover {
-    color: #e5e5e5;
-    border-color: rgb(255 255 255 / 0.3);
+    color: hsl(var(--terminal-text));
+    border-color: hsl(var(--glass-bg) / 0.3);
   }
 
   .terminal-tab[data-active] {
-    color: #fafafa;
-    border-color: #fafafa;
-    box-shadow: 0 0 10px rgb(255 255 255 / 0.18), inset 0 -2px 0 #fafafa;
+    color: hsl(var(--terminal-fg));
+    border-color: hsl(var(--terminal-fg));
+    box-shadow: 0 0 10px hsl(var(--glass-bg) / 0.18), inset 0 -2px 0 hsl(var(--terminal-fg));
   }
 
   .terminal-tab[data-exited] .terminal-tab-label {
@@ -340,20 +352,20 @@
   }
 
   .terminal-tab-close:hover {
-    background: #fafafa;
-    color: #000;
+    background: hsl(var(--terminal-fg));
+    color: hsl(var(--terminal-black));
   }
 
   .terminal-tab-label:focus-visible,
   .terminal-tab-close:focus-visible {
-    outline: 2px solid #fafafa;
+    outline: 2px solid hsl(var(--terminal-fg));
     outline-offset: 1px;
   }
 
   /* On screen in a split, but not the focused pane. */
   .terminal-tab[data-visible] {
-    color: #d4d4d4;
-    border-color: rgb(255 255 255 / 0.45);
+    color: hsl(var(--terminal-soft));
+    border-color: hsl(var(--glass-bg) / 0.45);
   }
 
   .terminal-tab[data-dragging] {
@@ -364,22 +376,22 @@
   .terminal-pane-header {
     @apply flex h-6 shrink-0 items-center gap-2 pl-2 pr-0.5 text-[11px] uppercase tracking-[0.14em] cursor-grab select-none;
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
-    color: #737373;
+    color: hsl(var(--terminal-dim));
   }
 
   .terminal-pane-header[data-focused] {
-    color: #fafafa;
+    color: hsl(var(--terminal-fg));
   }
 
   .terminal-pane {
     @apply rounded-sm p-1.5;
-    border: 1px solid rgb(255 255 255 / 0.1);
+    border: 1px solid hsl(var(--glass-bg) / 0.1);
     transition: border-color 150ms, box-shadow 150ms;
   }
 
   .terminal-pane[data-focused] {
-    border-color: rgb(255 255 255 / 0.55);
-    box-shadow: 0 0 12px rgb(255 255 255 / 0.08);
+    border-color: hsl(var(--glass-bg) / 0.55);
+    box-shadow: 0 0 12px hsl(var(--glass-bg) / 0.08);
   }
 
   /* Wide hit area centred on the gap between two panes. */
@@ -421,7 +433,7 @@
 
   .terminal-divider:hover::after,
   .terminal-divider:active::after {
-    background: rgb(255 255 255 / 0.6);
+    background: hsl(var(--glass-bg) / 0.6);
   }
 
   /* Outline of where a dragged tab would land. */
@@ -429,10 +441,10 @@
     position: absolute;
     z-index: 20;
     pointer-events: none;
-    border: 2px solid rgb(255 255 255 / 0.85);
+    border: 2px solid hsl(var(--glass-bg) / 0.85);
     border-radius: 0.25rem;
-    background: rgb(255 255 255 / 0.08);
-    box-shadow: inset 0 0 24px rgb(255 255 255 / 0.08), 0 0 16px rgb(255 255 255 / 0.15);
+    background: hsl(var(--glass-bg) / 0.08);
+    box-shadow: inset 0 0 24px hsl(var(--glass-bg) / 0.08), 0 0 16px hsl(var(--glass-bg) / 0.15);
     transition: left 120ms ease-out, top 120ms ease-out, width 120ms ease-out, height 120ms ease-out;
   }
 
@@ -440,9 +452,9 @@
     position: fixed;
     z-index: 100;
     pointer-events: none;
-    color: #fafafa;
-    border-color: #fafafa;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
+    color: hsl(var(--terminal-fg));
+    border-color: hsl(var(--terminal-fg));
+    box-shadow: 0 8px 24px hsl(var(--glass-shadow) / 0.6);
   }
 
   .terminal-dragging,
@@ -453,8 +465,8 @@
 
   /* Sidebar while the Terminal tab is open. */
   .sidebar-terminal {
-    background: rgb(0 0 0 / 0.72);
-    border-color: rgb(255 255 255 / 0.08);
+    background: hsl(var(--terminal-black) / 0.72);
+    border-color: hsl(var(--glass-bg) / 0.08);
   }
 
   .sidebar-terminal button {
@@ -489,15 +501,37 @@
    carry the look. On <body> as well (Index.tsx) so portalled dialogs, menus
    and toasts follow it; the Home box takes the --portal-* colours. */
 @layer components {
+  :root {
+    --portal-void: 0 20% 2%;
+    --portal-smoke: 351.4 24.1% 5.7%;
+    --portal-peach: 20 80.4% 78%;
+    --portal-rose: 351.4 41.8% 73.7%;
+    --portal-ivory: 26.4 100% 95.1%;
+    --portal-ivory-warm: 28.6 100% 95.9%;
+    --portal-ivory-light: 32 100% 97.1%;
+    --portal-frame-shade: 0 29% 12.2%;
+    --portal-host: 350 27.3% 4.3%;
+    --portal-screen: 345 25% 3.1%;
+    --portal-pill-fill: 352.5 25% 6.3%;
+    --portal-badge: 0 84.2% 60.2%;
+    --portal-ember: 6 33.3% 11.8%;
+    --portal-sidebar-mid: 340 23.1% 2.5%;
+    --portal-sidebar-bottom: 345 28.6% 11%;
+    --portal-box-ink: 27.7 100% 97.5%;
+    --portal-box-deep: 348 33.3% 2.9%;
+    --portal-box-night: 0 42.9% 2.7%;
+    --portal-box-shadow: 0 60% 2%;
+  }
+
   .portal-root,
   body.portal-theme,
   .home-space-portal {
-    --portal-bg: #060404;
-    --portal-surface: rgb(18 11 12 / 0.55);
-    --portal-a: #f4b89a;
-    --portal-b: #d8a0a8;
-    --portal-cream: #fff1e6;
-    --portal-hover-text: #fff4ea;
+    --portal-bg: hsl(var(--portal-void));
+    --portal-surface: hsl(var(--portal-smoke) / 0.55);
+    --portal-a: hsl(var(--portal-peach));
+    --portal-b: hsl(var(--portal-rose));
+    --portal-cream: hsl(var(--portal-ivory));
+    --portal-hover-text: hsl(var(--portal-ivory-warm));
   }
 
   .portal-root,
@@ -529,12 +563,12 @@
     position: relative;
     border-radius: 16px;
     padding: 3px;
-    background: linear-gradient(160deg, rgb(255 241 230 / 0.16), rgb(40 22 22 / 0.28) 45%, rgb(244 184 154 / 0.12));
+    background: linear-gradient(160deg, hsl(var(--portal-ivory) / 0.16), hsl(var(--portal-frame-shade) / 0.28) 45%, hsl(var(--portal-peach) / 0.12));
     box-shadow:
-      inset 0 0 0 1px rgb(255 241 230 / 0.22),
-      inset 0 1px 0 rgb(255 248 240 / 0.35),
+      inset 0 0 0 1px hsl(var(--portal-ivory) / 0.22),
+      inset 0 1px 0 hsl(var(--portal-ivory-light) / 0.35),
       0 0 40px color-mix(in srgb, var(--portal-a) 22%, transparent),
-      0 20px 60px rgb(0 0 0 / 0.55);
+      0 20px 60px hsl(var(--glass-shadow) / 0.55);
   }
 
   /* A still, soft halo: peach where the disk is bright, rose on the far side. */
@@ -561,13 +595,13 @@
     position: relative;
     border-radius: 13px;
     padding: 5px;
-    background: rgb(14 8 9 / 0.42);
+    background: hsl(var(--portal-host) / 0.42);
   }
 
   .portal-screen {
     position: relative;
     border-radius: 4px;
-    background: rgb(10 6 7 / 0.5);
+    background: hsl(var(--portal-screen) / 0.5);
   }
 
   /* Placeholder content fades in on each app switch, matching the page fade
@@ -616,9 +650,9 @@
   .portal-pill,
   .portal-icon-btn {
     @apply inline-flex h-9 items-center transition-[color,background-color,border-color,box-shadow,text-shadow] duration-200 cursor-pointer select-none;
-    color: rgb(255 255 255 / 0.68);
-    background: rgb(255 255 255 / 0.04);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    color: hsl(var(--glass-bg) / 0.68);
+    background: hsl(var(--glass-bg) / 0.04);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
   }
 
   .portal-pill {
@@ -630,19 +664,19 @@
   }
 
   .portal-icon-btn:hover {
-    color: #fff;
-    background: rgb(255 255 255 / 0.08);
+    color: hsl(var(--glass-bg));
+    background: hsl(var(--glass-bg) / 0.08);
     border-color: color-mix(in srgb, var(--portal-a) 45%, transparent);
   }
 
   /* App pill hover: a gradient border in the Portal's peach and rose (an opaque
-     #140c0d padding-box fill over a border-box gradient, so the gradient shows
+     --portal-pill-fill padding-box fill over a border-box gradient, so the gradient shows
      only as the edge; --portal-surface is translucent), cream glowing text,
      and a soft outer glow. The active pill keeps its own style. */
   .portal-pill:not(.portal-pill-active):hover {
-    color: var(--portal-hover-text, #fff);
+    color: var(--portal-hover-text, hsl(var(--glass-bg)));
     background:
-      linear-gradient(color-mix(in srgb, var(--portal-a) 14%, #140c0d), color-mix(in srgb, var(--portal-b) 8%, #140c0d)) padding-box,
+      linear-gradient(color-mix(in srgb, var(--portal-a) 14%, hsl(var(--portal-pill-fill))), color-mix(in srgb, var(--portal-b) 8%, hsl(var(--portal-pill-fill)))) padding-box,
       linear-gradient(90deg, var(--portal-a), var(--portal-b)) border-box;
     border-color: transparent;
     text-shadow: 0 0 10px color-mix(in srgb, var(--portal-b) 60%, transparent);
@@ -653,24 +687,24 @@
 
   /* App pill tooltip (PortalNavbar.tsx): a small card with a gradient
      border, the app name in cream text, and the hint below it. The fill is opaque
-     (#140c0d) so the border gradient shows only as the edge. Scoped
+     (--portal-pill-fill) so the border gradient shows only as the edge. Scoped
      under .portal-root so it outranks the default tooltip utilities
      (bg-popover, text-sm, shadow-md, ...) that TooltipContent also applies. */
   .portal-root .portal-tooltip {
     @apply flex flex-col gap-0.5 rounded-lg px-3 py-1.5 text-xs;
-    color: rgb(255 255 255 / 0.72);
+    color: hsl(var(--glass-bg) / 0.72);
     background:
-      linear-gradient(color-mix(in srgb, var(--portal-a) 16%, #140c0d), color-mix(in srgb, var(--portal-b) 10%, #140c0d)) padding-box,
+      linear-gradient(color-mix(in srgb, var(--portal-a) 16%, hsl(var(--portal-pill-fill))), color-mix(in srgb, var(--portal-b) 10%, hsl(var(--portal-pill-fill)))) padding-box,
       linear-gradient(90deg, var(--portal-a), var(--portal-b)) border-box;
     border: 1px solid transparent;
     box-shadow:
       0 0 18px color-mix(in srgb, var(--portal-a) 35%, transparent),
-      0 8px 24px rgb(0 0 0 / 0.5);
+      0 8px 24px hsl(var(--glass-shadow) / 0.5);
   }
 
   .portal-tooltip-name {
     @apply text-sm font-semibold;
-    color: var(--portal-hover-text, #fff);
+    color: var(--portal-hover-text, hsl(var(--glass-bg)));
     text-shadow: 0 0 10px color-mix(in srgb, var(--portal-b) 60%, transparent);
   }
 
@@ -680,7 +714,7 @@
 
   .portal-pill-active,
   .portal-pill-active:hover {
-    color: #fff;
+    color: hsl(var(--glass-bg));
     background: color-mix(in srgb, var(--portal-a) 20%, transparent);
     border-color: color-mix(in srgb, var(--portal-a) 65%, transparent);
     box-shadow:
@@ -697,13 +731,13 @@
 
   .portal-tile {
     @apply flex flex-col items-center gap-2 rounded-xl px-5 py-4 transition-[color,background-color,border-color,box-shadow,transform] duration-200 cursor-pointer;
-    color: rgb(255 255 255 / 0.8);
-    background: rgb(255 255 255 / 0.03);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    color: hsl(var(--glass-bg) / 0.8);
+    background: hsl(var(--glass-bg) / 0.03);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
   }
 
   .portal-tile:hover {
-    color: #fff;
+    color: hsl(var(--glass-bg));
     background: color-mix(in srgb, var(--portal-a) 12%, transparent);
     border-color: color-mix(in srgb, var(--portal-a) 50%, transparent);
     box-shadow: 0 0 20px color-mix(in srgb, var(--portal-a) 25%, transparent);
@@ -718,9 +752,9 @@
     height: 1.125rem;
     padding: 0 0.3rem;
     font-size: 10px;
-    color: #fff;
-    background: #ef4444;
-    box-shadow: 0 0 0 2px rgb(0 0 0 / 0.55);
+    color: hsl(var(--glass-bg));
+    background: hsl(var(--portal-badge));
+    box-shadow: 0 0 0 2px hsl(var(--glass-shadow) / 0.55);
   }
 
   .sidebar-badge {
@@ -748,10 +782,10 @@
   /* Sidebar while The Portal is open: warm dark glass over the black hole,
      edged with a faint cream line instead of the glass border. */
   .sidebar-portal {
-    background: linear-gradient(180deg, rgb(40 22 20 / 0.72) 0%, rgb(8 5 6 / 0.82) 50%, rgb(36 20 24 / 0.65) 100%);
+    background: linear-gradient(180deg, hsl(var(--portal-ember) / 0.72) 0%, hsl(var(--portal-sidebar-mid) / 0.82) 50%, hsl(var(--portal-sidebar-bottom) / 0.65) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(255 241 230 / 0.18),
+      inset -1px 0 0 hsl(var(--portal-ivory) / 0.18),
       6px 0 28px color-mix(in srgb, var(--portal-a) 14%, transparent);
   }
 
@@ -786,17 +820,26 @@
  * Index.tsx from the user's theme (src/lib/harness/store.ts).
  * ------------------------------------------------------------------ */
 @layer components {
+  :root {
+    --nebula-void: 248.6 63.6% 2.2%;
+    --nebula-ink: 250 100% 97.6%;
+    --nebula-glass: 248.6 53.8% 5.1%;
+    --nebula-sidebar: 250.9 64.7% 3.3%;
+    --nebula-bubble: 253.8 48.1% 10.6%;
+    --nebula-warn: 43.3 96.4% 56.3%;
+  }
+
   .nebula-root {
-    background: #030209;
-    color: #f5f3ff;
+    background: hsl(var(--nebula-void));
+    color: hsl(var(--nebula-ink));
   }
 
   .nebula-panel {
     border-radius: 1rem;
-    background: rgb(8 6 20 / 0.55);
-    border: 1px solid color-mix(in srgb, var(--nebula-a) 22%, rgb(255 255 255 / 0.06));
+    background: hsl(var(--nebula-glass) / 0.55);
+    border: 1px solid color-mix(in srgb, var(--nebula-a) 22%, hsl(var(--glass-bg) / 0.06));
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.04),
       0 0 40px color-mix(in srgb, var(--nebula-a) 10%, transparent);
     backdrop-filter: blur(calc(14px * var(--blur-scale, 1))) saturate(1.2);
   }
@@ -804,9 +847,9 @@
   .sidebar-nebula {
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--nebula-a) 16%, rgb(5 3 14 / 0.9)) 0%,
-      rgb(5 3 14 / 0.78) 50%,
-      color-mix(in srgb, var(--nebula-b) 12%, rgb(5 3 14 / 0.9)) 100%
+      color-mix(in srgb, var(--nebula-a) 16%, hsl(var(--nebula-sidebar) / 0.9)) 0%,
+      hsl(var(--nebula-sidebar) / 0.78) 50%,
+      color-mix(in srgb, var(--nebula-b) 12%, hsl(var(--nebula-sidebar) / 0.9)) 100%
     );
     border-color: transparent;
     box-shadow:
@@ -822,10 +865,10 @@
     display: inline-flex;
     padding: 2px;
     border-radius: 0.6rem;
-    background: rgb(255 255 255 / 0.04);
-    border: 1px solid rgb(255 255 255 / 0.08);
-    --cd-glide-bg: rgb(255 255 255 / 0.14);
-    --cd-glide-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+    background: hsl(var(--glass-bg) / 0.04);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
+    --cd-glide-bg: hsl(var(--glass-bg) / 0.14);
+    --cd-glide-shadow: inset 0 0 0 1px hsl(var(--glass-bg) / 0.2);
     --cd-glide-radius: 0.45rem;
   }
 
@@ -834,12 +877,12 @@
     font-size: 0.75rem;
     font-weight: 500;
     border-radius: 0.45rem;
-    color: rgb(255 255 255 / 0.55);
+    color: hsl(var(--glass-bg) / 0.55);
     transition: background-color 150ms, color 150ms, box-shadow 150ms;
   }
 
   .nebula-segmented button:hover:not(:disabled) {
-    color: #fff;
+    color: hsl(var(--glass-bg));
   }
 
   .nebula-segmented button:disabled {
@@ -848,7 +891,7 @@
   }
 
   .nebula-segmented button[data-active] {
-    color: #fff;
+    color: hsl(var(--glass-bg));
   }
 
   .nebula-chip {
@@ -859,15 +902,15 @@
     padding: 0 0.6rem;
     border-radius: 0.5rem;
     font-size: 0.75rem;
-    color: rgb(255 255 255 / 0.75);
-    background: rgb(255 255 255 / 0.04);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    color: hsl(var(--glass-bg) / 0.75);
+    background: hsl(var(--glass-bg) / 0.04);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
     transition: border-color 150ms, color 150ms;
   }
 
   .nebula-chip:hover,
   .nebula-chip[data-state="open"] {
-    color: #fff;
+    color: hsl(var(--glass-bg));
     border-color: color-mix(in srgb, var(--nebula-c) 50%, transparent);
   }
 
@@ -878,14 +921,14 @@
 
   .nebula-user-bubble {
     border-radius: 1rem 1rem 0.3rem 1rem;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--nebula-a) 45%, rgb(20 14 40)), color-mix(in srgb, var(--nebula-b) 30%, rgb(20 14 40)));
-    border: 1px solid rgb(255 255 255 / 0.08);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--nebula-a) 45%, hsl(var(--nebula-bubble))), color-mix(in srgb, var(--nebula-b) 30%, hsl(var(--nebula-bubble))));
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
   }
 
   .nebula-model-badge {
     padding: 0.05rem 0.45rem;
     border-radius: 999px;
-    color: #fff;
+    color: hsl(var(--glass-bg));
     background: color-mix(in srgb, var(--nebula-c) 22%, transparent);
     border: 1px solid color-mix(in srgb, var(--nebula-c) 40%, transparent);
   }
@@ -893,15 +936,15 @@
   .nebula-block {
     overflow: hidden;
     border-radius: 0.6rem;
-    background: rgb(0 0 0 / 0.25);
-    border: 1px solid rgb(255 255 255 / 0.06);
+    background: hsl(var(--glass-shadow) / 0.25);
+    border: 1px solid hsl(var(--glass-bg) / 0.06);
   }
 
   .nebula-permission {
     padding: 0.75rem;
     border-radius: 0.7rem;
-    background: rgb(251 191 36 / 0.06);
-    border: 1px solid rgb(251 191 36 / 0.2);
+    background: hsl(var(--nebula-warn) / 0.06);
+    border: 1px solid hsl(var(--nebula-warn) / 0.2);
   }
 
   .nebula-permission-pending {
@@ -910,8 +953,8 @@
 
   .nebula-composer {
     border-radius: 0.9rem;
-    background: rgb(0 0 0 / 0.3);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    background: hsl(var(--glass-shadow) / 0.3);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
     transition: border-color 150ms, box-shadow 150ms;
   }
 
@@ -922,7 +965,7 @@
 
   .nebula-send {
     background: linear-gradient(135deg, var(--nebula-a), var(--nebula-b));
-    color: #fff;
+    color: hsl(var(--glass-bg));
   }
 
   .nebula-fallback {
@@ -930,7 +973,7 @@
       radial-gradient(ellipse 60% 50% at 30% 35%, color-mix(in srgb, var(--nebula-a) 55%, transparent), transparent 70%),
       radial-gradient(ellipse 50% 45% at 70% 60%, color-mix(in srgb, var(--nebula-b) 45%, transparent), transparent 70%),
       radial-gradient(ellipse 40% 35% at 50% 50%, color-mix(in srgb, var(--nebula-c) 35%, transparent), transparent 70%),
-      #030209;
+      hsl(var(--nebula-void));
     animation: nebula-fallback-swirl 90s linear infinite;
   }
 
@@ -946,10 +989,10 @@
   @keyframes nebula-attention {
     0%,
     100% {
-      box-shadow: 0 0 0 rgb(251 191 36 / 0);
+      box-shadow: 0 0 0 hsl(var(--nebula-warn) / 0);
     }
     50% {
-      box-shadow: 0 0 18px rgb(251 191 36 / 0.25);
+      box-shadow: 0 0 18px hsl(var(--nebula-warn) / 0.25);
     }
   }
 
@@ -978,9 +1021,43 @@
  * of those would cut the glass off from what sits behind it.
  * ------------------------------------------------------------------ */
 @layer components {
+  :root {
+    --obsidian-void: 261.8 73.3% 2.9%;
+    --obsidian-plum: 266.5 68% 19.6%;
+    --obsidian-glass-deep: 261.8 64.7% 6.7%;
+    --obsidian-shadow: 258 100% 2%;
+    --obsidian-star: 270 100% 98%;
+    --obsidian-mist: 268.7 100% 95.5%;
+    --obsidian-lavender: 268.6 100% 91.8%;
+    --obsidian-lilac: 269.2 97.4% 85.1%;
+    --obsidian-violet: 270 95.2% 75.3%;
+    --obsidian-amethyst: 270.7 91% 65.1%;
+    --obsidian-purple: 271.5 81.3% 55.9%;
+    --obsidian-purple-deep: 272.1 71.7% 47.1%;
+    --obsidian-purple-dark: 273.6 65.6% 32%;
+    --obsidian-pink: 288.3 95.8% 90.6%;
+    --obsidian-magenta: 293.4 69.5% 48.8%;
+    --obsidian-crystal-base: 267.5 68% 24.5%;
+    --obsidian-sidebar-mid: 260 71.4% 4.1%;
+    --obsidian-sidebar-bottom: 273.5 86.9% 21%;
+    --obsidian-cave-glow: 269.6 76.3% 18.2%;
+    --obsidian-cave-corner: 265.3 71.4% 12.4%;
+    --obsidian-cave-top: 260 66.7% 3.5%;
+    --obsidian-cave-mid: 257.1 77.8% 7.1%;
+    --obsidian-cave-bottom: 260 69.2% 2.5%;
+    --obsidian-iris: 258.3 89.5% 66.3%;
+    --obsidian-iris-light: 255.1 91.7% 76.3%;
+    --obsidian-iris-pale: 250.5 95.2% 91.8%;
+    --obsidian-iris-mist: 251.4 91.3% 95.5%;
+    --obsidian-box-ink: 250 100% 97.6%;
+    --obsidian-box-top: 255.8 57.6% 12.9%;
+    --obsidian-box-deep: 252 71.4% 4.1%;
+    --obsidian-box-shadow: 252.9 100% 2.7%;
+  }
+
   .obsidian-root,
   body.obsidian-theme {
-    background: #06020d;
+    background: hsl(var(--obsidian-void));
     --background: 270 60% 5%;
     --primary: 271 91% 72%;
     --ring: 271 91% 65%;
@@ -994,12 +1071,12 @@
      keeps that cheap, and the tint does most of the work anyway. In
      performance mode the backdrop is still, so the full radius comes back. */
   .obsidian-root main {
-    --glass-card-bg: linear-gradient(160deg, rgb(46 16 84 / 0.42), rgb(14 6 28 / 0.55));
-    --glass-card-border: rgb(192 132 252 / 0.18);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--obsidian-plum) / 0.42), hsl(var(--obsidian-glass-deep) / 0.55));
+    --glass-card-border: hsl(var(--obsidian-violet) / 0.18);
     --glass-card-shadow:
-      0 8px 32px rgb(3 0 10 / 0.55),
-      0 0 36px rgb(147 51 234 / 0.08),
-      inset 0 1px 0 rgb(245 208 254 / 0.08);
+      0 8px 32px hsl(var(--obsidian-shadow) / 0.55),
+      0 0 36px hsl(var(--obsidian-purple) / 0.08),
+      inset 0 1px 0 hsl(var(--obsidian-pink) / 0.08);
     --glass-card-blur: blur(6px);
   }
 
@@ -1008,19 +1085,19 @@
   }
 
   .obsidian-chip {
-    border-color: rgb(255 255 255 / 0.08);
-    background: rgb(255 255 255 / 0.04);
+    border-color: hsl(var(--glass-bg) / 0.08);
+    background: hsl(var(--glass-bg) / 0.04);
   }
 
   .obsidian-chip:hover {
-    border-color: rgb(192 132 252 / 0.3);
+    border-color: hsl(var(--obsidian-violet) / 0.3);
   }
 
   .obsidian-chip[data-active] {
-    color: #e9d5ff;
-    background: rgb(168 85 247 / 0.2);
-    border-color: rgb(192 132 252 / 0.45);
-    box-shadow: 0 0 12px rgb(168 85 247 / 0.25);
+    color: hsl(var(--obsidian-lavender));
+    background: hsl(var(--obsidian-amethyst) / 0.2);
+    border-color: hsl(var(--obsidian-violet) / 0.45);
+    box-shadow: 0 0 12px hsl(var(--obsidian-amethyst) / 0.25);
   }
 
   .obsidian-note {
@@ -1028,59 +1105,59 @@
   }
 
   .obsidian-note:hover {
-    background: rgb(168 85 247 / 0.06);
+    background: hsl(var(--obsidian-amethyst) / 0.06);
   }
 
   .obsidian-note[data-active] {
-    background: rgb(168 85 247 / 0.14);
-    border-color: rgb(192 132 252 / 0.28);
-    box-shadow: inset 2px 0 0 #c084fc;
+    background: hsl(var(--obsidian-amethyst) / 0.14);
+    border-color: hsl(var(--obsidian-violet) / 0.28);
+    box-shadow: inset 2px 0 0 hsl(var(--obsidian-violet));
   }
 
   .obsidian-tag {
-    color: #e9d5ff;
-    background: rgb(168 85 247 / 0.16);
+    color: hsl(var(--obsidian-lavender));
+    background: hsl(var(--obsidian-amethyst) / 0.16);
   }
 
   .obsidian-action {
-    color: #f3e8ff;
-    background: linear-gradient(135deg, rgb(147 51 234 / 0.3), rgb(192 38 211 / 0.18));
-    border-color: rgb(216 180 254 / 0.3);
+    color: hsl(var(--obsidian-mist));
+    background: linear-gradient(135deg, hsl(var(--obsidian-purple) / 0.3), hsl(var(--obsidian-magenta) / 0.18));
+    border-color: hsl(var(--obsidian-lilac) / 0.3);
     transition: border-color 150ms, box-shadow 150ms;
   }
 
   .obsidian-action:hover:not(:disabled) {
-    border-color: rgb(233 213 255 / 0.55);
-    box-shadow: 0 0 18px rgb(168 85 247 / 0.35);
+    border-color: hsl(var(--obsidian-lavender) / 0.55);
+    box-shadow: 0 0 18px hsl(var(--obsidian-amethyst) / 0.35);
   }
 
   .sidebar-obsidian {
-    background: linear-gradient(180deg, rgb(46 16 84 / 0.7) 0%, rgb(8 3 18 / 0.8) 50%, rgb(59 7 100 / 0.55) 100%);
+    background: linear-gradient(180deg, hsl(var(--obsidian-plum) / 0.7) 0%, hsl(var(--obsidian-sidebar-mid) / 0.8) 50%, hsl(var(--obsidian-sidebar-bottom) / 0.55) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(192 132 252 / 0.35),
-      6px 0 28px rgb(147 51 234 / 0.18);
+      inset -1px 0 0 hsl(var(--obsidian-violet) / 0.35),
+      6px 0 28px hsl(var(--obsidian-purple) / 0.18);
   }
 
   .sidebar-obsidian button svg {
-    filter: drop-shadow(0 0 4px rgb(216 180 254 / 0.55));
+    filter: drop-shadow(0 0 4px hsl(var(--obsidian-lilac) / 0.55));
   }
 
   /* Backdrop */
   .obsidian-backdrop {
     background:
-      radial-gradient(120% 80% at 50% 115%, #2e0b52 0%, transparent 60%),
-      radial-gradient(70% 55% at 0% 0%, #1c0936 0%, transparent 70%),
-      linear-gradient(180deg, #07030f 0%, #0c0420 55%, #05020b 100%);
+      radial-gradient(120% 80% at 50% 115%, hsl(var(--obsidian-cave-glow)) 0%, transparent 60%),
+      radial-gradient(70% 55% at 0% 0%, hsl(var(--obsidian-cave-corner)) 0%, transparent 70%),
+      linear-gradient(180deg, hsl(var(--obsidian-cave-top)) 0%, hsl(var(--obsidian-cave-mid)) 55%, hsl(var(--obsidian-cave-bottom)) 100%);
   }
 
   .obsidian-haze {
     position: absolute;
     inset: -20%;
     background:
-      radial-gradient(34% 30% at 26% 32%, rgb(126 34 206 / 0.32), transparent 70%),
-      radial-gradient(30% 28% at 74% 64%, rgb(88 28 135 / 0.4), transparent 70%),
-      radial-gradient(24% 22% at 62% 20%, rgb(192 38 211 / 0.14), transparent 70%);
+      radial-gradient(34% 30% at 26% 32%, hsl(var(--obsidian-purple-deep) / 0.32), transparent 70%),
+      radial-gradient(30% 28% at 74% 64%, hsl(var(--obsidian-purple-dark) / 0.4), transparent 70%),
+      radial-gradient(24% 22% at 62% 20%, hsl(var(--obsidian-magenta) / 0.14), transparent 70%);
     animation: obsidian-drift 50s ease-in-out infinite alternate;
     will-change: transform;
   }
@@ -1106,15 +1183,15 @@
     z-index: 1;
     inset: 0;
     background:
-      radial-gradient(circle, #fff 0 9%, rgb(250 245 255 / 0.9) 15%, rgb(233 213 255 / 0.35) 26%, transparent 38%),
-      linear-gradient(90deg, transparent, rgb(250 245 255 / 0.95) 50%, transparent) center / 100% max(1.5px, 7%) no-repeat,
-      linear-gradient(0deg, transparent, rgb(250 245 255 / 0.95) 50%, transparent) center / max(1.5px, 7%) 100% no-repeat;
+      radial-gradient(circle, hsl(var(--glass-bg)) 0 9%, hsl(var(--obsidian-star) / 0.9) 15%, hsl(var(--obsidian-lavender) / 0.35) 26%, transparent 38%),
+      linear-gradient(90deg, transparent, hsl(var(--obsidian-star) / 0.95) 50%, transparent) center / 100% max(1.5px, 7%) no-repeat,
+      linear-gradient(0deg, transparent, hsl(var(--obsidian-star) / 0.95) 50%, transparent) center / max(1.5px, 7%) 100% no-repeat;
   }
 
   .obsidian-sparkle::after {
     inset: -35%;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgb(250 245 255 / 0.55), rgb(216 180 254 / 0.3) 30%, rgb(168 85 247 / 0.1) 60%, transparent);
+    background: radial-gradient(closest-side, hsl(var(--obsidian-star) / 0.55), hsl(var(--obsidian-lilac) / 0.3) 30%, hsl(var(--obsidian-amethyst) / 0.1) 60%, transparent);
   }
 
   /* Crystals. left/top is the centre of the base; `rotate` (inline) tilts
@@ -1139,7 +1216,7 @@
     position: absolute;
     inset: -45%;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgb(192 132 252 / 0.45), rgb(147 51 234 / 0.15) 55%, transparent);
+    background: radial-gradient(closest-side, hsl(var(--obsidian-violet) / 0.45), hsl(var(--obsidian-purple) / 0.15) 55%, transparent);
     opacity: calc(var(--lit, 0) * 0.9);
     visibility: hidden;
     transition: opacity 160ms ease-out, visibility 0s linear 160ms;
@@ -1158,9 +1235,9 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.16) 46%, transparent 54%),
-      radial-gradient(90% 60% at 40% 20%, rgb(243 232 255 / 0.18), transparent 70%),
-      linear-gradient(155deg, rgb(233 213 255 / 0.36), rgb(147 51 234 / 0.26) 38%, rgb(59 20 105 / 0.55) 72%, rgb(192 132 252 / 0.3));
+      linear-gradient(115deg, transparent 38%, hsl(var(--glass-bg) / 0.16) 46%, transparent 54%),
+      radial-gradient(90% 60% at 40% 20%, hsl(var(--obsidian-mist) / 0.18), transparent 70%),
+      linear-gradient(155deg, hsl(var(--obsidian-lavender) / 0.36), hsl(var(--obsidian-purple) / 0.26) 38%, hsl(var(--obsidian-crystal-base) / 0.55) 72%, hsl(var(--obsidian-violet) / 0.3));
     opacity: var(--o, 0.6);
   }
 
@@ -1171,7 +1248,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: linear-gradient(155deg, rgb(255 255 255 / 0.2), rgb(216 180 254 / 0.08) 45%, transparent 70%);
+    background: linear-gradient(155deg, hsl(var(--glass-bg) / 0.2), hsl(var(--obsidian-lilac) / 0.08) 45%, transparent 70%);
     backdrop-filter: blur(calc(3px * var(--blur-scale, 1))) brightness(1.9) saturate(1.8) contrast(1.1);
     opacity: var(--lit, 0);
     visibility: hidden;
@@ -1190,7 +1267,7 @@
     width: 28vmin;
     height: 28vmin;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(245 208 254 / 0.5) 25%, rgb(192 132 252 / 0.18) 55%, transparent);
+    background: radial-gradient(closest-side, hsl(var(--glass-bg) / 0.9), hsl(var(--obsidian-pink) / 0.5) 25%, hsl(var(--obsidian-violet) / 0.18) 55%, transparent);
     transform: translate3d(calc(var(--lx, -9999px) - 50%), calc(var(--ly, -9999px) - 50%), 0);
   }
 
@@ -1205,21 +1282,21 @@
   }
 
   .obsidian-crystal-edges polygon {
-    stroke: rgb(216 180 254 / 0.65);
+    stroke: hsl(var(--obsidian-lilac) / 0.65);
     stroke-width: 1.2;
     stroke-linejoin: miter;
     stroke-miterlimit: 12;
   }
 
   .obsidian-crystal-edges path {
-    stroke: rgb(233 213 255 / 0.3);
+    stroke: hsl(var(--obsidian-lavender) / 0.3);
     stroke-width: 0.8;
   }
 
   /* Border contrast: a bright rim that fades in with the light. */
   .obsidian-crystal-edges-lit {
     opacity: var(--lit, 0);
-    filter: drop-shadow(0 0 4px rgb(216 180 254 / 0.9));
+    filter: drop-shadow(0 0 4px hsl(var(--obsidian-lilac) / 0.9));
     visibility: hidden;
     transition: opacity 160ms ease-out, visibility 0s linear 160ms;
   }
@@ -1230,12 +1307,12 @@
   }
 
   .obsidian-crystal-edges-lit polygon {
-    stroke: #faf5ff;
+    stroke: hsl(var(--obsidian-star));
     stroke-width: 1.8;
   }
 
   .obsidian-crystal-edges-lit path {
-    stroke: rgb(245 208 254 / 0.7);
+    stroke: hsl(var(--obsidian-pink) / 0.7);
     stroke-width: 1;
   }
 
@@ -1261,10 +1338,10 @@
     border-radius: 50%;
     background: radial-gradient(
       closest-side,
-      rgb(245 208 254 / 0.55) 0%,
-      rgb(192 132 252 / 0.32) 18%,
-      rgb(147 51 234 / 0.16) 42%,
-      rgb(88 28 135 / 0.06) 70%,
+      hsl(var(--obsidian-pink) / 0.55) 0%,
+      hsl(var(--obsidian-violet) / 0.32) 18%,
+      hsl(var(--obsidian-purple) / 0.16) 42%,
+      hsl(var(--obsidian-purple-dark) / 0.06) 70%,
       transparent 100%
     );
     opacity: 0.65;
@@ -1366,8 +1443,22 @@
  * moved on the compositor.
  * ------------------------------------------------------------------ */
 @layer components {
+  :root {
+    --atmo-void: 224 71.4% 4.1%;
+    --atmo-glass-top: 222.2 47.4% 11.2%;
+    --atmo-glass-deep: 228.6 84% 4.9%;
+    --atmo-shadow: 225 100% 3.1%;
+    --atmo-frost: 199.4 95.5% 73.9%;
+    --atmo-frost-pale: 200.6 94.4% 86.1%;
+    --atmo-highlight: 204 93.8% 93.7%;
+    --atmo-teal: 172.5 66% 50.4%;
+    --atmo-blue: 198.4 93.2% 59.6%;
+    --atmo-sidebar-top: 216.7 69.2% 10.2%;
+    --atmo-sidebar-bottom: 180 81% 8.2%;
+  }
+
   .atmosphere-root {
-    background: #030712;
+    background: hsl(var(--atmo-void));
     --background: 222 60% 5%;
     --primary: 190 90% 68%;
     --ring: 190 90% 60%;
@@ -1382,13 +1473,13 @@
     --foreground: 210 40% 96%;
     --muted-foreground: 212 24% 74%;
     --ring: 190 90% 60%;
-    border: 1px solid rgb(125 211 252 / 0.2);
+    border: 1px solid hsl(var(--atmo-frost) / 0.2);
     border-radius: 1rem;
-    background: linear-gradient(160deg, rgb(15 23 42 / 0.92), rgb(2 6 23 / 0.95));
+    background: linear-gradient(160deg, hsl(var(--atmo-glass-top) / 0.92), hsl(var(--atmo-glass-deep) / 0.95));
     box-shadow:
-      0 16px 48px rgb(0 4 16 / 0.6),
-      0 0 40px rgb(45 212 191 / 0.1),
-      inset 0 1px 0 rgb(224 242 254 / 0.08);
+      0 16px 48px hsl(var(--atmo-shadow) / 0.6),
+      0 0 40px hsl(var(--atmo-teal) / 0.1),
+      inset 0 1px 0 hsl(var(--atmo-highlight) / 0.08);
     backdrop-filter: blur(calc(14px * var(--blur-scale, 1))) saturate(1.2);
     color: hsl(var(--foreground));
   }
@@ -1402,7 +1493,7 @@
   }
 
   .atmo-dialog-overlay {
-    background: rgb(2 6 23 / 0.6);
+    background: hsl(var(--atmo-glass-deep) / 0.6);
   }
 
   .atmo-dialog-overlay[data-state="open"] {
@@ -1414,26 +1505,26 @@
   }
 
   .atmo-dialog-icon {
-    background: rgb(45 212 191 / 0.12);
+    background: hsl(var(--atmo-teal) / 0.12);
   }
 
   .atmo-dialog-btn {
-    border: 1px solid rgb(125 211 252 / 0.18);
-    background: rgb(255 255 255 / 0.04);
+    border: 1px solid hsl(var(--atmo-frost) / 0.18);
+    background: hsl(var(--glass-bg) / 0.04);
   }
 
   .atmo-dialog-btn:hover:not(:disabled) {
-    background: rgb(125 211 252 / 0.12);
+    background: hsl(var(--atmo-frost) / 0.12);
   }
 
   .atmo-dialog-primary {
-    border: 1px solid rgb(125 211 252 / 0.4);
-    background: linear-gradient(135deg, rgb(45 212 191 / 0.3), rgb(56 189 248 / 0.3));
-    color: #e0f2fe;
+    border: 1px solid hsl(var(--atmo-frost) / 0.4);
+    background: linear-gradient(135deg, hsl(var(--atmo-teal) / 0.3), hsl(var(--atmo-blue) / 0.3));
+    color: hsl(var(--atmo-highlight));
   }
 
   .atmo-dialog-primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, rgb(45 212 191 / 0.45), rgb(56 189 248 / 0.45));
+    background: linear-gradient(135deg, hsl(var(--atmo-teal) / 0.45), hsl(var(--atmo-blue) / 0.45));
   }
 
   @keyframes atmo-pop-in {
@@ -1481,12 +1572,12 @@
      a smaller radius keeps that cheap behind panels this opaque. In
      performance mode the sky is one still frame and the full radius returns. */
   .atmosphere-root main {
-    --glass-card-bg: linear-gradient(160deg, rgb(15 23 42 / 0.58), rgb(2 6 23 / 0.66));
-    --glass-card-border: rgb(125 211 252 / 0.16);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--atmo-glass-top) / 0.58), hsl(var(--atmo-glass-deep) / 0.66));
+    --glass-card-border: hsl(var(--atmo-frost) / 0.16);
     --glass-card-shadow:
-      0 8px 32px rgb(0 4 16 / 0.5),
-      0 0 36px rgb(45 212 191 / 0.06),
-      inset 0 1px 0 rgb(224 242 254 / 0.07);
+      0 8px 32px hsl(var(--atmo-shadow) / 0.5),
+      0 0 36px hsl(var(--atmo-teal) / 0.06),
+      inset 0 1px 0 hsl(var(--atmo-highlight) / 0.07);
     --glass-card-blur: blur(6px) saturate(1.2);
   }
 
@@ -1495,15 +1586,15 @@
   }
 
   .sidebar-atmosphere {
-    background: linear-gradient(180deg, rgb(8 22 44 / 0.75) 0%, rgb(3 7 18 / 0.82) 50%, rgb(4 38 38 / 0.62) 100%);
+    background: linear-gradient(180deg, hsl(var(--atmo-sidebar-top) / 0.75) 0%, hsl(var(--atmo-void) / 0.82) 50%, hsl(var(--atmo-sidebar-bottom) / 0.62) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(125 211 252 / 0.32),
-      6px 0 28px rgb(45 212 191 / 0.14);
+      inset -1px 0 0 hsl(var(--atmo-frost) / 0.32),
+      6px 0 28px hsl(var(--atmo-teal) / 0.14);
   }
 
   .sidebar-atmosphere button svg {
-    filter: drop-shadow(0 0 4px rgb(125 211 252 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--atmo-frost) / 0.5));
   }
 
   /* Phase palettes, shared by the backdrop and the Home box. */
@@ -1608,7 +1699,25 @@
   .engine-root,
   .observatory-root,
   .image-backdrop {
-    background: #000;
+    background: hsl(var(--backdrop-black));
+  }
+
+  :root {
+    --horizon-glass-top: 223.3 60% 11.8%;
+    --horizon-glass-deep: 227.1 77.8% 3.5%;
+    --horizon-shadow: 230 100% 2.4%;
+    --horizon-frost: 211.7 96.4% 78.4%;
+    --horizon-frost-pale: 213.3 96.9% 87.3%;
+    --horizon-highlight: 214.3 94.6% 92.7%;
+    --horizon-blue: 217.2 91.2% 59.8%;
+    --horizon-glow: 213.1 93.9% 67.8%;
+    --horizon-sidebar-top: 222.9 67.7% 12.2%;
+    --horizon-sidebar-mid: 230 75% 3.1%;
+    --horizon-sidebar-bottom: 222 71.4% 16.5%;
+    --horizon-box-top: 222.2 47.4% 11.2%;
+    --horizon-box-deep: 228.6 84% 4.9%;
+    --horizon-box-shadow: 225 100% 3.1%;
+    --horizon-box-highlight: 204 93.8% 93.7%;
   }
 
   /* The Horizon's palette: the accretion disk's electric blues over deep
@@ -1633,24 +1742,24 @@
 
   /* Page panels: dark blue glass, so text reads over the bright disk. */
   .horizon-root main {
-    --glass-card-bg: linear-gradient(160deg, rgb(12 22 48 / 0.55), rgb(2 5 16 / 0.65));
-    --glass-card-border: rgb(147 197 253 / 0.16);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--horizon-glass-top) / 0.55), hsl(var(--horizon-glass-deep) / 0.65));
+    --glass-card-border: hsl(var(--horizon-frost) / 0.16);
     --glass-card-shadow:
-      0 8px 32px rgb(0 2 12 / 0.55),
-      0 0 36px rgb(59 130 246 / 0.07),
-      inset 0 1px 0 rgb(219 234 254 / 0.07);
+      0 8px 32px hsl(var(--horizon-shadow) / 0.55),
+      0 0 36px hsl(var(--horizon-blue) / 0.07),
+      inset 0 1px 0 hsl(var(--horizon-highlight) / 0.07);
   }
 
   .sidebar-horizon {
-    background: linear-gradient(180deg, rgb(10 22 52 / 0.75) 0%, rgb(2 4 14 / 0.85) 50%, rgb(12 30 72 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--horizon-sidebar-top) / 0.75) 0%, hsl(var(--horizon-sidebar-mid) / 0.85) 50%, hsl(var(--horizon-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(96 165 250 / 0.32),
-      6px 0 28px rgb(59 130 246 / 0.16);
+      inset -1px 0 0 hsl(var(--horizon-glow) / 0.32),
+      6px 0 28px hsl(var(--horizon-blue) / 0.16);
   }
 
   .sidebar-horizon button svg {
-    filter: drop-shadow(0 0 4px rgb(96 165 250 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--horizon-glow) / 0.5));
   }
 
   .image-backdrop-image {
@@ -1689,6 +1798,23 @@
     }
   }
 
+  :root {
+    --engine-glass-top: 9.5 65.5% 11.4%;
+    --engine-glass-deep: 4.6 68.4% 3.7%;
+    --engine-shadow: 10 100% 2.4%;
+    --engine-ink: 33.3 100% 96.5%;
+    --engine-highlight: 34.3 100% 91.8%;
+    --engine-frost-pale: 32.1 97.7% 83.1%;
+    --engine-frost: 30.7 97.2% 72.4%;
+    --engine-glow: 27 96% 61%;
+    --engine-orange: 24.6 95% 53.1%;
+    --engine-sidebar-top: 10.4 69.7% 12.9%;
+    --engine-sidebar-mid: 5.5 64.7% 3.3%;
+    --engine-sidebar-bottom: 13.1 72.7% 17.3%;
+    --engine-box-top: 7.1 68% 9.8%;
+    --engine-box-deep: 6.7 81.8% 4.3%;
+  }
+
   /* The Engine's palette: the red black hole's embers and molten orange over
      near-black. On <body> as well (Index.tsx) so portalled popups follow it. */
   .engine-root,
@@ -1712,20 +1838,20 @@
   /* Page panels: dark ember glass, so text reads over the bright disk. Same
      opacity as the Horizon's panels. */
   .engine-root main {
-    --glass-card-bg: linear-gradient(160deg, rgb(48 16 10 / 0.55), rgb(16 4 3 / 0.65));
-    --glass-card-border: rgb(253 186 116 / 0.16);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--engine-glass-top) / 0.55), hsl(var(--engine-glass-deep) / 0.65));
+    --glass-card-border: hsl(var(--engine-frost) / 0.16);
     --glass-card-shadow:
-      0 8px 32px rgb(12 2 0 / 0.55),
-      0 0 36px rgb(249 115 22 / 0.07),
-      inset 0 1px 0 rgb(255 237 213 / 0.07);
+      0 8px 32px hsl(var(--engine-shadow) / 0.55),
+      0 0 36px hsl(var(--engine-orange) / 0.07),
+      inset 0 1px 0 hsl(var(--engine-highlight) / 0.07);
     --glass-hover-bg: var(--glass-card-bg);
     --glass-hover-border: var(--glass-card-border);
     --glass-hover-shadow: var(--glass-card-shadow);
-    --glass-hover-hover-border: rgb(251 146 60 / 0.4);
+    --glass-hover-hover-border: hsl(var(--engine-glow) / 0.4);
     --glass-hover-hover-shadow:
-      0 8px 32px rgb(12 2 0 / 0.55),
-      0 0 24px rgb(249 115 22 / 0.18),
-      inset 0 1px 0 rgb(255 237 213 / 0.1);
+      0 8px 32px hsl(var(--engine-shadow) / 0.55),
+      0 0 24px hsl(var(--engine-orange) / 0.18),
+      inset 0 1px 0 hsl(var(--engine-highlight) / 0.1);
     /* The list is taller than the board: keep the scrollbar's space so
        switching views doesn't shift the page sideways. */
     scrollbar-gutter: stable;
@@ -1766,15 +1892,29 @@
   }
 
   .sidebar-engine {
-    background: linear-gradient(180deg, rgb(56 18 10 / 0.75) 0%, rgb(14 4 3 / 0.85) 50%, rgb(76 26 12 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--engine-sidebar-top) / 0.75) 0%, hsl(var(--engine-sidebar-mid) / 0.85) 50%, hsl(var(--engine-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(251 146 60 / 0.32),
-      6px 0 28px rgb(249 115 22 / 0.16);
+      inset -1px 0 0 hsl(var(--engine-glow) / 0.32),
+      6px 0 28px hsl(var(--engine-orange) / 0.16);
   }
 
   .sidebar-engine button svg {
-    filter: drop-shadow(0 0 4px rgb(251 146 60 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--engine-glow) / 0.5));
+  }
+
+  :root {
+    --observatory-glass-top: 237 45.5% 17.3%;
+    --observatory-glass-deep: 237 55.6% 7.1%;
+    --observatory-shadow: 240 63.6% 4.3%;
+    --observatory-silver: 212.7 26.8% 83.9%;
+    --observatory-highlight: 214.3 31.8% 91.4%;
+    --observatory-indigo: 234.5 89.5% 73.9%;
+    --observatory-glow: 229.7 93.5% 81.8%;
+    --observatory-icon-glow: 228 96.5% 88.8%;
+    --observatory-sidebar-top: 237.7 48.1% 21.2%;
+    --observatory-sidebar-mid: 236.8 57.6% 6.5%;
+    --observatory-sidebar-bottom: 238 45.5% 25.9%;
   }
 
   /* The Observatory's palette: a deep indigo night sky with pale silver
@@ -1808,32 +1948,32 @@
   }
 
   .observatory-root main {
-    --glass-card-bg: linear-gradient(160deg, rgb(24 26 64 / 0.55), rgb(8 9 28 / 0.65));
-    --glass-card-border: rgb(203 213 225 / 0.16);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--observatory-glass-top) / 0.55), hsl(var(--observatory-glass-deep) / 0.65));
+    --glass-card-border: hsl(var(--observatory-silver) / 0.16);
     --glass-card-shadow:
-      0 8px 32px rgb(4 4 18 / 0.55),
-      0 0 36px rgb(129 140 248 / 0.07),
-      inset 0 1px 0 rgb(226 232 240 / 0.07);
+      0 8px 32px hsl(var(--observatory-shadow) / 0.55),
+      0 0 36px hsl(var(--observatory-indigo) / 0.07),
+      inset 0 1px 0 hsl(var(--observatory-highlight) / 0.07);
     --glass-hover-bg: var(--glass-card-bg);
     --glass-hover-border: var(--glass-card-border);
     --glass-hover-shadow: var(--glass-card-shadow);
-    --glass-hover-hover-border: rgb(165 180 252 / 0.4);
+    --glass-hover-hover-border: hsl(var(--observatory-glow) / 0.4);
     --glass-hover-hover-shadow:
-      0 8px 32px rgb(4 4 18 / 0.55),
-      0 0 24px rgb(129 140 248 / 0.18),
-      inset 0 1px 0 rgb(226 232 240 / 0.1);
+      0 8px 32px hsl(var(--observatory-shadow) / 0.55),
+      0 0 24px hsl(var(--observatory-indigo) / 0.18),
+      inset 0 1px 0 hsl(var(--observatory-highlight) / 0.1);
   }
 
   .sidebar-observatory {
-    background: linear-gradient(180deg, rgb(28 30 80 / 0.75) 0%, rgb(7 8 26 / 0.85) 50%, rgb(36 38 96 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--observatory-sidebar-top) / 0.75) 0%, hsl(var(--observatory-sidebar-mid) / 0.85) 50%, hsl(var(--observatory-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(203 213 225 / 0.3),
-      6px 0 28px rgb(129 140 248 / 0.16);
+      inset -1px 0 0 hsl(var(--observatory-silver) / 0.3),
+      6px 0 28px hsl(var(--observatory-indigo) / 0.16);
   }
 
   .sidebar-observatory button svg {
-    filter: drop-shadow(0 0 4px rgb(199 210 254 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--observatory-icon-glow) / 0.5));
   }
 
   /* The Orbit's palette, from its black hole: ice-white photon ring, slate
@@ -1849,6 +1989,40 @@
     --orbit-slate: 222 38% 50%;
     --orbit-mauve: 285 34% 74%;
     --orbit-rust: 12 60% 56%;
+  }
+
+  :root {
+    --orbit-ink: 226 60% 8%;
+    --orbit-snow: 204 100% 98%;
+    --orbit-frost: 192.6 91.5% 81.6%;
+    --orbit-frost-pale: 197.3 88.2% 90%;
+    --orbit-sky: 199.4 95.5% 73.9%;
+    --orbit-aqua: 192.3 82% 67.3%;
+    --orbit-lilac: 256.7 43.5% 75.7%;
+    --orbit-rust-light: 12 80% 74%;
+    --orbit-danger-a: 12 70% 60%;
+    --orbit-danger-b: 340 40% 48%;
+    --orbit-badge-ice: 190 95% 82%;
+    --orbit-badge-mauve: 285 34% 74%;
+    --orbit-badge-glow: 190 95% 70%;
+    --orbit-tip-text: 190 60% 90%;
+    --orbit-tip-accent: 192 88% 66%;
+    --orbit-swatch-ring: 226 55% 6%;
+    --orbit-glass-top: 226.7 52.9% 13.3%;
+    --orbit-glass-deep: 231.4 63.6% 4.3%;
+    --orbit-deep: 230.8 68.4% 3.7%;
+    --orbit-control: 228 62.5% 6.3%;
+    --orbit-shadow: 230 100% 2.4%;
+    --orbit-night: 230 75% 3.1%;
+    --orbit-scrim: 226.7 81.8% 2.2%;
+    --orbit-input: 228 71.4% 4.1%;
+    --orbit-autofill: 227.5 60% 7.8%;
+    --orbit-sidebar-top: 225 55.6% 14.1%;
+    --orbit-sidebar-mid: 229.1 64.7% 3.3%;
+    --orbit-sidebar-bottom: 257.6 36.2% 18.4%;
+    --orbit-box-top: 225.9 54.8% 12.2%;
+    --orbit-box-shadow: 231.4 100% 2.7%;
+    --orbit-box-highlight: 197.4 100% 93.9%;
   }
 
   .orbit-root,
@@ -1872,31 +2046,57 @@
   }
 
   .orbit-root {
-    background: #000;
+    background: hsl(var(--backdrop-black));
+  }
+
+  :root {
+    --home-void: 240 57.9% 3.7%;
+    --home-surface: 230 54.5% 8.6%;
+    --home-gold: 41 82% 80.4%;
+    --home-ice: 218.8 100% 90.6%;
+    --home-sidebar-top: 230.5 46.3% 16.1%;
+    --home-sidebar-mid: 231.4 63.6% 4.3%;
+    --home-sidebar-bottom: 36 14.3% 13.7%;
   }
 
   /* The Pulse (Home): a white-gold black hole in deep navy (home-backdrop.webp)
      behind the page; the app's default palette and the Home boxes stay. */
   .home-root {
-    background: #04040f;
+    background: hsl(var(--home-void));
   }
 
   .sidebar-home {
-    background: linear-gradient(180deg, rgb(22 28 60 / 0.72) 0%, rgb(4 6 18 / 0.85) 50%, rgb(40 36 30 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--home-sidebar-top) / 0.72) 0%, hsl(var(--home-sidebar-mid) / 0.85) 50%, hsl(var(--home-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(246 220 164 / 0.3),
-      6px 0 28px rgb(207 224 255 / 0.14);
+      inset -1px 0 0 hsl(var(--home-gold) / 0.3),
+      6px 0 28px hsl(var(--home-ice) / 0.14);
   }
 
   .sidebar-home button svg {
-    filter: drop-shadow(0 0 4px rgb(246 220 164 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--home-gold) / 0.5));
+  }
+
+  :root {
+    --settings-void: 240 57.9% 3.7%;
+    --settings-glass-top: 308.6 46.7% 11.8%;
+    --settings-glass-deep: 245.5 64.7% 6.7%;
+    --settings-shadow: 247.5 80% 3.9%;
+    --settings-frost: 11.7 100% 92%;
+    --settings-highlight: 14.4 100% 95.1%;
+    --settings-peach: 14.5 91.9% 80.6%;
+    --settings-coral: 8.3 92.7% 78.6%;
+    --settings-rose: 345.7 76.8% 67.8%;
+    --settings-pink: 328.6 85.5% 70.2%;
+    --settings-sidebar-top: 311.3 44.4% 14.1%;
+    --settings-sidebar-mid: 243.5 63% 5.3%;
+    --settings-sidebar-bottom: 244.6 50% 20.4%;
   }
 
   /* Settings: a star torn apart by a rose and indigo black hole
      (settings-backdrop.jpg), its panels in a frosted glass from that image. */
   .settings-root {
-    background: #04040f;
+    background: hsl(var(--settings-void));
   }
 
   /* Settings' palette: the torn star's rose and peach over deep indigo. On
@@ -1922,36 +2122,36 @@
   }
 
   .sidebar-settings {
-    background: linear-gradient(180deg, rgb(52 20 46 / 0.72) 0%, rgb(6 5 22 / 0.85) 50%, rgb(30 26 78 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--settings-sidebar-top) / 0.72) 0%, hsl(var(--settings-sidebar-mid) / 0.85) 50%, hsl(var(--settings-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(251 182 160 / 0.3),
-      6px 0 28px rgb(244 114 182 / 0.14);
+      inset -1px 0 0 hsl(var(--settings-peach) / 0.3),
+      6px 0 28px hsl(var(--settings-pink) / 0.14);
   }
 
   .sidebar-settings button svg {
-    filter: drop-shadow(0 0 4px rgb(251 182 160 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--settings-peach) / 0.5));
   }
 
   /* Panels: dark rose-indigo glass, so text reads over the bright core. Same
      opacity as the Engine's panels. */
   .settings-root main {
     --glass-card-blur: blur(14px) saturate(1.25);
-    --glass-card-bg: linear-gradient(160deg, rgb(44 16 40 / 0.6), rgb(8 6 28 / 0.7));
-    --glass-card-border: rgb(255 222 214 / 0.16);
-    --glass-card-shadow: 0 8px 32px rgb(4 2 18 / 0.45), inset 0 1px 0 rgb(255 236 230 / 0.1);
+    --glass-card-bg: linear-gradient(160deg, hsl(var(--settings-glass-top) / 0.6), hsl(var(--settings-glass-deep) / 0.7));
+    --glass-card-border: hsl(var(--settings-frost) / 0.16);
+    --glass-card-shadow: 0 8px 32px hsl(var(--settings-shadow) / 0.45), inset 0 1px 0 hsl(var(--settings-highlight) / 0.1);
     --glass-hover-bg: var(--glass-card-bg);
     --glass-hover-border: var(--glass-card-border);
     --glass-hover-shadow: var(--glass-card-shadow);
-    --glass-hover-hover-border: rgb(251 164 150 / 0.45);
-    --glass-hover-hover-shadow: 0 8px 32px rgb(4 2 18 / 0.45), 0 0 30px rgb(236 110 140 / 0.24),
-      inset 0 1px 0 rgb(255 236 230 / 0.14);
+    --glass-hover-hover-border: hsl(var(--settings-coral) / 0.45);
+    --glass-hover-hover-shadow: 0 8px 32px hsl(var(--settings-shadow) / 0.45), 0 0 30px hsl(var(--settings-rose) / 0.24),
+      inset 0 1px 0 hsl(var(--settings-highlight) / 0.14);
   }
 
   /* The sign-in screen (LoginPage.tsx): the Orbit's palette over the boot
      splash's backdrop and glass (.boot-scene, .boot-glass in index.html). */
   .auth-card {
-    text-shadow: 0 1px 8px rgb(2 4 14 / 0.6);
+    text-shadow: 0 1px 8px hsl(var(--orbit-night) / 0.6);
   }
 
   .auth-card .boot-splash-title {
@@ -1961,42 +2161,42 @@
   .auth-gem {
     width: 44px;
     height: 44px;
-    filter: drop-shadow(0 0 14px rgb(125 211 252 / 0.5));
+    filter: drop-shadow(0 0 14px hsl(var(--orbit-sky) / 0.5));
   }
 
   .auth-input {
-    background: rgb(3 6 18 / 0.45);
-    border-color: rgb(207 239 252 / 0.16);
-    color: #f5fbff;
+    background: hsl(var(--orbit-input) / 0.45);
+    border-color: hsl(var(--orbit-frost-pale) / 0.16);
+    color: hsl(var(--orbit-snow));
     transition: border-color 200ms, box-shadow 200ms;
   }
 
   .auth-input:hover {
-    border-color: rgb(165 233 251 / 0.3);
+    border-color: hsl(var(--orbit-frost) / 0.3);
   }
 
   .auth-input:focus-visible {
-    border-color: rgb(165 233 251 / 0.5);
+    border-color: hsl(var(--orbit-frost) / 0.5);
   }
 
   .auth-input:-webkit-autofill {
-    -webkit-text-fill-color: #f5fbff;
-    box-shadow: 0 0 0 1000px rgb(8 13 32) inset;
-    caret-color: #f5fbff;
+    -webkit-text-fill-color: hsl(var(--orbit-snow));
+    box-shadow: 0 0 0 1000px hsl(var(--orbit-autofill)) inset;
+    caret-color: hsl(var(--orbit-snow));
   }
 
   .auth-submit {
-    background: linear-gradient(100deg, #a5e9fb, #67d4f0 50%, #b5a6dc);
-    color: hsl(226 60% 8%);
+    background: linear-gradient(100deg, hsl(var(--orbit-frost)), hsl(var(--orbit-aqua)) 50%, hsl(var(--orbit-lilac)));
+    color: hsl(var(--orbit-ink));
     font-weight: 600;
     text-shadow: none;
-    box-shadow: 0 4px 20px rgb(103 212 240 / 0.25);
+    box-shadow: 0 4px 20px hsl(var(--orbit-aqua) / 0.25);
     transition: box-shadow 200ms, filter 200ms;
   }
 
   .auth-submit:hover {
     filter: brightness(1.08);
-    box-shadow: 0 4px 28px rgb(103 212 240 / 0.4);
+    box-shadow: 0 4px 28px hsl(var(--orbit-aqua) / 0.4);
   }
 
   /* Cards differ in height between Weekly and Monthly: keep the scrollbar's
@@ -2010,22 +2210,22 @@
   }
 
   .sidebar-orbit {
-    background: linear-gradient(180deg, rgb(16 26 56 / 0.72) 0%, rgb(3 5 14 / 0.85) 50%, rgb(40 30 64 / 0.6) 100%);
+    background: linear-gradient(180deg, hsl(var(--orbit-sidebar-top) / 0.72) 0%, hsl(var(--orbit-sidebar-mid) / 0.85) 50%, hsl(var(--orbit-sidebar-bottom) / 0.6) 100%);
     border-color: transparent;
     box-shadow:
-      inset -1px 0 0 rgb(165 233 251 / 0.3),
-      6px 0 28px rgb(125 211 252 / 0.14);
+      inset -1px 0 0 hsl(var(--orbit-frost) / 0.3),
+      6px 0 28px hsl(var(--orbit-sky) / 0.14);
   }
 
   .sidebar-orbit button svg {
-    filter: drop-shadow(0 0 4px rgb(165 233 251 / 0.5));
+    filter: drop-shadow(0 0 4px hsl(var(--orbit-frost) / 0.5));
   }
 
   .orbit-badge {
-    background: linear-gradient(135deg, hsl(190 95% 82%), hsl(285 34% 74%));
+    background: linear-gradient(135deg, hsl(var(--orbit-badge-ice)), hsl(var(--orbit-badge-mauve)));
     box-shadow:
-      0 0 0 2px rgb(0 0 0 / 0.55),
-      0 0 8px hsl(190 95% 70% / 0.8);
+      0 0 0 2px hsl(var(--glass-shadow) / 0.55),
+      0 0 8px hsl(var(--orbit-badge-glow) / 0.8);
   }
 
   /* ── Liquid glass cards ── */
@@ -2037,10 +2237,10 @@
     color: hsl(var(--foreground));
     background:
       radial-gradient(120% 80% at 0% 0%, hsl(var(--orbit-ice) / 0.07), transparent 55%),
-      linear-gradient(160deg, rgb(16 24 52 / 0.5), rgb(4 6 18 / 0.62));
+      linear-gradient(160deg, hsl(var(--orbit-glass-top) / 0.5), hsl(var(--orbit-glass-deep) / 0.62));
     border: 1px solid hsl(var(--orbit-ice) / 0.14);
     box-shadow:
-      0 10px 36px rgb(0 2 12 / 0.55),
+      0 10px 36px hsl(var(--orbit-shadow) / 0.55),
       0 0 40px hsl(var(--orbit-cyan) / 0.06),
       inset 0 1px 0 hsl(var(--orbit-ice) / 0.12),
       inset 0 -1px 0 hsl(var(--orbit-mauve) / 0.06);
@@ -2051,7 +2251,7 @@
   .orbit-card:hover {
     border-color: hsl(var(--orbit-ice) / 0.26);
     box-shadow:
-      0 10px 36px rgb(0 2 12 / 0.55),
+      0 10px 36px hsl(var(--orbit-shadow) / 0.55),
       0 0 28px hsl(var(--orbit-cyan) / 0.12),
       inset 0 1px 0 hsl(var(--orbit-ice) / 0.16),
       inset 0 -1px 0 hsl(var(--orbit-mauve) / 0.08);
@@ -2171,7 +2371,7 @@
     padding: 0.5rem 0.85rem;
     border-radius: 0.75rem;
     border: 1px dashed hsl(var(--orbit-ice) / 0.18);
-    background: rgb(4 6 18 / 0.45);
+    background: hsl(var(--orbit-glass-deep) / 0.45);
     backdrop-filter: blur(calc(10px * var(--blur-scale, 1)));
   }
 
@@ -2248,7 +2448,7 @@
   }
 
   .orbit-delta-bad {
-    color: hsl(12 80% 74%);
+    color: hsl(var(--orbit-rust-light));
     background: hsl(var(--orbit-rust) / 0.16);
     border-color: hsl(var(--orbit-rust) / 0.35);
   }
@@ -2304,7 +2504,7 @@
     padding: 0.2rem;
     gap: 0.15rem;
     border-radius: 0.75rem;
-    background: rgb(6 10 26 / 0.55);
+    background: hsl(var(--orbit-control) / 0.55);
     border: 1px solid hsl(var(--orbit-ice) / 0.14);
     box-shadow: inset 0 1px 0 hsl(var(--orbit-ice) / 0.08);
     backdrop-filter: blur(calc(12px * var(--blur-scale, 1))) saturate(1.3);
@@ -2331,7 +2531,7 @@
 
   .orbit-switch-on,
   .orbit-switch-on:hover {
-    color: hsl(226 60% 8%);
+    color: hsl(var(--orbit-ink));
   }
 
   .orbit-icon-button {
@@ -2386,9 +2586,9 @@
     border-radius: 0.65rem;
     font-size: 0.85rem;
     color: hsl(var(--foreground));
-    background: rgb(3 5 16 / 0.55);
+    background: hsl(var(--orbit-deep) / 0.55);
     border: 1px solid hsl(var(--orbit-ice) / 0.14);
-    box-shadow: inset 0 1px 6px rgb(0 0 0 / 0.35);
+    box-shadow: inset 0 1px 6px hsl(var(--glass-shadow) / 0.35);
     transition: border-color 150ms, box-shadow 150ms;
   }
 
@@ -2400,7 +2600,7 @@
     outline: none;
     border-color: hsl(var(--orbit-cyan) / 0.6);
     box-shadow:
-      inset 0 1px 6px rgb(0 0 0 / 0.35),
+      inset 0 1px 6px hsl(var(--glass-shadow) / 0.35),
       0 0 0 3px hsl(var(--orbit-cyan) / 0.18);
   }
 
@@ -2413,11 +2613,11 @@
     border-radius: 0.65rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: hsl(226 60% 8%);
+    color: hsl(var(--orbit-ink));
     background: linear-gradient(120deg, hsl(var(--orbit-ice)), hsl(var(--orbit-cyan)) 55%, hsl(var(--orbit-mauve)));
     box-shadow:
       0 6px 20px hsl(var(--orbit-cyan) / 0.25),
-      inset 0 1px 0 rgb(255 255 255 / 0.5);
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.5);
     transition: filter 150ms, box-shadow 150ms, transform 150ms;
   }
 
@@ -2425,7 +2625,7 @@
     filter: brightness(1.06);
     box-shadow:
       0 8px 26px hsl(var(--orbit-cyan) / 0.35),
-      inset 0 1px 0 rgb(255 255 255 / 0.55);
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.55);
   }
 
   .orbit-button:active:not(:disabled) {
@@ -2438,11 +2638,11 @@
   }
 
   .orbit-button-danger {
-    color: #fff;
-    background: linear-gradient(120deg, hsl(12 70% 60%), hsl(var(--orbit-rust)) 60%, hsl(340 40% 48%));
+    color: hsl(var(--glass-bg));
+    background: linear-gradient(120deg, hsl(var(--orbit-danger-a)), hsl(var(--orbit-rust)) 60%, hsl(var(--orbit-danger-b)));
     box-shadow:
       0 6px 20px hsl(var(--orbit-rust) / 0.3),
-      inset 0 1px 0 rgb(255 255 255 / 0.3);
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.3);
   }
 
   .orbit-button-ghost {
@@ -2469,10 +2669,10 @@
     color: hsl(var(--foreground));
     background:
       radial-gradient(120% 80% at 0% 0%, hsl(var(--orbit-ice) / 0.08), transparent 55%),
-      linear-gradient(160deg, rgb(16 24 52 / 0.88), rgb(4 6 18 / 0.94));
+      linear-gradient(160deg, hsl(var(--orbit-glass-top) / 0.88), hsl(var(--orbit-glass-deep) / 0.94));
     border: 1px solid hsl(var(--orbit-ice) / 0.2);
     box-shadow:
-      0 24px 60px rgb(0 2 12 / 0.7),
+      0 24px 60px hsl(var(--orbit-shadow) / 0.7),
       0 0 50px hsl(var(--orbit-cyan) / 0.12),
       inset 0 1px 0 hsl(var(--orbit-ice) / 0.14);
     backdrop-filter: blur(calc(18px * var(--blur-scale, 1))) saturate(1.3);
@@ -2480,7 +2680,7 @@
 
   /* Its backdrop: deep navy rather than flat black. */
   body.orbit-theme .fixed.inset-0.z-50.bg-black\/80 {
-    background: rgb(1 3 10 / 0.7);
+    background: hsl(var(--orbit-scrim) / 0.7);
   }
 
   /* ── Habits (orbit/HabitsToday.tsx, HabitManager.tsx, the review's Habits card) ── */
@@ -2516,13 +2716,13 @@
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 999px;
-    box-shadow: 0 0 6px rgb(255 255 255 / 0.18);
+    box-shadow: 0 0 6px hsl(var(--glass-bg) / 0.18);
   }
 
   .orbit-habit-dot-button {
     width: 0.85rem;
     height: 0.85rem;
-    border: 1px solid rgb(255 255 255 / 0.25);
+    border: 1px solid hsl(var(--glass-bg) / 0.25);
     transition: transform 150ms, box-shadow 150ms;
   }
 
@@ -2618,7 +2818,7 @@
   }
 
   .orbit-habit-cell-bright {
-    color: hsl(226 60% 8%);
+    color: hsl(var(--orbit-ink));
   }
 
   .orbit-habit-cell-pad {
@@ -2657,7 +2857,8 @@
     font-size: 0.6rem;
   }
 
-  /* Inside the tooltip, which renders into <body>: plain colours. */
+  /* Inside the tooltip, which renders into <body>: fixed colours from :root,
+     not the --orbit-* page variables. */
   .orbit-habit-tip-list {
     display: grid;
     gap: 0.15rem;
@@ -2669,11 +2870,11 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    color: hsl(190 60% 90%);
+    color: hsl(var(--orbit-tip-text));
   }
 
   .orbit-habit-tip-more {
-    color: hsl(192 88% 66%);
+    color: hsl(var(--orbit-tip-accent));
   }
 
   /* The manager. */
@@ -2681,7 +2882,7 @@
     width: 1.6rem;
     height: 1.6rem;
     border-radius: 999px;
-    border: 1px solid rgb(255 255 255 / 0.18);
+    border: 1px solid hsl(var(--glass-bg) / 0.18);
     cursor: pointer;
     transition: transform 150ms, box-shadow 150ms;
   }
@@ -2693,7 +2894,7 @@
   .orbit-swatch-pick-on {
     transform: scale(1.1);
     box-shadow:
-      0 0 0 2px hsl(226 55% 6%),
+      0 0 0 2px hsl(var(--orbit-swatch-ring)),
       0 0 0 3.5px hsl(var(--orbit-ice)),
       0 0 12px hsl(var(--orbit-cyan) / 0.5);
   }
@@ -2748,7 +2949,7 @@
 
   .orbit-habit-name:focus {
     outline: none;
-    background: rgb(3 5 16 / 0.55);
+    background: hsl(var(--orbit-deep) / 0.55);
     border-color: hsl(var(--orbit-cyan) / 0.6);
   }
 
@@ -3022,7 +3223,7 @@
   }
 
   .orbit-pie-tip-stats strong {
-    color: #fff;
+    color: hsl(var(--glass-bg));
     font-weight: 600;
   }
 
@@ -3032,7 +3233,7 @@
     gap: 0.1rem;
     max-width: 14rem;
     padding-top: 0.3rem;
-    border-top: 1px solid rgb(255 255 255 / 0.08);
+    border-top: 1px solid hsl(var(--glass-bg) / 0.08);
   }
 
   .orbit-pie-tip-members > span {
@@ -3049,7 +3250,7 @@
   }
 
   .orbit-ring-core {
-    fill: #000;
+    fill: hsl(var(--backdrop-black));
     stroke: hsl(var(--orbit-ice) / 0.55);
     stroke-width: 1;
     filter: drop-shadow(0 0 6px hsl(var(--orbit-cyan) / 0.5));
@@ -3461,7 +3662,7 @@
       radial-gradient(60% 70% at 18% 20%, color-mix(in srgb, var(--nebula-a) 50%, transparent), transparent 70%),
       radial-gradient(55% 65% at 88% 82%, color-mix(in srgb, var(--nebula-b) 42%, transparent), transparent 70%),
       radial-gradient(40% 45% at 62% 30%, color-mix(in srgb, var(--nebula-c) 30%, transparent), transparent 70%),
-      #030209;
+      hsl(var(--nebula-void));
     box-shadow: 0 0 32px color-mix(in srgb, var(--nebula-a) 24%, transparent);
   }
 
@@ -3482,11 +3683,11 @@
 
   .home-card-nebula {
     border-radius: 1rem;
-    color: #f5f3ff;
-    background: rgb(8 6 20 / 0.5);
-    border: 1px solid color-mix(in srgb, var(--nebula-a) 30%, rgb(255 255 255 / 0.06));
+    color: hsl(var(--nebula-ink));
+    background: hsl(var(--nebula-glass) / 0.5);
+    border: 1px solid color-mix(in srgb, var(--nebula-a) 30%, hsl(var(--glass-bg) / 0.06));
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.05),
       0 0 30px color-mix(in srgb, var(--nebula-a) 12%, transparent);
     backdrop-filter: blur(calc(10px * var(--blur-scale, 1))) saturate(1.2);
     transition: border-color 300ms, box-shadow 300ms;
@@ -3495,7 +3696,7 @@
   .home-card-nebula:hover {
     border-color: color-mix(in srgb, var(--nebula-c) 55%, transparent);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.08),
       0 0 34px color-mix(in srgb, var(--nebula-b) 32%, transparent);
   }
 
@@ -3517,7 +3718,7 @@
   }
 
   .home-space-portal::before {
-    background: #000;
+    background: hsl(var(--backdrop-black));
     box-shadow: 0 0 32px color-mix(in srgb, var(--portal-a) 16%, transparent);
   }
 
@@ -3528,22 +3729,22 @@
 
   .home-card-portal {
     border-radius: 1rem;
-    color: #fff8f2;
-    background: linear-gradient(160deg, rgb(40 22 20 / 0.1), rgb(10 5 6 / 0.32));
-    border: 1px solid rgb(255 241 230 / 0.16);
-    text-shadow: 0 1px 8px rgb(10 4 4 / 0.75);
+    color: hsl(var(--portal-box-ink));
+    background: linear-gradient(160deg, hsl(var(--portal-ember) / 0.1), hsl(var(--portal-box-deep) / 0.32));
+    border: 1px solid hsl(var(--portal-ivory) / 0.16);
+    text-shadow: 0 1px 8px hsl(var(--portal-box-night) / 0.75);
     box-shadow:
-      0 8px 32px rgb(8 2 2 / 0.45),
-      inset 0 1px 0 rgb(255 241 230 / 0.1);
+      0 8px 32px hsl(var(--portal-box-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--portal-ivory) / 0.1);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-portal:hover {
-    border-color: rgb(244 184 154 / 0.45);
+    border-color: hsl(var(--portal-peach) / 0.45);
     box-shadow:
-      0 8px 32px rgb(8 2 2 / 0.45),
-      0 0 30px rgb(244 184 154 / 0.22),
-      inset 0 1px 0 rgb(255 241 230 / 0.14);
+      0 8px 32px hsl(var(--portal-box-shadow) / 0.45),
+      0 0 30px hsl(var(--portal-peach) / 0.22),
+      inset 0 1px 0 hsl(var(--portal-ivory) / 0.14);
   }
 
   .home-portal-app {
@@ -3554,8 +3755,8 @@
     align-items: center;
     justify-content: center;
     border-radius: 0.65rem;
-    background: rgb(255 255 255 / 0.04);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    background: hsl(var(--glass-bg) / 0.04);
+    border: 1px solid hsl(var(--glass-bg) / 0.08);
     transition: background-color 200ms, border-color 200ms, box-shadow 200ms, transform 200ms;
   }
 
@@ -3585,33 +3786,33 @@
   }
 
   .home-space-archive::before {
-    background: #000;
-    box-shadow: 0 0 32px rgb(139 92 246 / 0.2);
+    background: hsl(var(--backdrop-black));
+    box-shadow: 0 0 32px hsl(var(--obsidian-iris) / 0.2);
   }
 
   .home-card-archive {
     border-radius: 1rem;
-    color: #f5f3ff;
-    background: linear-gradient(160deg, rgb(24 14 52 / 0.1), rgb(6 3 18 / 0.3));
-    border: 1px solid rgb(221 214 254 / 0.16);
-    text-shadow: 0 1px 8px rgb(6 3 18 / 0.75);
+    color: hsl(var(--obsidian-box-ink));
+    background: linear-gradient(160deg, hsl(var(--obsidian-box-top) / 0.1), hsl(var(--obsidian-box-deep) / 0.3));
+    border: 1px solid hsl(var(--obsidian-iris-pale) / 0.16);
+    text-shadow: 0 1px 8px hsl(var(--obsidian-box-deep) / 0.75);
     box-shadow:
-      0 8px 32px rgb(3 0 14 / 0.45),
-      inset 0 1px 0 rgb(237 233 254 / 0.1);
+      0 8px 32px hsl(var(--obsidian-box-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--obsidian-iris-mist) / 0.1);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-archive:hover {
-    border-color: rgb(167 139 250 / 0.45);
+    border-color: hsl(var(--obsidian-iris-light) / 0.45);
     box-shadow:
-      0 8px 32px rgb(3 0 14 / 0.45),
-      0 0 30px rgb(139 92 246 / 0.25),
-      inset 0 1px 0 rgb(237 233 254 / 0.14);
+      0 8px 32px hsl(var(--obsidian-box-shadow) / 0.45),
+      0 0 30px hsl(var(--obsidian-iris) / 0.25),
+      inset 0 1px 0 hsl(var(--obsidian-iris-mist) / 0.14);
   }
 
   .home-archive-gem {
-    color: #d8b4fe;
-    filter: drop-shadow(0 0 6px rgb(192 132 252 / 0.75));
+    color: hsl(var(--obsidian-lilac));
+    filter: drop-shadow(0 0 6px hsl(var(--obsidian-violet) / 0.75));
   }
 
   /* Atmosphere: a small Living Sky. The sky and palette follow data-phase
@@ -3625,7 +3826,7 @@
 
   .home-space-atmosphere::before {
     background: var(--sky);
-    box-shadow: 0 0 32px rgb(56 189 248 / 0.16);
+    box-shadow: 0 0 32px hsl(var(--atmo-blue) / 0.16);
   }
 
   .home-space-atmosphere:not([data-phase="day"])::after {
@@ -3747,23 +3948,23 @@
 
   .home-card-atmosphere {
     border-radius: 1rem;
-    color: #f8fafc;
-    background: linear-gradient(160deg, rgb(15 23 42 / 0.12), rgb(2 6 23 / 0.32));
-    border: 1px solid rgb(186 230 253 / 0.18);
-    text-shadow: 0 1px 8px rgb(2 6 23 / 0.6);
+    color: hsl(var(--foreground));
+    background: linear-gradient(160deg, hsl(var(--atmo-glass-top) / 0.12), hsl(var(--atmo-glass-deep) / 0.32));
+    border: 1px solid hsl(var(--atmo-frost-pale) / 0.18);
+    text-shadow: 0 1px 8px hsl(var(--atmo-glass-deep) / 0.6);
     box-shadow:
-      0 8px 32px rgb(0 4 16 / 0.45),
-      inset 0 1px 0 rgb(224 242 254 / 0.08);
+      0 8px 32px hsl(var(--atmo-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--atmo-highlight) / 0.08);
     backdrop-filter: blur(calc(10px * var(--blur-scale, 1))) saturate(1.2);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-atmosphere:hover {
-    border-color: rgb(125 211 252 / 0.45);
+    border-color: hsl(var(--atmo-frost) / 0.45);
     box-shadow:
-      0 8px 32px rgb(0 4 16 / 0.45),
-      0 0 30px rgb(45 212 191 / 0.22),
-      inset 0 1px 0 rgb(224 242 254 / 0.12);
+      0 8px 32px hsl(var(--atmo-shadow) / 0.45),
+      0 0 30px hsl(var(--atmo-teal) / 0.22),
+      inset 0 1px 0 hsl(var(--atmo-highlight) / 0.12);
   }
 
   /* Horizon and Engine: the black hole behind the box, already blurred
@@ -3774,8 +3975,8 @@
   }
 
   .home-space-horizon::before {
-    background: #000;
-    box-shadow: 0 0 32px rgb(59 130 246 / 0.18);
+    background: hsl(var(--backdrop-black));
+    box-shadow: 0 0 32px hsl(var(--horizon-blue) / 0.18);
   }
 
   .home-backdrop-scene {
@@ -3797,22 +3998,22 @@
 
   .home-card-horizon {
     border-radius: 1rem;
-    color: #f8fafc;
-    background: linear-gradient(160deg, rgb(15 23 42 / 0.1), rgb(2 6 23 / 0.28));
-    border: 1px solid rgb(191 219 254 / 0.16);
-    text-shadow: 0 1px 8px rgb(2 6 23 / 0.7);
+    color: hsl(var(--foreground));
+    background: linear-gradient(160deg, hsl(var(--horizon-box-top) / 0.1), hsl(var(--horizon-box-deep) / 0.28));
+    border: 1px solid hsl(var(--horizon-frost-pale) / 0.16);
+    text-shadow: 0 1px 8px hsl(var(--horizon-box-deep) / 0.7);
     box-shadow:
-      0 8px 32px rgb(0 4 16 / 0.45),
-      inset 0 1px 0 rgb(224 242 254 / 0.08);
+      0 8px 32px hsl(var(--horizon-box-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--horizon-box-highlight) / 0.08);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-horizon:hover {
-    border-color: rgb(96 165 250 / 0.45);
+    border-color: hsl(var(--horizon-glow) / 0.45);
     box-shadow:
-      0 8px 32px rgb(0 4 16 / 0.45),
-      0 0 30px rgb(59 130 246 / 0.25),
-      inset 0 1px 0 rgb(224 242 254 / 0.12);
+      0 8px 32px hsl(var(--horizon-box-shadow) / 0.45),
+      0 0 30px hsl(var(--horizon-blue) / 0.25),
+      inset 0 1px 0 hsl(var(--horizon-box-highlight) / 0.12);
   }
 
   .home-space-engine {
@@ -3822,8 +4023,8 @@
   }
 
   .home-space-engine::before {
-    background: #000;
-    box-shadow: 0 0 32px rgb(249 115 22 / 0.18);
+    background: hsl(var(--backdrop-black));
+    box-shadow: 0 0 32px hsl(var(--engine-orange) / 0.18);
   }
 
   /* The disk sits right of centre in this image; keep it in the box. */
@@ -3833,22 +4034,22 @@
 
   .home-card-engine {
     border-radius: 1rem;
-    color: #fff7ed;
-    background: linear-gradient(160deg, rgb(42 12 8 / 0.1), rgb(20 4 2 / 0.28));
-    border: 1px solid rgb(254 215 170 / 0.16);
-    text-shadow: 0 1px 8px rgb(20 4 2 / 0.7);
+    color: hsl(var(--engine-ink));
+    background: linear-gradient(160deg, hsl(var(--engine-box-top) / 0.1), hsl(var(--engine-box-deep) / 0.28));
+    border: 1px solid hsl(var(--engine-frost-pale) / 0.16);
+    text-shadow: 0 1px 8px hsl(var(--engine-box-deep) / 0.7);
     box-shadow:
-      0 8px 32px rgb(12 2 0 / 0.45),
-      inset 0 1px 0 rgb(255 237 213 / 0.08);
+      0 8px 32px hsl(var(--engine-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--engine-highlight) / 0.08);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-engine:hover {
-    border-color: rgb(251 146 60 / 0.45);
+    border-color: hsl(var(--engine-glow) / 0.45);
     box-shadow:
-      0 8px 32px rgb(12 2 0 / 0.45),
-      0 0 30px rgb(249 115 22 / 0.25),
-      inset 0 1px 0 rgb(255 237 213 / 0.12);
+      0 8px 32px hsl(var(--engine-shadow) / 0.45),
+      0 0 30px hsl(var(--engine-orange) / 0.25),
+      inset 0 1px 0 hsl(var(--engine-highlight) / 0.12);
   }
 
   /* The Orbit's Home box (the greeting and clock): its black hole behind the
@@ -3859,8 +4060,8 @@
   }
 
   .home-space-orbit::before {
-    background: #000;
-    box-shadow: 0 0 32px rgb(125 211 252 / 0.16);
+    background: hsl(var(--backdrop-black));
+    box-shadow: 0 0 32px hsl(var(--orbit-sky) / 0.16);
   }
 
   /* The hole sits a little left of centre and above the middle. */
@@ -3870,28 +4071,28 @@
 
   .home-card-orbit {
     border-radius: 1rem;
-    color: #f5fbff;
-    background: linear-gradient(160deg, rgb(14 22 48 / 0.1), rgb(3 5 16 / 0.3));
-    border: 1px solid rgb(207 239 252 / 0.16);
-    text-shadow: 0 1px 8px rgb(2 4 14 / 0.75);
+    color: hsl(var(--orbit-snow));
+    background: linear-gradient(160deg, hsl(var(--orbit-box-top) / 0.1), hsl(var(--orbit-deep) / 0.3));
+    border: 1px solid hsl(var(--orbit-frost-pale) / 0.16);
+    text-shadow: 0 1px 8px hsl(var(--orbit-night) / 0.75);
     box-shadow:
-      0 8px 32px rgb(0 2 14 / 0.45),
-      inset 0 1px 0 rgb(224 246 255 / 0.1);
+      0 8px 32px hsl(var(--orbit-box-shadow) / 0.45),
+      inset 0 1px 0 hsl(var(--orbit-box-highlight) / 0.1);
     transition: border-color 300ms, box-shadow 300ms;
   }
 
   .home-card-orbit:hover {
-    border-color: rgb(165 233 251 / 0.45);
+    border-color: hsl(var(--orbit-frost) / 0.45);
     box-shadow:
-      0 8px 32px rgb(0 2 14 / 0.45),
-      0 0 30px rgb(125 211 252 / 0.22),
-      inset 0 1px 0 rgb(224 246 255 / 0.14);
+      0 8px 32px hsl(var(--orbit-box-shadow) / 0.45),
+      0 0 30px hsl(var(--orbit-sky) / 0.22),
+      inset 0 1px 0 hsl(var(--orbit-box-highlight) / 0.14);
   }
 
   .orbit-teaser {
     font-size: 0.75rem;
     color: hsl(var(--orbit-ice) / 0.9);
-    text-shadow: 0 0 10px hsl(var(--orbit-cyan) / 0.45), 0 1px 8px rgb(2 4 14 / 0.75);
+    text-shadow: 0 0 10px hsl(var(--orbit-cyan) / 0.45), 0 1px 8px hsl(var(--orbit-night) / 0.75);
   }
 
   .orbit-ready-chip {
@@ -3904,7 +4105,7 @@
     font-weight: 600;
     white-space: nowrap;
     text-shadow: none;
-    color: hsl(226 60% 8%);
+    color: hsl(var(--orbit-ink));
     background: linear-gradient(120deg, hsl(var(--orbit-ice)), hsl(var(--orbit-mauve)));
     box-shadow: 0 0 14px hsl(var(--orbit-cyan) / 0.45);
   }
@@ -3939,7 +4140,7 @@
     width: 0.4rem;
     height: 0.4rem;
     border-radius: 999px;
-    background: hsl(226 60% 8%);
+    background: hsl(var(--orbit-ink));
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -3982,19 +4183,19 @@
   /* Terminal: black scanlines around a glitching frame. */
   .home-space-terminal::before {
     border-radius: 0.6rem;
-    background-color: #000;
-    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgb(255 255 255 / 0.035) 3px);
+    background-color: hsl(var(--terminal-black));
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, hsl(var(--glass-bg) / 0.035) 3px);
     box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.06),
-      0 0 30px rgb(0 0 0 / 0.6);
+      0 0 0 1px hsl(var(--glass-bg) / 0.06),
+      0 0 30px hsl(var(--glass-shadow) / 0.6);
   }
 
   .home-card-terminal {
-    color: #e5e5e5;
+    color: hsl(var(--terminal-text));
   }
 
   .home-card-terminal:hover {
-    box-shadow: 0 0 0 2px #000, 0 0 0 3px rgb(255 255 255 / 0.3), 0 0 24px rgb(255 255 255 / 0.08);
+    box-shadow: 0 0 0 2px hsl(var(--terminal-black)), 0 0 0 3px hsl(var(--glass-bg) / 0.3), 0 0 24px hsl(var(--glass-bg) / 0.08);
   }
 
   .home-terminal-cursor {
@@ -4141,17 +4342,17 @@ html.perf-no-blur .obsidian-crystal-reflect {
   }
 
   html.perf-no-blur :is(.nebula-panel, .home-card-nebula) {
-    background-color: rgb(8 6 20 / 0.88);
+    background-color: hsl(var(--nebula-glass) / 0.88);
   }
 
   html.perf-no-blur :is(.orbit-hint, .orbit-stepper) {
-    background-color: rgb(4 6 18 / 0.86);
+    background-color: hsl(var(--orbit-glass-deep) / 0.86);
   }
 }
 
 @layer utilities {
   html[data-theme="default"].perf-no-blur :is([class*="home-card-"], .orbit-card, .nebula-panel) {
-    background-color: hsl(0 0% 6% / 0.9);
+    background-color: hsl(var(--card) / 0.9);
   }
 }
 
@@ -4322,40 +4523,40 @@ html.perf-still .horizon-dot-cascade {
   }
 
   .home-root .search-overlay {
-    --so-accent: #f6dca4;
-    --so-accent-2: #cfe0ff;
-    --so-surface: rgb(10 14 34);
-    --so-bg: #04040f;
+    --so-accent: hsl(var(--home-gold));
+    --so-accent-2: hsl(var(--home-ice));
+    --so-surface: hsl(var(--home-surface));
+    --so-bg: hsl(var(--home-void));
   }
 
   .nebula-root .search-overlay {
     --so-accent: var(--nebula-a);
     --so-accent-2: var(--nebula-c);
-    --so-surface: rgb(8 6 20);
-    --so-bg: #030209;
+    --so-surface: hsl(var(--nebula-glass));
+    --so-bg: hsl(var(--nebula-void));
   }
 
   /* The Terminal: monochrome, mono type, square corners, scanlines, and the
      red/cyan split of its glitch frame on the picked row. */
   .terminal-root .search-overlay {
-    --so-accent: #fafafa;
-    --so-accent-2: #a3a3a3;
-    --so-surface: #050505;
-    --so-bg: #000;
+    --so-accent: hsl(var(--terminal-fg));
+    --so-accent-2: hsl(var(--terminal-muted));
+    --so-surface: hsl(var(--terminal-screen));
+    --so-bg: hsl(var(--terminal-black));
     font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
   }
 
   .terminal-root .search-overlay-panel {
     border-radius: 0.375rem;
-    background-color: rgb(5 5 5 / 0.94);
+    background-color: hsl(var(--terminal-screen) / 0.94);
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0,
       transparent 2px,
-      rgb(255 255 255 / 0.025) 3px
+      hsl(var(--glass-bg) / 0.025) 3px
     );
-    border-color: rgb(255 255 255 / 0.3);
-    box-shadow: 0 0 0 2px #000, 0 0 0 3px rgb(255 255 255 / 0.1), 0 16px 48px rgb(0 0 0 / 0.65);
+    border-color: hsl(var(--glass-bg) / 0.3);
+    box-shadow: 0 0 0 2px hsl(var(--terminal-black)), 0 0 0 3px hsl(var(--glass-bg) / 0.1), 0 16px 48px hsl(var(--glass-shadow) / 0.65);
   }
 
   .terminal-root .search-overlay [cmdk-group-heading],
@@ -4369,23 +4570,23 @@ html.perf-still .horizon-dot-cascade {
   }
 
   .terminal-root .search-overlay [cmdk-item][data-selected="true"] {
-    background: rgb(255 255 255 / 0.08);
-    color: #fafafa;
-    box-shadow: inset 2px 0 0 #fafafa, -2px 0 0 rgb(255 0 60 / 0.35), 2px 0 0 rgb(0 240 255 / 0.35);
+    background: hsl(var(--glass-bg) / 0.08);
+    color: hsl(var(--terminal-fg));
+    box-shadow: inset 2px 0 0 hsl(var(--terminal-fg)), -2px 0 0 hsl(var(--terminal-glitch-red) / 0.35), 2px 0 0 hsl(var(--terminal-glitch-cyan) / 0.35);
   }
 
   .terminal-root .search-overlay-icon,
   .terminal-root .search-overlay-icon-alt {
-    background: #000;
-    border: 1px solid rgb(255 255 255 / 0.18);
+    background: hsl(var(--terminal-black));
+    border: 1px solid hsl(var(--glass-bg) / 0.18);
   }
 
   .terminal-root .search-overlay-brand {
     background: none;
-    color: #fafafa;
+    color: hsl(var(--terminal-fg));
     text-transform: uppercase;
     letter-spacing: 0.18em;
-    text-shadow: -1px 0 rgb(255 0 60 / 0.6), 1px 0 rgb(0 240 255 / 0.6);
+    text-shadow: -1px 0 hsl(var(--terminal-glitch-red) / 0.6), 1px 0 hsl(var(--terminal-glitch-cyan) / 0.6);
   }
 
   /* A light blur and a slight dim in the page's own background colour. */
@@ -4397,21 +4598,21 @@ html.perf-still .horizon-dot-cascade {
 
   .search-overlay-panel {
     background: color-mix(in srgb, var(--so-surface) 90%, transparent);
-    border: 1px solid color-mix(in srgb, var(--so-accent) 30%, rgb(255 255 255 / 0.08));
+    border: 1px solid color-mix(in srgb, var(--so-accent) 30%, hsl(var(--glass-bg) / 0.08));
     box-shadow:
       0 24px 80px color-mix(in srgb, var(--so-bg) 75%, transparent),
       0 0 40px color-mix(in srgb, var(--so-accent) 12%, transparent),
-      inset 0 1px 0 rgb(255 255 255 / 0.06);
+      inset 0 1px 0 hsl(var(--glass-bg) / 0.06);
     backdrop-filter: blur(calc(24px * var(--blur-scale, 1))) saturate(1.2);
     -webkit-backdrop-filter: blur(calc(24px * var(--blur-scale, 1))) saturate(1.2);
   }
 
   .search-overlay-divider {
-    border-color: color-mix(in srgb, var(--so-accent) 14%, rgb(255 255 255 / 0.04));
+    border-color: color-mix(in srgb, var(--so-accent) 14%, hsl(var(--glass-bg) / 0.04));
   }
 
   .search-overlay [cmdk-separator] {
-    background: color-mix(in srgb, var(--so-accent) 12%, rgb(255 255 255 / 0.04));
+    background: color-mix(in srgb, var(--so-accent) 12%, hsl(var(--glass-bg) / 0.04));
   }
 
   .search-overlay [cmdk-item][data-selected="true"] {
@@ -4420,8 +4621,8 @@ html.perf-still .horizon-dot-cascade {
   }
 
   .search-overlay kbd {
-    border-color: color-mix(in srgb, var(--so-accent) 25%, rgb(255 255 255 / 0.08));
-    background: color-mix(in srgb, var(--so-accent) 8%, rgb(255 255 255 / 0.03));
+    border-color: color-mix(in srgb, var(--so-accent) 25%, hsl(var(--glass-bg) / 0.08));
+    background: color-mix(in srgb, var(--so-accent) 8%, hsl(var(--glass-bg) / 0.03));
   }
 
   /* Result icon tiles: the page accent, or its second colour. */
@@ -4452,16 +4653,16 @@ html.perf-still .horizon-dot-cascade {
 
 @layer components {
   .default-root {
-    background: #000;
+    background: hsl(var(--backdrop-black));
   }
 
   html[data-theme="default"] .search-overlay {
-    --so-accent: #fafafa;
-    --so-accent-2: #a3a3a3;
+    --so-accent: hsl(var(--mono-50));
+    --so-accent-2: hsl(var(--mono-400));
   }
 
   html[data-theme="default"]:not(.perf-no-card-glow) :is(.glass-card, .glass-card-hover, [class*="home-card-"]):hover {
-    background-image: radial-gradient(320px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgb(255 255 255 / 0.08), transparent 70%);
+    background-image: radial-gradient(320px circle at var(--glow-x, 50%) var(--glow-y, 50%), hsl(var(--glass-bg) / 0.08), transparent 70%);
   }
 
   html[data-theme="default"]:not(.perf-no-card-glow) :is(.glass-card, .glass-card-hover, [class*="home-card-"])::after {
@@ -4475,7 +4676,7 @@ html.perf-still .horizon-dot-cascade {
     transition: opacity 0.25s;
     --glow-x: inherit;
     --glow-y: inherit;
-    background: radial-gradient(200px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgb(255 255 255 / 0.65), transparent 70%);
+    background: radial-gradient(200px circle at var(--glow-x, 50%) var(--glow-y, 50%), hsl(var(--glass-bg) / 0.65), transparent 70%);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -4488,46 +4689,46 @@ html.perf-still .horizon-dot-cascade {
 
 @layer utilities {
   html[data-theme="default"] .text-gradient-indigo {
-    background-image: linear-gradient(135deg, #ffffff, #a3a3a3);
+    background-image: linear-gradient(135deg, hsl(var(--glass-bg)), hsl(var(--mono-400)));
   }
 }
 
 @layer utilities {
   html[data-theme="default"] .obsidian-chip:hover {
-    border-color: rgb(255 255 255 / 0.3);
+    border-color: hsl(var(--glass-bg) / 0.3);
   }
 
   html[data-theme="default"] .obsidian-chip[data-active] {
-    color: #fafafa;
-    background: rgb(255 255 255 / 0.16);
-    border-color: rgb(255 255 255 / 0.4);
+    color: hsl(var(--mono-50));
+    background: hsl(var(--glass-bg) / 0.16);
+    border-color: hsl(var(--glass-bg) / 0.4);
     box-shadow: none;
   }
 
   html[data-theme="default"] .obsidian-note:hover {
-    background: rgb(255 255 255 / 0.05);
+    background: hsl(var(--glass-bg) / 0.05);
   }
 
   html[data-theme="default"] .obsidian-note[data-active] {
-    background: rgb(255 255 255 / 0.1);
-    border-color: rgb(255 255 255 / 0.25);
-    box-shadow: inset 2px 0 0 #d4d4d4;
+    background: hsl(var(--glass-bg) / 0.1);
+    border-color: hsl(var(--glass-bg) / 0.25);
+    box-shadow: inset 2px 0 0 hsl(var(--mono-300));
   }
 
   html[data-theme="default"] .obsidian-tag {
-    color: #e5e5e5;
-    background: rgb(255 255 255 / 0.1);
+    color: hsl(var(--mono-200));
+    background: hsl(var(--glass-bg) / 0.1);
   }
 
   html[data-theme="default"] .obsidian-action {
-    color: #fafafa;
-    background: rgb(255 255 255 / 0.08);
-    border-color: rgb(255 255 255 / 0.25);
+    color: hsl(var(--mono-50));
+    background: hsl(var(--glass-bg) / 0.08);
+    border-color: hsl(var(--glass-bg) / 0.25);
   }
 
   html[data-theme="default"] .obsidian-action:hover:not(:disabled) {
-    border-color: rgb(255 255 255 / 0.5);
-    box-shadow: 0 0 18px rgb(255 255 255 / 0.12);
+    border-color: hsl(var(--glass-bg) / 0.5);
+    box-shadow: 0 0 18px hsl(var(--glass-bg) / 0.12);
   }
 
   html[data-theme="default"] .home-space::before,
@@ -4542,9 +4743,9 @@ html.perf-still .horizon-dot-cascade {
     border-radius: 0.75rem;
     color: hsl(var(--foreground));
     text-shadow: none;
-    background-color: hsl(0 0% 100% / 0.05);
-    border: 1px solid hsl(0 0% 100% / 0.1);
-    box-shadow: 0 8px 32px hsl(0 0% 0% / 0.4), inset 0 1px 0 hsl(0 0% 100% / 0.06);
+    background-color: hsl(var(--glass-bg) / 0.05);
+    border: 1px solid hsl(var(--glass-bg) / 0.1);
+    box-shadow: 0 8px 32px hsl(var(--glass-shadow) / 0.4), inset 0 1px 0 hsl(var(--glass-bg) / 0.06);
     backdrop-filter: blur(calc(12px * var(--blur-scale, 1)));
   }
 
@@ -4566,61 +4767,61 @@ html.perf-still .horizon-dot-cascade {
     --orbit-slate: 0 0% 55%;
     --orbit-mauve: 0 0% 75%;
     --orbit-rust: 0 0% 65%;
-    --portal-bg: #000;
-    --portal-surface: rgb(255 255 255 / 0.05);
-    --portal-a: #e5e5e5;
-    --portal-b: #a3a3a3;
-    --portal-cream: #fafafa;
-    --portal-hover-text: #fff;
+    --portal-bg: hsl(var(--backdrop-black));
+    --portal-surface: hsl(var(--glass-bg) / 0.05);
+    --portal-a: hsl(var(--mono-200));
+    --portal-b: hsl(var(--mono-400));
+    --portal-cream: hsl(var(--mono-50));
+    --portal-hover-text: hsl(var(--glass-bg));
   }
 
   html[data-theme="default"] .orbit-card,
   html[data-theme="default"] .orbit-card:hover {
-    background: hsl(0 0% 100% / 0.05);
-    border-color: hsl(0 0% 100% / 0.1);
-    box-shadow: 0 8px 32px hsl(0 0% 0% / 0.4), inset 0 1px 0 hsl(0 0% 100% / 0.06);
+    background: hsl(var(--glass-bg) / 0.05);
+    border-color: hsl(var(--glass-bg) / 0.1);
+    box-shadow: 0 8px 32px hsl(var(--glass-shadow) / 0.4), inset 0 1px 0 hsl(var(--glass-bg) / 0.06);
     backdrop-filter: blur(calc(12px * var(--blur-scale, 1)));
   }
 
   html[data-theme="default"] .orbit-card:hover {
-    border-color: hsl(0 0% 100% / 0.3);
+    border-color: hsl(var(--glass-bg) / 0.3);
   }
 }
 
 @layer utilities {
   html[data-theme="default"] .home-card-archive [class*="text-purple-"] {
-    color: hsl(0 0% 82%);
+    color: hsl(var(--accent));
   }
 
   html[data-theme="default"] .home-card-archive [class*="hover:bg-purple-"]:hover {
-    background-color: rgb(255 255 255 / 0.1);
+    background-color: hsl(var(--glass-bg) / 0.1);
   }
 }
 
 @layer utilities {
   html[data-theme="default"] .nebula-panel {
-    background: rgb(255 255 255 / 0.05);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    background: hsl(var(--glass-bg) / 0.05);
+    box-shadow: inset 0 1px 0 hsl(var(--glass-bg) / 0.04);
   }
 
   html[data-theme="default"] .nebula-user-bubble {
-    background: rgb(255 255 255 / 0.12);
+    background: hsl(var(--glass-bg) / 0.12);
   }
 
   html[data-theme="default"] .nebula-send {
-    color: #0a0a0a;
-    background: #fafafa;
+    color: hsl(var(--mono-950));
+    background: hsl(var(--mono-50));
   }
 
   html[data-theme="default"] .orbit-dialog {
-    background: hsl(0 0% 7%);
-    border-color: hsl(0 0% 100% / 0.12);
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.7);
+    background: hsl(var(--mono-surface));
+    border-color: hsl(var(--glass-bg) / 0.12);
+    box-shadow: 0 24px 60px hsl(var(--glass-shadow) / 0.7);
   }
 
   html[data-theme="default"] .orbit-button-danger {
-    color: hsl(0 0% 6%);
-    background: hsl(0 0% 98%);
+    color: hsl(var(--primary-foreground));
+    background: hsl(var(--primary));
     box-shadow: none;
   }
 }

@@ -68,6 +68,8 @@ export interface TradeJournal {
   eventDay?: TradeEventDay;
   setup?: string;
   style?: HoldingStyle;
+  aiFeedback?: string;
+  aiFeedbackAt?: string;
   updatedAt: string;
 }
 

@@ -188,7 +188,9 @@ describe("trades middleware", () => {
     const key = encodeURIComponent("manual:xyz");
     const saved = await json(await call("PUT", `/journal/${key}`, { tags: [], plannedEntry: 10, mae: 9, mfe: 13, eventDay: "fomc", setup: " breakout ", style: "trade" }));
     expect(saved.journal["manual:xyz"]).toMatchObject({ plannedEntry: 10, mae: 9, mfe: 13, eventDay: "fomc", setup: "breakout", style: "trade" });
-    for (const bad of [{ eventDay: "nfp" }, { style: "swing" }, { mae: -1 }, { mfe: "2" }, { setup: "x".repeat(41) }]) {
+    const withAi = await json(await call("PUT", `/journal/${key}`, { tags: [], aiFeedback: " Cut losers faster. ", aiFeedbackAt: "2026-10-01T12:00:00Z" }));
+    expect(withAi.journal["manual:xyz"]).toMatchObject({ aiFeedback: "Cut losers faster.", aiFeedbackAt: "2026-10-01T12:00:00.000Z" });
+    for (const bad of [{ eventDay: "nfp" }, { style: "swing" }, { mae: -1 }, { mfe: "2" }, { setup: "x".repeat(41) }, { aiFeedback: "x".repeat(8001) }, { aiFeedback: 3 }, { aiFeedback: "ok", aiFeedbackAt: "soon" }]) {
       expect((await call("PUT", `/journal/${key}`, bad)).status).toBe(400);
     }
     await call("PUT", `/journal/${key}`, { tags: [] });

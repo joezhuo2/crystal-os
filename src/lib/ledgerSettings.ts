@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import type { AiChoice, AiProvider } from "./ai";
 
 export const LEDGER_SETTINGS_KEY = "crystal-os-ledger";
 
@@ -8,9 +9,15 @@ export interface LedgerSettings {
   unit: ResultUnit;
   accountSize: number | null;
   benchmark: string;
+  aiProvider: AiChoice;
+  aiModel: string;
 }
 
-export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = { unit: "dollars", accountSize: null, benchmark: "SPY" };
+export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = { unit: "dollars", accountSize: null, benchmark: "SPY", aiProvider: "none", aiModel: "" };
+
+const AI_CHOICES: readonly AiChoice[] = ["none", "claude", "nim", "omniroute"];
+const cleanProvider = (v: unknown): AiChoice => (AI_CHOICES.includes(v as AiChoice) ? (v as AiChoice) : "none");
+const cleanModel = (v: unknown) => (typeof v === "string" && /^[\w.:/-]{0,120}$/.test(v.trim()) ? v.trim() : "");
 
 const SYMBOL = /^[A-Z0-9.^=-]{1,12}$/;
 
@@ -32,6 +39,8 @@ export function parseLedgerSettings(raw: string | null): LedgerSettings {
     unit: s.unit === "r" ? "r" : "dollars",
     accountSize: size,
     benchmark: (typeof s.benchmark === "string" && cleanBenchmark(s.benchmark)) || DEFAULT_LEDGER_SETTINGS.benchmark,
+    aiProvider: cleanProvider(s.aiProvider),
+    aiModel: cleanModel(s.aiModel),
   };
 }
 
@@ -48,7 +57,7 @@ const listeners = new Set<() => void>();
 
 function set(patch: Partial<LedgerSettings>) {
   const next = { ...state, ...patch };
-  if (next.unit === state.unit && next.accountSize === state.accountSize && next.benchmark === state.benchmark) return;
+  if ((Object.keys(next) as (keyof LedgerSettings)[]).every((k) => next[k] === state[k])) return;
   state = next;
   try {
     localStorage.setItem(LEDGER_SETTINGS_KEY, JSON.stringify(next));
@@ -68,6 +77,8 @@ export const ledgerSettings = {
   },
   setUnit: (unit: ResultUnit) => set({ unit }),
   setAccountSize: (accountSize: number | null) => set({ accountSize: accountSize !== null && accountSize > 0 && Number.isFinite(accountSize) ? accountSize : null }),
+  setAiProvider: (aiProvider: AiChoice) => set({ aiProvider: cleanProvider(aiProvider) }),
+  setAiModel: (aiModel: string) => set({ aiModel: cleanModel(aiModel) }),
   setBenchmark(raw: string): boolean {
     const symbol = cleanBenchmark(raw);
     if (!symbol) return false;
@@ -82,4 +93,13 @@ export const ledgerSettings = {
 
 export function useLedgerSettings(): LedgerSettings {
   return useSyncExternalStore(ledgerSettings.subscribe, ledgerSettings.getState);
+}
+
+const toAi = (aiProvider: AiChoice, model: string): { provider: AiProvider; model: string } | null => (aiProvider === "none" ? null : { provider: aiProvider, model });
+
+export const ledgerAi = () => toAi(state.aiProvider, state.aiModel);
+
+export function useLedgerAi(): { provider: AiProvider; model: string } | null {
+  const { aiProvider, aiModel } = useLedgerSettings();
+  return useMemo(() => toAi(aiProvider, aiModel), [aiProvider, aiModel]);
 }
