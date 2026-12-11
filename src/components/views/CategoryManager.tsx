@@ -1,11 +1,11 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { modalMotion } from "@/lib/motion";
 import { useAppActions, useFinancialCategories, useTaskCategories, type FinancialCategory } from "@/contexts/AppContext";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { NumberInput } from "@/components/ui/number-input";
 import { useDebouncedValue } from "@/lib/utils";
-import { m, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { X, Plus, Trash2, Settings } from "lucide-react";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useShortcut } from "@/hooks/useShortcut";
 
 type Mode = "task" | "financial";
@@ -116,40 +116,18 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
     else deleteFinancialCategory(id);
   };
 
-  useEscapeKey(onClose);
-
-  // The scrim and the card fade side by side, never one inside the other:
-  // opacity on an ancestor of the card's backdrop-filter drops the blur for
-  // the length of the fade, and it snapped back at the end (a flicker).
-  // The card also runs a short tween rather than Motion's default spring on
-  // `scale`, and keeps its compositor layer (will-change): the spring's
-  // overshoot, then Motion resetting the transform to none when it settled,
-  // re-rasterised the blur in WebView2 and flashed the card on desktop.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <m.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        className="absolute inset-0"
-        style={{ background: "hsl(var(--background) / 0.8)" }}
-        onClick={onClose}
-      />
-      <m.div
-        {...modalMotion}
-        className="glass-card relative p-6 w-full max-w-md max-h-[80vh] overflow-y-auto scrollbar-thin"
-      >
+    <ModalDialog onClose={onClose} scrim="background" described className="max-w-md max-h-[80vh] overflow-y-auto p-6 scrollbar-thin">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <p className="text-lg font-semibold">
+            <DialogTitle className="text-lg tracking-normal">
               {mode === "task" ? "Task" : "Financial"} Categories
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            </DialogTitle>
+            <DialogDescription className="text-xs mt-0.5">
               {mode === "financial" ? "Add, remove, rename, recolour or budget categories" : "Add or remove categories"}
-            </p>
+            </DialogDescription>
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -233,8 +211,7 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
             <Plus className="w-3.5 h-3.5" /> Add Category
           </button>
         </div>
-      </m.div>
-    </div>
+    </ModalDialog>
   );
 }
 

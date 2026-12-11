@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import HomeGrid, { type HomeWidget } from "./HomeGrid";
+import { CardLink } from "./CardLink";
 import { HOME_LAYOUT_KEY } from "@/lib/homeLayout";
 
 const opened = vi.fn();
@@ -99,6 +100,32 @@ describe("HomeGrid", () => {
     pointer("pointermove", window, 150);
     pointer("pointerup", window, 150);
     expect(order()).toEqual(["a", "b", "c"]);
+  });
+
+  it("drags from a card's link button", () => {
+    const linked: HomeWidget[] = ["a", "b"].map((id) => ({
+      id,
+      label: `Widget ${id.toUpperCase()}`,
+      render: () => (
+        <div className="relative">
+          <CardLink label={`Open ${id}`} onClick={() => opened(id)} />
+        </div>
+      ),
+    }));
+    render(<HomeGrid widgets={linked} />);
+    mockRects();
+    pointer("pointerdown", screen.getByRole("button", { name: "Open a" }), 10);
+    pointer("pointermove", window, 150);
+    mockRects();
+    pointer("pointerup", window, 150);
+    expect(order()).toEqual(["b", "a"]);
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it("opens a card from its link button", () => {
+    render(<HomeGrid widgets={[{ id: "a", label: "Widget A", render: () => <CardLink label="Open a" onClick={() => opened("a")} /> }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open a" }));
+    expect(opened).toHaveBeenCalledWith("a");
   });
 
   it("treats a press without movement as a click", () => {

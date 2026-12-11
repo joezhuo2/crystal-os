@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Task } from "@/contexts/AppContext";
 
 const addTask = vi.fn();
@@ -45,6 +45,27 @@ const editing: Task = {
   categoryId: "c1",
   completed: false,
 };
+
+describe("TaskForm dialog", () => {
+  it("is a labelled modal dialog, focuses the name, closes on Escape and returns focus", async () => {
+    const onClose = vi.fn();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { rerender } = render(<TaskForm onClose={onClose} />);
+
+    const dialog = screen.getByRole("dialog", { name: "New Task" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByPlaceholderText("Task name...")).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+
+    rerender(<></>);
+    await waitFor(() => expect(opener).toHaveFocus());
+    opener.remove();
+  });
+});
 
 describe("TaskForm repeats", () => {
   beforeEach(() => {

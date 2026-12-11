@@ -1,6 +1,7 @@
 import { ChevronRight, Mail } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { CardLink } from "@/components/views/CardLink";
 import { useMailDigest, useMailStatus } from "@/hooks/useMail";
 import { usesSidecar } from "@/lib/platform";
 import { mailSeenAt, newMailCount } from "@/lib/homeExtras";
@@ -17,7 +18,8 @@ export function MailWidget({ onClick }: { onClick?: () => void }) {
   const fresh = digest.data ? newMailCount(digest.data.items, mailSeenAt()) : 0;
 
   return (
-    <div onClick={onClick} className="glass-card-hover p-6 cursor-pointer group h-full">
+    <div className="glass-card-hover p-6 group h-full">
+      <CardLink label="Open The Courier" onClick={onClick} />
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs uppercase tracking-widest text-primary">The Courier</p>
         <span className="flex items-center gap-2">
