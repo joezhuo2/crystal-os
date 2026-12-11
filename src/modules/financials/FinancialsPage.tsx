@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { modalMotion } from "@/lib/motion";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { toast } from "sonner";
 import {
@@ -9,14 +8,14 @@ import {
   type Transaction,
 } from "@/contexts/AppContext";
 import { appUi } from "@/lib/appUi";
-import { m } from "framer-motion";
 import { toLocalDateStr } from "@/lib/utils";
 import { FileSpreadsheet, Mail, Paperclip, Pencil, Plus, Repeat, Search, Trash2, X } from "lucide-react";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { CategoryManagerButton } from "@/components/views/CategoryManager";
+import { DialogTitle } from "@/components/ui/dialog";
 import { DateField, ThemedSelect } from "@/components/ui/field-controls";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { NumberInput } from "@/components/ui/number-input";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useFinance, useFinanceActions } from "@/hooks/useFinance";
 import { PERIODS, UNCATEGORISED, amountLabel, cashFlow, categorise, money, netTrend, periodStart, since, spendingSlices, totals, type Period } from "@/lib/finance";
 import { attachmentPath } from "@/lib/attachments";
@@ -204,7 +203,6 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
     else addTransaction(payload);
     onClose();
   };
-  useEscapeKey(onClose);
 
   const guessCategory = () => {
     if (editingTransaction || categoryPicked) return;
@@ -224,22 +222,12 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
   };
 
   return (
-    <m.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <m.div
-        {...modalMotion}
-        className="glass-card p-6 space-y-4 w-full max-w-md relative z-10"
-      >
+    <ModalDialog onClose={onClose} className="p-6 space-y-4 max-w-md">
         <div className="flex items-center justify-between">
-          <p className="text-lg font-semibold">{editingTransaction ? "Edit Transaction" : "Add Transaction"}</p>
+          <DialogTitle className="text-lg tracking-normal">{editingTransaction ? "Edit Transaction" : "Add Transaction"}</DialogTitle>
           <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
-        <input autoFocus value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Description..."
+        <input data-autofocus value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Description..."
           aria-label="Description"
           className="w-full bg-secondary/50 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/50"
           onBlur={guessCategory}
@@ -299,8 +287,7 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
         <button onClick={submit} disabled={!valid} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg py-2.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none">
           {editingTransaction ? "Save Changes" : "Add Transaction"}
         </button>
-      </m.div>
-    </m.div>
+    </ModalDialog>
   );
 }
 
@@ -383,7 +370,7 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
               <div className="w-2 h-2 rounded-full shrink-0" style={{ background: (cat ?? UNCATEGORISED).color }} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{tx.name}</p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {isTransfer ? `Transfer · ${accountName(tx.accountId) ?? "?"} → ${accountName(tx.toAccountId) ?? "?"}` : (cat?.name ?? UNCATEGORISED.name)} · {tx.date}
                   {!isTransfer && account && ` · ${account}`}
                 </p>

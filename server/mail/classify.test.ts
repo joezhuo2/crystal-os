@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, extractCompany, extractDeliveryDate, extractDueDate } from "./classify";
+import { extractOrderDetails } from "./details";
 
 const ref = new Date("2026-11-10T12:00:00Z");
 const mail = (from: string, fromAddress: string, subject: string, snippet = "") => ({
@@ -120,5 +121,39 @@ describe("extractCompany", () => {
     ["LinkedIn", "jobs-noreply@linkedin.com", undefined],
   ])("%s <%s> -> %s", (from, address, expected) => {
     expect(extractCompany(from, address)).toBe(expected);
+  });
+});
+
+describe("card transaction alerts", () => {
+  const bank = (subject: string, snippet = "") => mail("Example Bank", "alerts@bank.example", subject, snippet);
+  const body = "New activity on your credit card\nThere's been a transaction on your credit card for:\nAmount: $12.34\nCredit card: Ending in 1234\nAt: ACME COFFEE";
+
+  it.each([
+    bank("New activity on your credit card", "There's been a transaction on your credit card for: Amount: $12.34"),
+    bank("Transaction on your credit card"),
+    bank("Purchase on your card", "A purchase was made on your Visa card"),
+    bank("Your card was charged", "$5.00 at Cafe"),
+    bank("Credit card transaction alert"),
+  ])("treats $subject as a purchase", (input) => {
+    expect(classify(input, ref)).toEqual({ category: "order", confident: true });
+  });
+
+  it.each([
+    bank("New sign-in to your account", "New sign-in from Windows"),
+    bank("Suspicious transaction on your credit card", "We noticed unusual activity"),
+    bank("Security alert", "Your password was changed"),
+  ])("keeps $subject as a security alert", (input) => {
+    expect(classify(input, ref).category).toBe("security");
+  });
+
+  it("reads the amount and merchant from the email body", () => {
+    expect(extractOrderDetails("New activity on your credit card", body)).toEqual([
+      { label: "Total", value: "$12.34" },
+      { label: "Merchant", value: "ACME COFFEE" },
+    ]);
+    expect(extractOrderDetails("New activity on your credit card", body.replace(/\n(Amount|Credit card|At):/g, " $1:"))).toEqual([
+      { label: "Total", value: "$12.34" },
+      { label: "Merchant", value: "ACME COFFEE" },
+    ]);
   });
 });

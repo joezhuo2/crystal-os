@@ -214,7 +214,8 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
 
   const onPointerDown = (id: string) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    if ((e.target as HTMLElement).closest(NO_DRAG)) return;
+    const control = (e.target as HTMLElement).closest(NO_DRAG);
+    if (control && !control.hasAttribute("data-card-link")) return;
     const r = e.currentTarget.getBoundingClientRect();
     drag.current = {
       id,
@@ -301,7 +302,7 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
                       onClick={() => update((l) => setSize(l, id, s, widget.defaultSize ?? 1))}
                       aria-pressed={size === s}
                       aria-label={`${widget.label} ${s} column${s > 1 ? "s" : ""} wide`}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
                         size === s ? "bg-primary text-primary-foreground" : "hover:bg-white/10 text-muted-foreground"
                       }`}
                     >
@@ -336,7 +337,7 @@ export default function HomeGrid({ widgets }: { widgets: HomeWidget[] }) {
           <LayoutGrid className="w-3.5 h-3.5" />
           {editing ? "Done" : "Edit layout"}
         </button>
-        {!editing && <span className="text-[11px] text-muted-foreground/60">Drag a widget by its box to move it.</span>}
+        {!editing && <span className="text-[11px] text-muted-foreground">Drag a widget by its box to move it.</span>}
         {editing && (
           <>
             {hidden.map((id) => (

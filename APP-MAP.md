@@ -1,0 +1,411 @@
+# Crystal OS app map
+
+Which source file draws each visible part of the screen. Tauri + React (Vite, Tailwind, shadcn).
+
+**How to use:** find the page/window section below, find the region row, open the file and search for the named component.
+
+Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Horizon=calendar, Courier=mail, Vault=financials, Ledger=trades, Atmosphere=weather, Archive=archive, Observatory=observatory, Nebula=nebula, Portal=portal, Arcade=fun, Terminal=terminal.
+
+## Windows and entry points
+
+| Surface | Entry | Root component |
+|---|---|---|
+| Main window | `index.html` -> `src/main.tsx` | `src/App.tsx` -> `src/pages/Index.tsx` |
+| Dynamic island window | `lite.html` -> `src/lite.tsx` | `src/modules/island/IslandApp.tsx` (`IslandApp`) |
+| Command box window | `lite.html` -> `src/lite.tsx` (flag `__CRYSTAL_COMMAND_BOX__`) | `src/components/CommandBox.tsx` (`CommandBox`) |
+
+## 1. Main shell (every page)
+
+```
++--------+-----------------------------------------+
+|Sidebar |  <main> active page (one of sections 2+) |
+|  nav   |                                         |
+|        |   (backdrop canvas/image behind all)    |
++--------+-----------------------------------------+
+| BottomNav (phone/narrow only)                    |
++--------------------------------------------------+
+ overlays: CommandPalette, QuickAddDialog, task/transaction drawers, toasts
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Whole frame, page switching, per-tab backdrop choice, root class | Layout and which backdrop shows per tab | `src/pages/Index.tsx` | `Index`, `BACKDROP_TABS`, `GlobalOverlays` |
+| Left sidebar | Tab icons and labels, reorder, collapse | `src/components/layout/Navigation.tsx` | `SidebarNav`, `SidebarButton` |
+| Bottom bar | Phone-width tab bar | `src/components/layout/Navigation.tsx` | `BottomNav` |
+| Tab list/labels/icons | Which tabs exist and their names | `src/modules/registry.ts`, `src/modules/*/manifest.ts` | `MODULES`, `moduleById` |
+| Splash | Loading screen at startup | `src/components/layout/AppSplash.tsx` | `AppSplash` |
+| Sign-in/import gate | Import page when unauthenticated | `src/components/auth/ImportPage.tsx` | `ImportPage` |
+| Backdrop: Nebula | Nebula page background | `src/components/layout/NebulaBackdrop.tsx` | `NebulaBackdrop` |
+| Backdrop: Archive | Obsidian background | `src/components/layout/ObsidianBackdrop.tsx` | `ObsidianBackdrop` |
+| Backdrop: Atmosphere | Sky/weather background | `src/components/layout/AtmosphereBackdrop.tsx` | `AtmosphereBackdrop` |
+| Backdrop: custom image | User image background | `src/components/layout/ImageBackdrop.tsx` | `ImageBackdrop` |
+| Backdrop wrapper | Keeps backdrops mounted/hidden | `src/components/layout/BackdropSlot.tsx` | `BackdropSlot` |
+| Backdrop: flux lines | Monochrome animated lines | `src/components/layout/FluxLines.tsx` | `FluxLines` |
+| Backdrop: stars | Star field | `src/components/layout/StarCanvas.tsx` | `StarCanvas` |
+| Terminal backdrop | Static noise | `src/components/layout/TerminalStatic.tsx` | `TerminalStatic` |
+| Update toast/changelog | "What's new" notice and dialog | `src/components/ChangelogNotice.tsx`, `src/components/ChangelogDialog.tsx` | `ChangelogNotice`, `ChangelogDialog` |
+| Onboarding | First-run card | `src/components/OnboardingCard.tsx` | `OnboardingCard` |
+
+## 2. The Pulse (home)
+
+```
++----------------------------------------------+
+| Clock/greeting  | Weather   | Vault sticker  |
++-----------------+-----------+----------------+
+| Engine tasks    | Horizon   | Courier/Ledger |
++-----------------+-----------+----------------+
+| Observatory | Archive | Nebula/Portal/Terminal/Arcade spaces |
++----------------------------------------------+
+ (NowCard strip, OnboardingCard; draggable grid)
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page + widget list/order | Registers every widget id (clock, weather, vault, engine, horizon, mail, ledger, observatory, archive, nebula, portal, terminal, arcade) | `src/components/views/HomePage.tsx` | `HomePage` |
+| Draggable grid | Layout, drag, span | `src/components/views/HomeGrid.tsx` | `HomeGrid` |
+| Clock | Greeting, time, week | `src/components/views/HomePage.tsx` | `Clock` |
+| Weather widget | Current conditions card | `src/components/views/HomePage.tsx` | `WeatherWidget`, `HomeWeatherIcon` |
+| Vault sticker | Money summary | `src/components/views/HomePage.tsx` | `VaultSticker` |
+| Engine widget | Upcoming tasks | `src/components/views/HomePage.tsx` | `EngineWidget` |
+| Horizon widget | Today's events | `src/components/views/HomePage.tsx` | `TodayHorizon` |
+| Archive widget | Recent notes | `src/components/views/HomePage.tsx` | `ArchiveWidget` |
+| Courier widget | Mail summary | `src/modules/mail/MailWidget.tsx` | `MailWidget` |
+| Ledger widget | Trades summary | `src/modules/trades/TradesWidget.tsx` | `TradesWidget` |
+| Observatory widget | Study summary | `src/modules/observatory/ObservatoryWidget.tsx` | `ObservatoryWidget` |
+| Space tiles | Nebula/Portal/Arcade/Terminal tiles | `src/components/views/HomeSpaces.tsx` | `NebulaSpace`, `PortalSpace`, `ArcadeSpace`, `TerminalSpace` |
+| Now card | Current-focus strip | `src/components/views/NowCard.tsx` | `NowCard` |
+| Capacity strip | Day load bar | `src/modules/tasks/CapacityBar.tsx` | `CapacityStrip` |
+| Skeletons | Loading placeholders | `src/components/ui/dashboard-skeletons.tsx` | `*Skeleton` |
+
+## 3. The Orbit (reviews/analytics)
+
+```
++------------------------------------------+
+| header: period picker / history banner   |
++--------+---------+---------+-------------+
+| Tasks  | Focus   | Money   | Trends      |
+| Habits | Mood/Study | Agenda | Insights   |
+| Estimates | Vault | Reflection           |
++------------------------------------------+
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, header, period | Layout | `src/modules/orbit/OrbitPage.tsx` | `OrbitPage`, `HistoryBanner`, `OrbitSkeleton` |
+| Cards | Each stat card | `src/modules/orbit/OrbitPage.tsx` | `TasksCard`, `FocusCard`, `MoneyCard`, `TrendsCard`, `InsightsCard`, `EstimatesCard`, `HabitsCard`, `VaultCard`, `AgendaCard`, `ReflectionCard` |
+| Charts | Orbit charts | `src/modules/orbit/OrbitCharts.tsx` | exports in file |
+| Focus pie | Focus breakdown | `src/modules/orbit/FocusPie.tsx` | `FocusPie` |
+| Today / habits / mood / study | Daily cards | `src/modules/orbit/TodayCard.tsx`, `HabitsToday.tsx`, `MoodCard.tsx`, `StudyCard.tsx` | same names |
+| Habit editor / mood settings | Dialogs | `src/modules/orbit/HabitManager.tsx`, `MoodSettings.tsx` | `HabitManager`, `MoodSettings` |
+
+## 4. The Engine (tasks)
+
+```
++--------------------------------------------------+
+| title | view tabs List/Board/Today/Upcoming/Someday | view menu |
+| Pomodoro | capacity bar | bulk bar                 |
++--------------------------------------------------+
+| task groups (list) or kanban columns             |
+| snoozed section                                  |
++--------------------------------------------------+
+ TaskForm drawer (add/edit)
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, view tabs, filters, groups | Main layout | `src/modules/tasks/TasksPage.tsx` | `TasksPage`, `VIEWS`, `CollapsedGroup` |
+| Task row | One task line | `src/modules/tasks/TasksPage.tsx` | `TaskItem` |
+| Board | Kanban columns | `src/modules/tasks/TasksPage.tsx` | `KanbanBoard` |
+| Add/edit form | Task drawer | `src/modules/tasks/TasksPage.tsx` | `TaskForm` (mounted globally via `LazyTaskForm` in `src/lib/viewLoader.ts`, `TaskFormOverlay` in `src/pages/Index.tsx`) |
+| Snoozed list | Hidden-until tasks | `src/modules/tasks/TasksPage.tsx`, `src/modules/tasks/TaskSnooze.tsx` | `SnoozedSection` |
+| Today/Upcoming/Someday | Day views | `src/modules/tasks/TaskDayViews.tsx` | `TodayView`, `UpcomingView`, `SomedayView` |
+| View/sort/filter menu | Popover | `src/modules/tasks/TaskViewMenu.tsx` | `TaskViewMenu` |
+| Bulk actions | Selection bar | `src/modules/tasks/TaskBulkBar.tsx` | `TaskBulkBar` |
+| Pomodoro | Timer | `src/modules/tasks/PomodoroTimer.tsx`, `PomodoroTask.tsx` | `PomodoroTimer` |
+| Capacity bar | Load vs. work day | `src/modules/tasks/CapacityBar.tsx` | `CapacityCard` |
+| Subtasks, completion, quick edit, repeat history, ambient sound, note link | Row extras | `src/modules/tasks/TaskSubtasks.tsx`, `TaskCompletion.tsx`, `TaskQuickEdit.tsx`, `TaskRepeatHistory.tsx`, `AmbientSound.tsx`, `TaskNoteLink.tsx` | file names |
+
+## 5. The Horizon (calendar)
+
+```
++--------------------------------------------------+
+| header: prev/next, month title, Month/Week/Day/Agenda, Connect |
++---------------------------------+----------------+
+| MonthGrid | TimeGrid | AgendaList | DayPanel      |
++---------------------------------+----------------+
+ EventForm dialog, DeleteEventDialog
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, header, view switch | Layout | `src/modules/calendar/CalendarPage.tsx` | `CalendarPage` |
+| Month view | Day grid with dots | `src/modules/calendar/CalendarPage.tsx` | `MonthGrid`, `MonthDays` |
+| Week/Day view | Hour grid | `src/modules/calendar/TimeGrid.tsx` | `TimeGrid` |
+| Agenda view | List | `src/modules/calendar/CalendarPage.tsx` | `AgendaList`, `EventRow`, `TaskRow` |
+| Side panel | Selected day | `src/modules/calendar/CalendarPage.tsx` | `DayPanel` |
+| Event editor / delete confirm | Dialogs | `src/modules/calendar/CalendarPage.tsx` | `EventForm`, `DeleteEventDialog` |
+| Google connect | Connect prompt | `src/modules/calendar/CalendarPage.tsx` | `ConnectPanel` |
+
+## 6. The Courier (mail)
+
+```
++----------------------------------------------+
+| header: accounts / connect / fetch           |
++--------------------+-------------------------+
+| Bills & payments   | Job applications        |
+| Orders & deliveries| Security alerts         |
++----------------------------------------------+
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page and cards | All mail cards | `src/modules/mail/MailPage.tsx` | `MailPage`, `Dashboard`, `Card`, `ItemRow` |
+| Accounts/connect | Gmail/Outlook buttons | `src/modules/mail/MailPage.tsx` | `Accounts`, `ConnectButtons` |
+| Background fetch | Invisible | `src/modules/mail/MailAutoFetch.tsx` | `MailAutoFetch` |
+
+## 7. The Vault (financials)
+
+```
++---------------------------------------------------+
+| SummaryTiles                                      |
+| CashFlowChart | CategoryDonut | SavingsTrend      |
+| Budgets | Upcoming | Accounts | Goals               |
+| TransactionList                                   |
++---------------------------------------------------+
+ TransactionDrawer, Recurring/Rules/CSV/Receipt dialogs
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page layout | Header and sections | `src/modules/financials/FinancialsPage.tsx` | `FinancialsPage`, `SummaryTiles` |
+| Charts | Cash flow, donut, savings | `src/modules/financials/FinancialsPage.tsx` | `CashFlowChart`, `CategoryDonut`, `SavingsTrend` |
+| Chart primitives | Axes, tooltip | `src/modules/financials/FinanceCharts.tsx` | `LineAreaChart`, `DonutChart`, `ChartFrame` |
+| Transactions | Table and add/edit drawer | `src/modules/financials/FinancialsPage.tsx` | `TransactionList`, `TransactionDrawer` |
+| Panels | Budgets, bills, accounts, goals | `src/modules/financials/VaultPanels.tsx` | `BudgetsCard`, `UpcomingCard`, `AccountsCard`, `GoalsCard` |
+| Dialogs | Recurring, rules, CSV, receipt | `src/modules/financials/VaultDialogs.tsx` | `RecurringDialog`, `RulesDialog`, `CsvImportDialog`, `ReceiptDialog` |
+| Auto-run | Invisible | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
+
+## 8. The Ledger (trades)
+
+```
++----------------------------------------------+
+| StatsStrip | PillTabs (sections/periods)     |
+| Closed / Open / Orders / Tags / FX / Dividends / ACB tables |
++----------------------------------------------+
+ TradeDialog, PositionDialog, ContributionRoom
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, tabs, stats | Layout | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
+| Tables | Closed, open, orders, tags, FX | `src/modules/trades/TradesPage.tsx` | `ClosedTable`, `OpenTable`, `OrdersTable`, `TagsTable`, `FxTable` |
+| Dividends, ACB | Tax sections | `src/modules/trades/LedgerSections.tsx` | `DividendsTable`, `AcbSection` |
+| Charts | Performance charts | `src/modules/trades/TradesCharts.tsx` | exports in file |
+| Search | Ledger search | `src/modules/trades/LedgerSearch.tsx` | file |
+| Dialogs | Add trade / position | `src/modules/trades/TradeDialog.tsx`, `src/modules/trades/PositionDialog.tsx` | `TradeDialog`, `PositionDialog` |
+| Registered room | TFSA/RRSP room | `src/modules/trades/ContributionRoom.tsx` | file |
+
+## 9. The Atmosphere (weather)
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page layout | Whole page | `src/modules/weather/WeatherPage.tsx` | `WeatherPage` |
+| Top block | Current temp, locate, city picker, moon | `src/modules/weather/WeatherPage.tsx` | `CurrentConditions`, `LocateRow`, `CityPicker`, `MoonChip`, `StatChip` |
+| Forecast | 7-day, hourly, precipitation | `src/modules/weather/WeatherPage.tsx` | `SevenDayForecast`, `HourlyForecastSection`, `HourDetail`, `PrecipitationChart` |
+| Detail cards | Wind/humidity etc. | `src/modules/weather/WeatherPage.tsx` | `DetailCards` |
+| Air / UV / daylight | Cards | `src/modules/weather/AirSunCards.tsx` | `AirQualityCard`, `UvCard`, `DaylightBar` |
+| Location dialog | Pick location | `src/modules/weather/LocationDialog.tsx` | file |
+
+## 10. The Archive (notes)
+
+```
++--------------+-----------------------------+------------+
+| tags/search  | NoteList / QuickNotes       | NoteReader |
+|              |                             | connections|
++--------------+-----------------------------+------------+
+ NoteEditor
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page layout | Panes | `src/modules/archive/ArchivePage.tsx` | `ArchivePage` |
+| Tags | Tag cloud/chips | `src/modules/archive/ArchivePage.tsx` | `TagCloud`, `TagChip` |
+| List | Note rows | `src/modules/archive/ArchivePage.tsx` | `NoteList`, `NoteRow`, `QuickNotes` |
+| Reader and links | Rendered note, backlinks | `src/modules/archive/ArchivePage.tsx` | `NoteReader`, `NoteConnectionsPanel` |
+| Editor | Edit note | `src/modules/archive/NoteEditor.tsx` | `NoteEditor` |
+| No vault | Empty state | `src/modules/archive/ArchivePage.tsx` | `VaultUnavailable` |
+| Markdown render | Note body | `src/components/Markdown.tsx` | `Markdown` |
+
+## 11. The Observatory (study)
+
+```
++----------------------------------------------+
+| StudyHeader (goal ring) | tabs Courses | Deep Sky |
+| CourseCard grid  /  DeepSkyView               |
++----------------------------------------------+
+ CoursePage: Overview | Topics | Resources | Grades
+ plus Inbox / Pool / Review / Reader views
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, tabs, course grid | Landing | `src/modules/observatory/ObservatoryPage.tsx` | `ObservatoryPage`, `CourseCard`, `StudyHeader`, `GoalRing` |
+| Deep Sky tab | Project ideas | `src/modules/observatory/deepsky/DeepSkyView.tsx` | `DeepSkyView` |
+| Course page | Tabs Overview/Topics/Resources/Grades | `src/modules/observatory/CoursePage.tsx` | `CoursePage` |
+| Resources / grades tabs | Files, marks | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx` | `ResourcesTab`, `GradesTab` |
+| Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
+| Inbox / pool | Unsorted PDFs, question pool | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx` | `InboxView`, `PoolView` |
+| Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
+| PDF reader | Reader + AI | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx` | `ReaderView`, `ReaderAi` |
+| AI chat | Ask panel | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx` | file names |
+| Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
+| Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
+| Palette commands | Observatory entries in search | `src/modules/observatory/ObservatoryCommands.tsx` | file |
+| Review reminder | Nag | `src/modules/observatory/ReviewReminder.tsx` | file |
+| Settings block | Observatory settings | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
+
+## 12. The Nebula (Claude chat client)
+
+```
++-----------+-----------------------------------+
+| Project   | NebulaToolbar (model, context)    |
+| Sidebar   |-----------------------------------|
+|           | ChatView (messages)               |
+|           | composer; DiffReview / NebulaCli  |
++-----------+-----------------------------------+
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page layout | Panes | `src/modules/nebula/NebulaPage.tsx` | `NebulaPage`, `DiffReviewPane`, `NebulaCliPane` |
+| Project list | Left sidebar | `src/components/nebula/ProjectSidebar.tsx` | `ProjectSidebar` |
+| Top toolbar | Model, context meter | `src/components/nebula/NebulaToolbar.tsx` | `NebulaToolbar`, `ContextMeter` |
+| Messages | Chat transcript, tool blocks | `src/components/nebula/ChatView.tsx` | `ChatView`, `MessageView`, `BlockView` |
+| Diff | Review changes | `src/components/nebula/DiffReview.tsx` | `DiffReview` |
+| Embedded CLI | Terminal pane | `src/components/nebula/NebulaCli.tsx` | `NebulaCli` |
+| Token panel, tips, setup | Extras | `src/components/nebula/TokenPanel.tsx`, `NebulaTip.tsx`, `NebulaSetupCard.tsx` | file names |
+| Dialogs | New project, instructions, saved prompts | `src/components/nebula/NewProjectDialog.tsx`, `ProjectInstructionsDialog.tsx`, `SavedPromptsMenu.tsx` | file names |
+| Theme colours | Nebula accent picker | `src/components/nebula/NebulaThemeControls.tsx` | file |
+| Settings block | Nebula settings | `src/components/nebula/NebulaSettingsSection.tsx` | file |
+
+## 13. The Portal (embedded web apps)
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page and empty state | Container for native webviews | `src/modules/portal/PortalPage.tsx` | `PortalPage`, `EmptyState` |
+| App bar | App icons, badges | `src/components/portal/PortalNavbar.tsx` | `PortalNavbar`, `AppIcon`, `Badge` |
+| Add app dialog | New app form | `src/components/portal/AddPortalAppDialog.tsx` | `AddPortalAppDialog` |
+| Loading | Skeleton | `src/components/portal/PortalSkeleton.tsx` | file |
+
+## 14. Terminal
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, splits, tabs | Pane layout | `src/modules/terminal/TerminalPage.tsx` | `TerminalPage`, `TerminalPane` |
+| Layout maths | Split model | `src/lib/terminalLayout.ts` | file |
+| Native bridge | PTY calls | `src/lib/terminalNative.ts` | file |
+
+## 15. The Arcade (fun)
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page | Games list/scores | `src/modules/fun/FunPage.tsx` | `FunPage`, `Stat` |
+| Game logic | Games | `src/lib/funGames.ts`, `src/lib/funStore.ts` | files |
+
+## 16. Settings
+
+```
++-----------------+--------------------------------+
+| search box      | Section (one visible at a time)|
+| left nav list   |  rows: Row / toggles / inputs  |
++-----------------+--------------------------------+
+```
+
+Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, nebula, engine, notifications, orbit, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Page, search, left nav | Frame | `src/components/views/SettingsPage.tsx` | `SettingsPage`, `Section`, `Row`, `SECTION_ICONS` |
+| Section titles/search index | Names used by nav and search | `src/lib/settingsSections.ts` | file |
+| Navigation / Packages | Tab order, install/uninstall | `src/components/views/SettingsPage.tsx` | `NavigationSettings`, `ModuleSettings` |
+| Theme / Backgrounds | Theme, image, blur | `src/components/views/SettingsPage.tsx` | `ThemeSettings`, `BackgroundsSettings`, `ImagePicker`, `PercentSlider` |
+| In-app shortcuts | Keymap editor | `src/components/views/SettingsPage.tsx` | `KeymapSettings`, `KeyForm` |
+| AI / API keys | Provider settings | `src/components/views/SettingsPage.tsx` | `AiSettings`, `CourierAiSettings`, `SetupKeysRow` |
+| Notifications | Reminders, DND | `src/components/views/SettingsPage.tsx` | `EventLeadInput`, `TestNotificationButton` |
+| Install & update | Updater/installers | `src/components/views/InstallerSection.tsx` | file |
+| Category editor | Finance categories | `src/components/views/CategoryManager.tsx` | file |
+| Island settings | Island block | `src/modules/island/IslandSettingsSection.tsx` | file |
+| Observatory / Nebula blocks | Own settings | `src/modules/observatory/ObservatorySettingsSection.tsx`, `src/components/nebula/NebulaSettingsSection.tsx` | files |
+| Global shortcut dialog | Open-search hotkey | `src/components/HotkeySettingsDialog.tsx` | file |
+| API keys dialog | Key entry | `src/components/SetupKeysDialog.tsx` | file |
+
+## 17. Dynamic island (separate window)
+
+```
+ collapsed:  [Orb | Pill text/sparkline]
+ expanded:   +--------------------------------+
+             | tabs: Home Claude System Stocks Focus Notes |
+             | active tab panel               |
+             +--------------------------------+
+```
+
+| Region | What you see | File | Component/function |
+|---|---|---|---|
+| Frame, collapse/expand, tab strip | Whole island | `src/modules/island/IslandApp.tsx` | `IslandApp`, `Island`, `TABS` |
+| Collapsed pill | Pill and orb | `src/modules/island/Pill.tsx`, `src/modules/island/Orb.tsx` | `Pill`, `Orb` |
+| Home tab | Overview | `src/modules/island/tabs/HomeTab.tsx` | `HomeTab` |
+| Claude tab | Sessions, hooks install | `src/modules/island/tabs/ClaudeTab.tsx` | `ClaudeTab`, `SessionCard` |
+| Claude controls | Approve/deny buttons | `src/modules/island/ClaudeControls.tsx` | file |
+| System tab | CPU/RAM rings, processes | `src/modules/island/tabs/SystemTab.tsx` | `SystemTab`, `StatRings`, `Processes` |
+| Stocks tab | Tickers | `src/modules/island/tabs/StocksTab.tsx` | `StocksTab` |
+| Focus tab | Timer | `src/modules/island/tabs/FocusTab.tsx` | `FocusTab` |
+| Notes tab | Quick notes | `src/modules/island/tabs/NotesTab.tsx` | `NotesTab` |
+| Rings, sparkline, warning icon | Primitives | `src/modules/island/Rings.tsx`, `Sparkline.tsx`, `WarningIcon.tsx` | file names |
+| Data feed | Provider | `src/modules/island/IslandDataProvider.tsx` | `IslandDataProvider` |
+| Main-window bridge | Pushes calendar/focus to island | `src/modules/island/bridge.tsx` | `IslandBridge` |
+
+## 18. Command palette, command box, quick add
+
+| Surface | What you see | File | Component/function |
+|---|---|---|---|
+| Command palette | Ctrl+K search overlay inside main window | `src/components/CommandPalette.tsx` | `CommandPalette`, `SearchOverlay` |
+| Palette entries | Items/commands | `src/components/PaletteCommands.tsx`, `src/components/GitHubCommands.tsx`, `src/lib/paletteCommand.ts`, `src/lib/paletteSearch.ts` | files |
+| Command box | Global-hotkey floating box (lite window) | `src/components/CommandBox.tsx` | `CommandBox` |
+| Quick add | Add note/task dialog | `src/components/QuickAddDialog.tsx` | `QuickAddDialog` |
+| Quick commands | Typed shortcuts | `src/hooks/useQuickCommands.ts`, `src/lib/quickCommand.ts` | files |
+| Not found | 404 | `src/pages/NotFound.tsx` | `NotFound` |
+
+## Shared pieces
+
+| Piece | File |
+|---|---|
+| Routing (single route + 404; tabs are state, not routes) | `src/App.tsx`, `src/pages/Index.tsx` |
+| Tab registry and lazy views | `src/modules/registry.ts`, `src/modules/types.ts`, `src/lib/viewLoader.ts` |
+| Page enter fade | `src/lib/viewFade.ts` |
+| Global CSS, Tailwind layers, per-page roots (`home-root`, `orbit-root`, ...) | `src/index.css`, `src/lite.css` |
+| Theme tokens and themes | `src/theme.css`, `tailwind.config.ts`, `src/lib/themeSettings.ts` |
+| Shared UI primitives (shadcn + custom) | `src/components/ui/` (`button`, `dialog`, `alert-dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `slider`, `input`, `tooltip`, `glass-tooltip`, `toast`/`toaster`/`sonner`, `command`, `calendar`, `color-picker`, `field-controls`, `number-input`, `animated-number`, `dashboard-skeletons`, `modal-dialog`). Home cards open their page through `CardLink` (`src/components/views/CardLink.tsx`) |
+| App data context (tasks, transactions, categories) | `src/contexts/AppContext.tsx` |
+| Auth context | `src/contexts/AuthContext.tsx` |
+| UI state store (quick add open etc.) | `src/lib/appUi.ts` |
+| Settings stores | `src/lib/navSettings.ts`, `installedModules.ts`, `perfSettings.ts`, `privacySettings.ts`, `notifySettings.ts`, `backdropSettings.ts` (all in `src/lib/`) |
+| Page-specific stores | `src/lib/orbitStore.ts`, `src/lib/portalStore.ts`, `src/lib/atmosphereStore.ts`, `src/lib/harness/store.ts` |
+| Keybinds: matching and parsing | `src/lib/keymap.ts`, `src/lib/hotkey.ts`, `src/lib/keymapConflicts.ts` |
+| Keybinds: per-page default maps | `src/lib/keymaps/` (`general.ts`, `engine.ts`, `horizon.ts`, `archive.ts`, `orbit.ts`, `observatory.ts`, `nebula.ts`, `terminal.ts`) |
+| Keybinds: hooks | `src/hooks/useGlobalHotkey.ts`, `src/hooks/useShortcut.ts`, `src/hooks/usePrivacyHotkey.ts` |
+| Global hotkey registration (OS level) | `src-tauri/src/hotkey.rs` |
+| Toasts | `src/components/ui/toaster.tsx`, `src/components/ui/sonner.tsx` |
+| Notifications scheduler | `src/components/NotificationScheduler.tsx` |
+
+## Not UI (visible behaviour that lives outside `src/`)
+
+| Behaviour | File |
+|---|---|
+| Island window shape, position, show/hide | `src-tauri/src/island/window.rs` |
+| Island Claude sessions, system stats, warnings, quotes | `src-tauri/src/island/claude.rs`, `stats.rs`, `warnings.rs`, `quotes.rs` |
+| Command box window | `src-tauri/src/command_box.rs` |
+| Tray icon and menu | `src-tauri/src/tray.rs` |
+| Portal embedded webviews | `src-tauri/src/portal.rs` |
+| Terminal PTY | `src-tauri/src/terminal.rs` |
+| Main window chrome | `src-tauri/src/window.rs` |
+| Mail, calendar, trades, AI, Obsidian data endpoints | `server/mail/`, `server/calendar/`, `server/trades/`, `server/ai/`, `server/obsidian/` |

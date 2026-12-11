@@ -61,7 +61,7 @@ export default function NowCard({ installed, onNavigate }: { installed: (tab: st
       className="glass-card-hover group mb-4 flex w-full items-center gap-3 px-4 py-3 text-left"
       aria-label={`Now: ${pick.text}`}
     >
-      <span className="text-[10px] uppercase tracking-widest text-primary shrink-0">Now</span>
+      <span className="text-[11px] uppercase tracking-widest text-primary shrink-0">Now</span>
       <Icon className="w-4 h-4 text-primary shrink-0" aria-hidden />
       <span data-private className="flex-1 min-w-0 truncate text-sm font-medium">{pick.text}</span>
       <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0" aria-hidden />

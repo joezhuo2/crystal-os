@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.11] - 2026-12-11 - Keyboard-friendly dialogs and Home cards, more readable text, and card alerts in The Vault.
+
+### Changed
+
+- **Dialogs.** The category manager, the Horizon day panel and event form, the Engine task form and The Vault's transaction drawer are real dialogs: screen readers announce them, Tab stays inside, and focus goes back where you were when they close. ([#206](https://github.com/joezhuo2/crystal-os/issues/206))
+- **Home cards.** Every card on Pulse is a real button, so you can reach it with Tab and see the focus ring; the controls inside a card still work on their own. ([#205](https://github.com/joezhuo2/crystal-os/issues/205))
+- **Readable text.** Dim labels, hints and metadata across the app are brighter, and 8 to 10 px labels are now 11 px. In the default theme, secondary and accent text are lighter so they pass the 4.5:1 contrast standard, and primary buttons use dark text. ([#207](https://github.com/joezhuo2/crystal-os/issues/207), [#210](https://github.com/joezhuo2/crystal-os/issues/210), [#211](https://github.com/joezhuo2/crystal-os/issues/211))
+- **Gradient text.** Page titles use plain theme colors; only the sidebar Crystal OS name keeps its gradient, which now follows each theme. ([#208](https://github.com/joezhuo2/crystal-os/issues/208))
+- **Smoother motion.** The atmosphere sun moves with transforms instead of layout properties, and the hidden sidebar pill no longer keeps a compositor layer. ([#212](https://github.com/joezhuo2/crystal-os/issues/212), [#213](https://github.com/joezhuo2/crystal-os/issues/213))
+
+### Fixed
+
+- **Card alerts in The Vault.** Credit card activity emails ("New activity on your credit card") were filed under Security alerts and never logged. They now count as purchases and are logged as Vault transactions under the merchant name. ([#216](https://github.com/joezhuo2/crystal-os/issues/216))
+
 ## [v0.21.10] - 2026-12-09 - Search The Ledger, fetch mail in the background, and credit card reminders in The Vault.
 
 ### Added

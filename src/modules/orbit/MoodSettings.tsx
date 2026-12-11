@@ -21,7 +21,7 @@ export function MoodSettings({ open, onOpenChange }: { open: boolean; onOpenChan
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="orbit-dialog max-w-md max-h-[85vh] overflow-y-auto scrollbar-thin">
         <DialogHeader>
-          <DialogTitle className="orbit-title text-lg">Moods and tags</DialogTitle>
+          <DialogTitle className="text-foreground text-lg">Moods and tags</DialogTitle>
           <DialogDescription className="text-xs">
             Rename the five moods, lowest to highest, and choose the tags offered in Today. Saved on this device.
           </DialogDescription>

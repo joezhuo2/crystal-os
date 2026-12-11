@@ -67,7 +67,7 @@ function Chip({ on, onClick, children, className }: { on: boolean; onClick: () =
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{title}</p>
+      <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{title}</p>
       {children}
     </div>
   );
@@ -162,7 +162,7 @@ function TaskViewPanel() {
         <div className="flex flex-wrap gap-1.5">
           {PRIORITIES.map((p) => (
             <Chip key={p.value} on={filters.priorities.includes(p.value)} onClick={() => taskView.setFilters({ priorities: toggle(filters.priorities, p.value) })}>
-              <span className={cn("rounded px-1 text-[10px]", p.cls)}>{p.label}</span>
+              <span className={cn("rounded px-1 text-[11px]", p.cls)}>{p.label}</span>
             </Chip>
           ))}
         </div>
@@ -286,7 +286,7 @@ export function TaskViewMenu() {
         <SlidersHorizontal className="w-3.5 h-3.5" />
         Sort &amp; Filter
         {sorted && (
-          <span className="text-[10px] text-muted-foreground" title={`${SORT_LABELS[sort.key]}, ${sort.dir === "asc" ? "ascending" : "descending"}`}>
+          <span className="text-[11px] text-muted-foreground" title={`${SORT_LABELS[sort.key]}, ${sort.dir === "asc" ? "ascending" : "descending"}`}>
             · {SORT_LABELS[sort.key]} {sort.dir === "asc" ? "↑" : "↓"}
           </span>
         )}

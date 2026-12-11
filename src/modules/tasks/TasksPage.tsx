@@ -1,5 +1,4 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { modalMotion } from "@/lib/motion";
 import { useAppActions, useLoadError, useTaskCategories, useTasks, type Task, type Priority } from "@/contexts/AppContext";
 import { appUi } from "@/lib/appUi";
 import { m, AnimatePresence } from "framer-motion";
@@ -16,9 +15,10 @@ import {
   type RepeatRule,
 } from "@/lib/utils";
 import { DateField, ThemedSelect, TimeField } from "@/components/ui/field-controls";
+import { DialogTitle } from "@/components/ui/dialog";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { NumberInput } from "@/components/ui/number-input";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useAppActivity } from "@/lib/appActivity";
 import { withStartTime } from "@/lib/autoEndTime";
 import {
@@ -141,13 +141,13 @@ const TaskItem = memo(function TaskItem({
   const dates = <DateChip task={task} />;
   const priority = <PriorityChip task={task} />;
   const category = cat && (
-    <span className="text-[10px] px-1.5 py-0.5 rounded-full truncate" style={{ background: `${cat.color}22`, color: cat.color }}>
+    <span className="text-[11px] px-1.5 py-0.5 rounded-full truncate" style={{ background: `${cat.color}22`, color: cat.color }}>
       {cat.name}
     </span>
   );
   const estimate = task.estimateMinutes && <EstimateChip task={task} />;
   const repeat = repeatLabel && (
-    <span className="text-[10px] text-muted-foreground flex items-center gap-0.5 min-w-0" title="Repeats">
+    <span className="text-[11px] text-muted-foreground flex items-center gap-0.5 min-w-0" title="Repeats">
       <Repeat className="w-2.5 h-2.5 shrink-0" /><span className="truncate">{repeatLabel}</span>
     </span>
   );
@@ -352,7 +352,7 @@ const TaskItem = memo(function TaskItem({
                   onClick={toggleExpanded}
                   aria-expanded={expanded}
                   aria-label={expanded ? `Hide details of ${task.name}` : `Show details of ${task.name}`}
-                  className="mt-1.5 ml-[30px] flex w-[calc(100%-30px)] items-center gap-2 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                  className="mt-1.5 ml-[30px] flex w-[calc(100%-30px)] items-center gap-2 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {progress.total ? <SubtaskChip {...progress} /> : <span>{expanded ? "Hide details" : "Details"}</span>}
                   <ChevronDown className={`ml-auto w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -494,7 +494,7 @@ function KanbanBoard({
               >
                 {col.label}
               </p>
-              <span className="text-[10px] text-muted-foreground/60 ml-auto">{col.tasks.length}</span>
+              <span className="text-[11px] text-muted-foreground ml-auto">{col.tasks.length}</span>
             </>
           );
           if (!FOLDED_COLUMNS.includes(col.id)) {
@@ -527,13 +527,13 @@ function KanbanBoard({
           <Fragment key={priority}>
             <div data-row={priority} data-fade-unit className="col-span-full justify-self-start sticky left-0 flex items-center gap-2 px-3 pt-4 pb-1">
               <span
-                className={`text-[10px] font-semibold uppercase tracking-widest ${priorityClass[priority]} ${
+                className={`text-[11px] font-semibold uppercase tracking-widest ${priorityClass[priority]} ${
                   dragOver?.priority === priority ? "underline underline-offset-4" : ""
                 }`}
               >
                 {priorityName[priority]}
               </span>
-              <span className="text-[10px] text-muted-foreground/60">
+              <span className="text-[11px] text-muted-foreground">
                 {columns.reduce((n, col) => n + col.rows[priority].length, 0)}
               </span>
             </div>
@@ -698,28 +698,15 @@ export function TaskForm({ onClose, editingTask }: { onClose: () => void; editin
     }
     onClose();
   };
-  useEscapeKey(onClose);
 
   return (
-    <m.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      {/* Modal */}
-      <m.div
-        {...modalMotion}
-        className="glass-card p-6 space-y-4 w-full max-w-md relative z-10 max-h-[calc(100vh-2rem)] overflow-y-auto"
-      >
+    <ModalDialog onClose={onClose} className="p-6 space-y-4 max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <p className="text-lg font-semibold">{editingTask ? "Edit Task" : "New Task"}</p>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
+          <DialogTitle className="text-lg tracking-normal">{editingTask ? "Edit Task" : "New Task"}</DialogTitle>
+          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
         <input
-          autoFocus
+          data-autofocus
           value={form.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           placeholder="Task name..."
@@ -845,8 +832,7 @@ export function TaskForm({ onClose, editingTask }: { onClose: () => void; editin
         <button onClick={submit} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg py-2.5 text-sm font-medium transition-colors">
           {editingTask ? "Save Changes" : "Add Task"}
         </button>
-      </m.div>
-    </m.div>
+    </ModalDialog>
   );
 }
 
@@ -980,7 +966,7 @@ function SnoozedSection({
         <AnimatePresence initial={false}>{dated.map(card)}</AnimatePresence>
         {someday.length > 0 && (
           <>
-            <p className="px-1 pt-2 text-[10px] uppercase tracking-widest text-muted-foreground/70">Someday</p>
+            <p className="px-1 pt-2 text-[11px] uppercase tracking-widest text-muted-foreground">Someday</p>
             <AnimatePresence initial={false}>{someday.map(card)}</AnimatePresence>
           </>
         )}
@@ -1187,7 +1173,7 @@ export default function TasksPage({ onNavigate }: { onNavigate?: (tab: TabId) =>
                       <h2 id="overdue-heading" className="text-xs uppercase tracking-widest text-amber-300">
                         Overdue
                       </h2>
-                      <span className="text-[10px] text-muted-foreground">{overdueTasks.length}</span>
+                      <span className="text-[11px] text-muted-foreground">{overdueTasks.length}</span>
                       {overdueTasks.length > 1 && (
                         <button
                           onClick={rescheduleAll}

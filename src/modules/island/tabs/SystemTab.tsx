@@ -173,7 +173,7 @@ export function ProcessRow({ p, category }: { p: IslandProcess; category: Proces
           >
             <span className="min-w-0 flex-1 truncate text-white">
               {p.name}
-              {p.count > 1 && <span className="ml-1 text-white/45">×{p.count}</span>}
+              {p.count > 1 && <span className="ml-1 text-white/60">×{p.count}</span>}
             </span>
             <span className="shrink-0 font-medium tabular-nums text-white">{formatProcessValue(p, category)}</span>
             {category !== "ram" && <span className="w-14 shrink-0 text-right tabular-nums text-white/50">{formatBytes(p.memory)}</span>}

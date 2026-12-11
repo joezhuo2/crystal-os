@@ -103,7 +103,7 @@ export default function AddPortalAppDialog({ open, onOpenChange, apps, onAdd, pr
             </Button>
           </div>
           {error && <p className="text-xs text-destructive">{error}</p>}
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             Google sites block sign-in inside apps like this, so open those in your browser instead.
           </p>
         </form>

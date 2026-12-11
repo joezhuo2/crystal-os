@@ -158,7 +158,7 @@ export function SubtaskChip({ open, total }: { open: number; total: number }) {
   return (
     <span
       title={`${total - open} of ${total} subtasks done`}
-      className={`text-[10px] flex items-center gap-0.5 tabular-nums shrink-0 ${done ? "text-emerald-400" : "text-muted-foreground"}`}
+      className={`text-[11px] flex items-center gap-0.5 tabular-nums shrink-0 ${done ? "text-emerald-400" : "text-muted-foreground"}`}
     >
       <ListChecks className="w-2.5 h-2.5" />
       {text}
@@ -204,7 +204,7 @@ export function ChildTaskRow({
         {task.completed && <Check className="w-2 h-2 text-accent-foreground" />}
       </button>
       <span className={`flex-1 min-w-0 text-xs font-medium truncate ${task.completed ? "line-through" : ""}`}>{task.name}</span>
-      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+      <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
         {task.startDate}
         {task.estimateMinutes ? ` · ${formatEstimate(task.estimateMinutes)}` : ""}
       </span>

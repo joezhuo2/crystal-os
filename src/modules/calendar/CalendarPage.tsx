@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { modalMotion } from "@/lib/motion";
 import { useDialogExit } from "@/hooks/useDialogExit";
 import { TopicChips, TopicLinkControl } from "@/modules/observatory/TopicLinkControl";
 import { TopicNavigateContext } from "@/modules/observatory/topicLinkIndex";
@@ -8,7 +7,7 @@ import { apiRequest } from "@/lib/apiRequest";
 import { isDesktop, openExternal, usesSidecar } from "@/lib/platform";
 import { useMailDigest, useMailStatus } from "@/hooks/useMail";
 import { deliveryEvents, isDelivery, mailWasConnected } from "@/lib/mail";
-import { m, AnimatePresence, type Variants } from "framer-motion";
+import { m, AnimatePresence, type MotionProps, type Variants } from "framer-motion";
 import {
   AlertTriangle,
   CalendarDays,
@@ -56,6 +55,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import {
   type CalendarEvent,
   type EventInput,
@@ -74,7 +75,6 @@ import {
   usePrefetchCalendarEvents,
   useUpdateEvent,
 } from "@/hooks/useGoogleCalendar";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useTasks, type Task } from "@/contexts/AppContext";
 import { dotsForDate, taskColor, tasksForDate } from "@/lib/horizonDots";
 import { awakeTasks } from "@/lib/snooze";
@@ -236,17 +236,17 @@ function EventRow({
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{event.summary}</p>
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           {eventTimeLabel(event)}
         </p>
         {event.location && (
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
             <MapPin className="w-3 h-3 shrink-0" />
             <span className="truncate">{event.location}</span>
           </p>
         )}
         {event.recurringEventId && (
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
             <Repeat className="w-3 h-3 shrink-0" />
             Repeating event
           </p>
@@ -300,7 +300,7 @@ function TaskRow({ task, date }: { task: Task; date: string }) {
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{task.name}</p>
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           Task · {taskTimeLabel(task, date)}
         </p>
       </div>
@@ -388,7 +388,7 @@ function MonthGrid({
 
       <div className="grid grid-cols-7 gap-1 mb-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <p key={d} className="text-[10px] text-muted-foreground text-center py-1">
+          <p key={d} className="text-[11px] text-muted-foreground text-center py-1">
             {d}
           </p>
         ))}
@@ -586,6 +586,13 @@ function AgendaList({
 
 /* ── day modal ── */
 
+const DAY_PANEL_MOTION: MotionProps = {
+  initial: { opacity: 0, scale: 0.96 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.96 },
+  transition: { duration: 0.18, ease: "easeOut" },
+};
+
 function DayPanel({
   date,
   events,
@@ -609,41 +616,21 @@ function DayPanel({
     .filter((e) => eventFallsOnDate(e, date))
     .sort((a, b) => a.startISO.localeCompare(b.startISO));
   const dayTasks = tasksForDate(tasks, date);
-  useEscapeKey(onClose);
 
   return (
-    // The scrim and the card fade as siblings. Fading a wrapper around both
-    // would make it the card's backdrop root, so the card's blur would show
-    // nothing until the fade ended and then snap in: a flicker on every open
-    // and close.
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <m.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        className="absolute inset-0"
-        style={{ background: "hsl(var(--background) / 0.8)" }}
-      />
-      <m.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
-        className="glass-card p-6 w-full max-w-md max-h-[80vh] overflow-y-auto scrollbar-thin"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <ModalDialog onClose={onClose} scrim="background" motion={DAY_PANEL_MOTION} described className="p-6 max-w-md max-h-[80vh] overflow-y-auto scrollbar-thin">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-lg font-semibold">{formatDayHeading(date)}</p>
-            <p className="text-xs text-muted-foreground">
+            <DialogTitle className="text-lg tracking-normal">{formatDayHeading(date)}</DialogTitle>
+            <DialogDescription className="text-xs">
               {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"}
               {dayTasks.length > 0 &&
                 ` · ${dayTasks.length} ${dayTasks.length === 1 ? "task" : "tasks"}`}
-            </p>
+            </DialogDescription>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-muted-foreground hover:text-foreground"
           >
             <X className="w-5 h-5" />
@@ -678,8 +665,7 @@ function DayPanel({
           <Plus className="w-4 h-4" />
           New event on this day
         </button>
-      </m.div>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -757,10 +743,6 @@ function EventForm({
   const pending = create.isPending || update.isPending;
   const error = create.error ?? update.error;
   const valid = form.summary.trim().length > 0;
-  // Mirror the backdrop: don't dismiss mid-save.
-  useEscapeKey(() => {
-    if (!pending) onClose();
-  });
 
   const submit = () => {
     if (!valid || pending) return;
@@ -830,27 +812,14 @@ function EventForm({
   };
 
   return (
-    // Scrim and card fade as siblings, as in DayPanel, so neither blur
-    // flickers on open or close.
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <m.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={pending ? undefined : onClose}
-      />
-      <m.div
-        {...modalMotion}
-        className="glass-card p-6 space-y-4 w-full max-w-md relative z-10 max-h-[85vh] overflow-y-auto scrollbar-thin"
-      >
+    <ModalDialog onClose={onClose} locked={pending} className="p-6 space-y-4 max-w-md max-h-[85vh] overflow-y-auto scrollbar-thin">
         <div className="flex items-center justify-between">
-          <p className="text-lg font-semibold">
+          <DialogTitle className="text-lg tracking-normal">
             {editing ? "Edit Event" : copying ? "Copy Event" : "New Event"}
-          </p>
+          </DialogTitle>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-muted-foreground hover:text-foreground"
           >
             <X className="w-5 h-5" />
@@ -858,7 +827,7 @@ function EventForm({
         </div>
 
         <input
-          autoFocus
+          data-autofocus
           value={form.summary}
           onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
           placeholder="Event title..."
@@ -893,7 +862,7 @@ function EventForm({
               ))}
             </div>
             {scope === "all" && (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 Editing the series moves every occurrence, including past ones.
               </p>
             )}
@@ -1073,8 +1042,7 @@ function EventForm({
             <Copy className="w-3.5 h-3.5" /> Duplicate
           </button>
         )}
-      </m.div>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -1540,7 +1508,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
             <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
           )}
           {accounts.map((account) => (
-            <span key={account} className="text-[10px] text-muted-foreground hidden sm:inline-flex items-center gap-1">
+            <span key={account} className="text-[11px] text-muted-foreground hidden sm:inline-flex items-center gap-1">
               {account}
               {accounts.length > 1 && (
                 <button
@@ -1638,7 +1606,7 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
                 <>
                 {openTasks.length > 0 && (
                   <div className="flex items-center gap-1.5 mb-3 overflow-x-auto scrollbar-thin pb-1">
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-widest shrink-0">
+                    <span className="text-[11px] text-muted-foreground uppercase tracking-widest shrink-0">
                       Drag onto the grid
                     </span>
                     {openTasks.map((task) => (

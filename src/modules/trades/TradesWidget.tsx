@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { CandlestickChart, ChevronRight } from "lucide-react";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { CardLink } from "@/components/views/CardLink";
 import { useTrades } from "@/hooks/useTrades";
 import { mailWasConnected } from "@/lib/mail";
 import { usesSidecar } from "@/lib/platform";
@@ -38,7 +39,8 @@ export function TradesWidget({ onClick }: { onClick?: () => void }) {
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
 
   return (
-    <div onClick={onClick} className="glass-card-hover p-6 cursor-pointer group h-full">
+    <div className="glass-card-hover p-6 group h-full">
+      <CardLink label="Open The Ledger" onClick={onClick} />
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs uppercase tracking-widest text-primary">The Ledger</p>
         <CandlestickChart className="w-4 h-4 text-primary" aria-hidden />

@@ -275,7 +275,7 @@ export default function InstallerSection() {
               v{update.version} is available (you have v{update.currentVersion}).
             </p>
             {update.notes && (
-              <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground/80 [overflow-wrap:anywhere]">{update.notes}</p>
+              <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{update.notes}</p>
             )}
           </div>
         )}

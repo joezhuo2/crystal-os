@@ -21,7 +21,7 @@ const TYPE_LABELS: Record<QuestionType, string> = {
   card: "Flashcard",
 };
 export const QuestionTypeLabel = ({ type }: { type: QuestionType }) => (
-  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{TYPE_LABELS[type]}</span>
+  <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{TYPE_LABELS[type]}</span>
 );
 
 const TYPE_OPTIONS = (Object.keys(TYPE_LABELS) as QuestionType[]).map((value) => ({ value, label: TYPE_LABELS[value] }));
@@ -129,7 +129,7 @@ export function QuestionEditor({
       )}
 
       <div className="rounded-md bg-background/40 p-3 space-y-2">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Preview</p>
+        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Preview</p>
         <div className={PROSE}>
           <Markdown>{draft.prompt || "*Nothing yet*"}</Markdown>
         </div>

@@ -86,7 +86,7 @@ export default function PomodoroTask() {
         dropping && "ring-1 ring-primary/60 bg-primary/10",
       )}
     >
-      <p className="mb-1.5 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
+      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-muted-foreground">
         <Target className="h-3 w-3" />
         Focusing on
       </p>
@@ -102,7 +102,7 @@ export default function PomodoroTask() {
         emptyText="No open tasks match"
         className={cn("text-xs", !linked && "text-muted-foreground")}
       />
-      <p className="mt-1 text-center text-[10px] text-muted-foreground/70">
+      <p className="mt-1 text-center text-[11px] text-muted-foreground">
         {dropping ? "Drop to focus on this task" : "or drag a task here"}
       </p>
     </div>

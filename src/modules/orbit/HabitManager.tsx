@@ -382,7 +382,7 @@ export function HabitManager({ open, onOpenChange }: { open: boolean; onOpenChan
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="orbit-dialog max-w-md max-h-[85vh] overflow-y-auto scrollbar-thin">
           <DialogHeader>
-            <DialogTitle className="orbit-title text-lg">Habits</DialogTitle>
+            <DialogTitle className="text-foreground text-lg">Habits</DialogTitle>
             <DialogDescription className="text-xs">
               Tick them off in the Today card. Removing a habit keeps its history in past reviews.
             </DialogDescription>

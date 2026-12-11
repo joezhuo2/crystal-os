@@ -25,7 +25,7 @@ const LINE_CLASS: Record<DiffLine["kind"], string> = {
   del: "bg-red-500/10 text-red-200",
   hunk: "text-[var(--nebula-c)]/80",
   ctx: "text-white/60",
-  note: "text-white/40 italic",
+  note: "text-white/60 italic",
 };
 
 /**
@@ -152,7 +152,7 @@ export default function DiffReview({ cwd, chatTitle, running }: { cwd: string; c
           {files.length} file{files.length === 1 ? "" : "s"}
           {accepted.size > 0 && ` · ${accepted.size} accepted`}
         </span>
-        <span className="hidden text-[11px] text-white/35 lg:inline">J/K file · A accept · R revert (twice)</span>
+        <span className="hidden text-[11px] text-white/60 lg:inline">J/K file · A accept · R revert (twice)</span>
         <div className="ml-auto flex items-center gap-1">
           <NebulaTip label="Refresh" hint="Read the folder's changes again" side="bottom">
             <button type="button" className="nebula-chip px-2" onClick={refresh} aria-label="Refresh changes">
@@ -194,7 +194,7 @@ export default function DiffReview({ cwd, chatTitle, running }: { cwd: string; c
                         {f.path}
                       </span>
                       {stats && (
-                        <span className="ml-auto shrink-0 tabular-nums text-[10px]">
+                        <span className="ml-auto shrink-0 tabular-nums text-[11px]">
                           <span className="text-emerald-300">+{stats.added}</span> <span className="text-red-300">−{stats.removed}</span>
                         </span>
                       )}

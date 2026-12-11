@@ -79,7 +79,7 @@ export function LinkedItems({ notePath }: { notePath: string }) {
   const row = "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-primary/10";
   return (
     <div className="mt-4">
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1.5">Linked items</p>
+      <p className="text-[11px] uppercase tracking-widest text-muted-foreground mb-1.5">Linked items</p>
       <ul>
         {tasks.map((task) => (
           <li key={task.id}>
@@ -93,7 +93,7 @@ export function LinkedItems({ notePath }: { notePath: string }) {
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-primary" />
               <span className={`truncate ${task.completed ? "line-through text-muted-foreground" : ""}`}>{task.name}</span>
-              <span className="ml-auto text-xs text-muted-foreground/60">Task</span>
+              <span className="ml-auto text-xs text-muted-foreground">Task</span>
             </button>
           </li>
         ))}
@@ -104,7 +104,7 @@ export function LinkedItems({ notePath }: { notePath: string }) {
               <button type="button" className={row} onClick={() => open(link)}>
                 <Icon className="w-3.5 h-3.5 shrink-0 text-primary" />
                 <span data-private className="truncate">{link.title}</span>
-                <span className="ml-auto text-xs text-muted-foreground/60">{KIND_LABELS[link.kind]}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{KIND_LABELS[link.kind]}</span>
               </button>
             </li>
           );

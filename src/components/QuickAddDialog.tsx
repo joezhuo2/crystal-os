@@ -226,7 +226,7 @@ export default function QuickAddDialog() {
               </div>
             )}
 
-            <p className="text-xs text-muted-foreground/60 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               {tags.length
                 ? "Merged into the note's frontmatter tags."
                 : `New notes are tagged #${DEFAULT_TAG} when you add none.`}
@@ -244,7 +244,7 @@ export default function QuickAddDialog() {
                 placeholder={DEFAULT_NOTE_PATH}
                 className="mt-1 bg-background/40"
               />
-              <p className="text-xs text-muted-foreground/60 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Relative to the vault root. Created if it does not exist yet.
               </p>
             </div>
@@ -267,7 +267,7 @@ export default function QuickAddDialog() {
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] text-muted-foreground/50">
+            <span className="text-[11px] text-muted-foreground">
               <kbd className="px-1.5 py-0.5 rounded border border-white/10 bg-white/5">
                 ⌘↵
               </kbd>{" "}

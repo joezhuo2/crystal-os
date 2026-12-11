@@ -101,7 +101,7 @@ export default function ProjectSidebar() {
 
               {!isCollapsed && (
                 <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-white/[0.08] pl-2">
-                  {chats.length === 0 && <li className="px-2 py-1 text-xs text-white/40">No chats</li>}
+                  {chats.length === 0 && <li className="px-2 py-1 text-xs text-white/60">No chats</li>}
                   {chats.map((chat) => {
                     const active = state.activeChatId === chat.id;
                     const running = state.runtime[chat.id]?.running;

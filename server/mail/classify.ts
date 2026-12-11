@@ -97,6 +97,19 @@ const RULES: Record<MailCategory, { sender: RegExp; terms: RegExp[] }> = {
   },
 };
 
+const CARD = String.raw`(?:(?:credit|debit|visa|mastercard|amex|prepaid)\s+)?card`;
+const CARD_ALERT = new RegExp(
+  [
+    String.raw`\b(?:new|recent)\s+(?:activity|transaction|purchase)s?\s+on\s+your\s+${CARD}`,
+    String.raw`\b(?:transaction|purchase|charge)\s+(?:was\s+)?(?:made\s+)?(?:on|with)\s+your\s+${CARD}`,
+    String.raw`\byour\s+${CARD}\s+(?:was|has\s+been)\s+(?:charged|used)`,
+    String.raw`\b${CARD}\s+(?:purchase|transaction)\s+(?:alert|notification)`,
+    String.raw`\b(?:purchase|transaction)\s+alert\b`,
+  ].join("|"),
+  "i",
+);
+const CARD_TROUBLE = /\b(suspicious|unusual|unauthori[sz]ed|fraud\w*|declined|blocked|locked|sign[- ]?in|password)\b/i;
+
 const JOB_STATUS: [JobStatus, RegExp][] = [
   ["rejected", /\b(unfortunately|not (to )?(be )?mov(e|ing) forward|other candidates|not been selected|decided to pursue|regret to inform)\b/],
   ["offer", /\b(offer letter|job offer|pleased to offer|extend an offer)\b/],
@@ -202,6 +215,10 @@ export function classify(input: ClassifyInput, reference: Date): Classification 
 
   if (MARKETING.some((re) => re.test(subject) || re.test(input.from.toLowerCase()))) {
     return { category: null, confident: false };
+  }
+
+  if ((CARD_ALERT.test(input.subject) || CARD_ALERT.test(input.snippet)) && !CARD_TROUBLE.test(`${input.subject}\n${input.snippet}`)) {
+    return { category: "order", confident: true };
   }
 
   const isAts = domainLabels(input.fromAddress).some((l) => ATS_LABELS.has(l));

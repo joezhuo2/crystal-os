@@ -46,6 +46,16 @@ describe("mailPurchases", () => {
     ]);
   });
 
+  it("logs a card alert under the merchant, once per email", () => {
+    const card = (id: string) => mail({ id, from: "Example Bank", subject: "New activity on your credit card", details: [{ label: "Total", value: "$12.34" }, { label: "Merchant", value: "ACME COFFEE" }] });
+    expect(mailPurchases([card("c1"), card("c2")], new Set(["mail:c2"]))).toEqual([{ sourceId: "mail:c1", name: "ACME COFFEE", amount: 12.34, date: "2026-11-10" }]);
+  });
+
+  it("does not log a sign-in security alert", () => {
+    const signIn = mail({ category: "security", from: "Example Bank", subject: "New sign-in to your account", details: undefined, amount: "$12.34" });
+    expect(mailPurchases([signIn], new Set())).toEqual([]);
+  });
+
   it("skips investments, refunds and anything already logged or dismissed", () => {
     const items = [
       mail({ id: "ws", from: "Wealthsimple", fromAddress: "support@wealthsimple.com", details: total("$500.00") }),

@@ -653,7 +653,7 @@ export default function TerminalPage() {
             ))}
           </SelectContent>
         </Select>
-        <span className="ml-auto pl-2 shrink-0 text-[10px] uppercase tracking-[0.18em] text-neutral-500 terminal-font">
+        <span className="ml-auto pl-2 shrink-0 text-[11px] uppercase tracking-[0.18em] text-neutral-500 terminal-font">
           {tabs.length}/{MAX_TERMINALS}
         </span>
       </div>

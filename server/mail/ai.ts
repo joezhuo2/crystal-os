@@ -10,8 +10,8 @@ const STATUSES = new Set(["applied", "interview", "offer", "rejected", "update"]
 const PROMPT = `You sort emails for a personal digest. For each email decide one category:
 - "bill": a bill, invoice or statement the reader has to pay
 - "job": the reader's own job application (confirmation, interview, offer, rejection, update)
-- "order": an order, shipment, delivery or receipt for something the reader bought
-- "security": a sign-in alert, verification code, password or account security notice
+- "order": an order, shipment, delivery or receipt for something the reader bought, or a credit/debit card transaction alert
+- "security": a sign-in alert, verification code, password or account security notice (not a card transaction alert)
 - "none": anything else, including marketing, newsletters, job alerts and sales
 Reply with ONLY a JSON array, one object per email:
 [{"i": <index>, "category": "bill"|"job"|"order"|"security"|"none", "amount"?: "<amount as written>", "dueDate"?: "YYYY-MM-DD", "company"?: "<employer>", "jobStatus"?: "applied"|"interview"|"offer"|"rejected"|"update"}]

@@ -215,7 +215,7 @@ function StatChip({ icon: Icon, label, value }: { icon: React.ElementType; label
     <div className="flex items-center gap-2 p-2 rounded-lg bg-background/30">
       <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
       <div className="min-w-0">
-        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
+        <p className="text-[11px] text-muted-foreground uppercase tracking-wider">{label}</p>
         <p className="text-sm font-medium truncate">{value}</p>
       </div>
     </div>
@@ -227,7 +227,7 @@ function MoonChip({ moonData }: { moonData: { phase: string; illumination: numbe
     <div className="flex items-center gap-2 p-2 rounded-lg bg-background/30">
       <span className="text-lg">{moonData.emoji}</span>
       <div className="min-w-0">
-        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Moon</p>
+        <p className="text-[11px] text-muted-foreground uppercase tracking-wider">Moon</p>
         <p className="text-sm font-medium truncate">{moonData.phase}</p>
       </div>
     </div>
@@ -361,22 +361,22 @@ function HourlyForecastSection({ hourly }: { hourly: HourlyForecast[] }) {
         aria-label={`${formatHour(h.timestamp)}: ${Math.round(h.temperature)}°, ${h.condition}`}
         className="flex flex-col items-center gap-1.5 p-2 rounded-lg bg-background/20 flex-1 min-w-0 cursor-default transition-colors hover:bg-background/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="text-[10px] text-muted-foreground">{formatHour(h.timestamp)}</span>
+        <span className="text-[11px] text-muted-foreground">{formatHour(h.timestamp)}</span>
         <WeatherIcon code={h.iconCode} className="w-5 h-5 text-primary" />
         <span className="text-sm font-semibold">{Math.round(h.temperature)}°</span>
         {h.windChill !== null && h.windChill !== h.temperature && (
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-[11px] text-muted-foreground">
             FL {Math.round(h.windChill)}°
           </span>
         )}
         {h.lop > 0 && (
-          <span className="text-[10px] text-blue-400 flex items-center gap-0.5">
+          <span className="text-[11px] text-blue-400 flex items-center gap-0.5">
             <Droplets className="w-2.5 h-2.5" />
             {h.lop}%
           </span>
         )}
-        <span className="text-[10px] text-muted-foreground">
-          {h.windSpeed}<span className="text-[8px]">km/h</span>
+        <span className="text-[11px] text-muted-foreground">
+          {h.windSpeed}<span className="text-[11px]">km/h</span>
         </span>
       </m.div>
     </GlassTip>
@@ -413,11 +413,11 @@ function PrecipitationChart({ hourly }: { hourly: HourlyForecast[] }) {
       >
         {hours.map((h) => (
           <div key={h.timestamp} className="flex flex-1 min-w-0 flex-col items-center gap-1">
-            <span className="text-[10px] tabular-nums text-blue-400">{h.chance}%</span>
+            <span className="text-[11px] tabular-nums text-blue-400">{h.chance}%</span>
             <div className="flex h-20 w-full items-end rounded bg-background/20">
               <div className="w-full rounded bg-blue-400/70" style={{ height: `${h.chance}%` }} />
             </div>
-            <span className="text-[10px] text-muted-foreground">{formatHour(h.timestamp)}</span>
+            <span className="text-[11px] text-muted-foreground">{formatHour(h.timestamp)}</span>
           </div>
         ))}
       </div>
@@ -451,22 +451,22 @@ function DetailCards({ data }: { data: WeatherData | undefined }) {
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Sunrise className="w-6 h-6 text-amber-400" />
             <span className="text-sm font-medium">{formatTime(sunTimes.sunrise)}</span>
-            <span className="text-[10px] text-muted-foreground">Sunrise</span>
+            <span className="text-[11px] text-muted-foreground">Sunrise</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Sunset className="w-6 h-6 text-orange-400" />
             <span className="text-sm font-medium">{formatTime(sunTimes.sunset)}</span>
-            <span className="text-[10px] text-muted-foreground">Sunset</span>
+            <span className="text-[11px] text-muted-foreground">Sunset</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Sun className="w-6 h-6 text-yellow-400" />
             <span className="text-sm font-medium">{dayHours}h {dayMins}m</span>
-            <span className="text-[10px] text-muted-foreground">Day Length</span>
+            <span className="text-[11px] text-muted-foreground">Day Length</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <span className="text-2xl">{moonData.emoji}</span>
             <span className="text-sm font-medium">{moonData.phase}</span>
-            <span className="text-[10px] text-muted-foreground">{moonData.illumination}% illuminated</span>
+            <span className="text-[11px] text-muted-foreground">{moonData.illumination}% illuminated</span>
           </div>
         </div>
         <DaylightBar data={data} />
@@ -479,24 +479,24 @@ function DetailCards({ data }: { data: WeatherData | undefined }) {
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Wind className="w-6 h-6 text-blue-400" />
             <span className="text-sm font-medium">{data.current.windSpeed} km/h</span>
-            <span className="text-[10px] text-muted-foreground">Speed</span>
+            <span className="text-[11px] text-muted-foreground">Speed</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Wind className="w-6 h-6 text-blue-300" />
             <span className="text-sm font-medium">{data.current.windGust ?? "--"} km/h</span>
-            <span className="text-[10px] text-muted-foreground">Gusts</span>
+            <span className="text-[11px] text-muted-foreground">Gusts</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Eye className="w-6 h-6 text-muted-foreground" />
             <span className="text-sm font-medium">{data.current.windDirection}</span>
-            <span className="text-[10px] text-muted-foreground">Direction</span>
+            <span className="text-[11px] text-muted-foreground">Direction</span>
           </div>
           <div className="flex flex-col items-center gap-2 p-3 rounded-lg bg-background/20">
             <Thermometer className="w-6 h-6 text-cyan-400" />
             <span className="text-sm font-medium">
               {data.current.windChill !== null ? `${data.current.windChill}°C` : "--"}
             </span>
-            <span className="text-[10px] text-muted-foreground">Wind Chill</span>
+            <span className="text-[11px] text-muted-foreground">Wind Chill</span>
           </div>
         </div>
       </div>
@@ -556,7 +556,7 @@ export default function WeatherPage() {
       {data && <DetailCards data={data} />}
 
       {data && (
-        <p className="text-[10px] text-muted-foreground text-center col-span-full">
+        <p className="text-[11px] text-muted-foreground text-center col-span-full">
           Last updated: {new Date(data.lastUpdated).toLocaleString("en-US", { timeZone: "America/Toronto" })} ·
           Data from Environment and Climate Change Canada
         </p>
