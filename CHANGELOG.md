@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.12] - 2026-12-11 - Trades not taken and a Stats tab in The Ledger.
+
+### Added
+
+- **Trades not taken.** The Ledger has a **Not taken** tab for setups you skipped: a valid signal you passed on or a gut call you did not take. Each one has a full journal plus your own entry, exit, side, quantity and dates, shows its would-be P/L and R with a **Not taken** badge, and never counts toward real P/L, positions, ACB or exposure. Search with `taken:no`, `missed:skipped` or `missed:gut`. ([#214](https://github.com/joezhuo2/crystal-os/issues/214))
+- **Ledger stats.** A new **Stats** tab shows P/L split by rules followed, missed trades in dollars and R, rule adherence per day or week next to P/L, expectancy and a histogram of R results, risk per trade as a share of your account, max and current drawdown and losing streaks, trades opened after a loss, entry slippage and MAE/MFE, breakdowns by setup, holding style, event day, hour and weekday, fees and FX conversions, open exposure by ticker and sector, and a buy-and-hold benchmark line (SPY by default, changeable on the page). The journal editor gains planned entry, MAE, MFE, event day, setup and holding style under **More**. **Settings → The Ledger** picks dollars (default) or R and holds your account size. ([#217](https://github.com/joezhuo2/crystal-os/issues/217))
+
 ## [v0.21.11] - 2026-12-11 - Keyboard-friendly dialogs and Home cards, more readable text, and card alerts in The Vault.
 
 ### Changed
