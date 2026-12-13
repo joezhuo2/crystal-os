@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { AlertTriangle, ArrowDown, ArrowUp, Check, FileUp, Mail, NotebookPen, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { useAppActivity } from "@/lib/appActivity";
@@ -40,7 +41,7 @@ import { LedgerStats } from "./LedgerStats";
 import { MissedTrades } from "./MissedTrades";
 import { dateTime, pnlClass, qtyLabel, rLabel, shortDate } from "./format";
 
-type Section = "closed" | "open" | "missed" | "stats" | "orders" | "tags" | "fx" | "dividends" | "acb" | "room";
+type Section = "closed" | "open" | "missed" | "orders" | "tags" | "fx" | "dividends" | "acb" | "room";
 
 type CurrencyView = "ALL" | TradeCurrency;
 
@@ -48,7 +49,6 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "closed", label: "Closed" },
   { id: "open", label: "Open" },
   { id: "missed", label: "Not taken" },
-  { id: "stats", label: "Stats" },
   { id: "orders", label: "Orders" },
   { id: "tags", label: "Tags" },
   { id: "fx", label: "FX" },
@@ -697,7 +697,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   };
 
   const syncing = sync.isPending || !!data.syncing;
-  const counts: Record<Section, number> = { closed: closedRows.length, open: openRows.length, missed: missedRows.length, stats: 0, orders: orders.length, tags: 0, fx: data.fx.length, dividends: dividends.length, acb: 0, room: 0 };
+  const counts: Record<Section, number> = { closed: closedRows.length, open: openRows.length, missed: missedRows.length, orders: orders.length, tags: 0, fx: data.fx.length, dividends: dividends.length, acb: 0, room: 0 };
   const shownSection = useDeferredValue(section);
   const { still } = useAppActivity();
   const statsTitle = view === "ALL" && currencies.length > 1 ? `All in USD (C$1 = US$${rate.toFixed(3)})` : undefined;
@@ -710,24 +710,6 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
   const chartsView = useMemo(
     () => (
       <div key={view} className="space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <CumulativeChart closed={counted} />
-          <TickerBars closed={counted} />
-        </div>
-        <PnlCalendar closed={counted} today={today} />
-      </div>
-    ),
-    [counted, today, view],
-  );
-  const panelView = useMemo(
-    () =>
-      shownSection === "closed" ? (
-        <ClosedTable rows={closedRows} journal={data.journal} unit={unit} onOpen={openPosition} onAddMissing={addMissing} />
-      ) : shownSection === "open" ? (
-        <OpenTable rows={openRows} journal={data.journal} today={today} onOpen={openPosition} searching={!!search} />
-      ) : shownSection === "missed" ? (
-        <MissedTrades rows={missedRows} accounts={accounts} suggestions={allTags} setups={setups} unit={unit} searching={!!search} />
-      ) : shownSection === "stats" ? (
         <LedgerStats
           rows={statView}
           missed={missedRows}
@@ -738,7 +720,25 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
           currency={view === "ALL" ? "USD" : view}
           usdPerCad={view === "ALL" ? rate : null}
           today={today}
-        />
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <CumulativeChart closed={counted} />
+            <TickerBars closed={counted} />
+          </div>
+          <PnlCalendar closed={counted} today={today} />
+        </LedgerStats>
+      </div>
+    ),
+    [counted, today, view, statView, missedRows, openRows, data.sectors, orders, data.fx, rate],
+  );
+  const panelView = useMemo(
+    () =>
+      shownSection === "closed" ? (
+        <ClosedTable rows={closedRows} journal={data.journal} unit={unit} onOpen={openPosition} onAddMissing={addMissing} />
+      ) : shownSection === "open" ? (
+        <OpenTable rows={openRows} journal={data.journal} today={today} onOpen={openPosition} searching={!!search} />
+      ) : shownSection === "missed" ? (
+        <MissedTrades rows={missedRows} accounts={accounts} suggestions={allTags} setups={setups} unit={unit} searching={!!search} />
       ) : shownSection === "orders" ? (
         <OrdersTable rows={orders} onEdit={editEvent} onDelete={setDeleting} />
       ) : shownSection === "tags" ? (
@@ -752,7 +752,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
       ) : (
         <FxTable fx={data.fx} />
       ),
-    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, data.sectors, today, openPosition, addMissing, editEvent, search, unit, missedRows, accounts, allTags, setups, statView, view, rate],
+    [shownSection, closedRows, openRows, orders, counted, dividends, data.events, data.journal, data.fx, today, openPosition, addMissing, editEvent, search, unit, missedRows, accounts, allTags, setups],
   );
   const hasData = data.events.length > 0 || data.dividends.length > 0 || data.missed.length > 0;
 
@@ -764,12 +764,8 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
           <p className="text-xs text-muted-foreground">{data.lastSync ? `Synced ${relativeDate(data.lastSync, now)}` : "Not synced yet"}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button size="sm" variant="outline" onClick={() => sync.sync()} disabled={syncing}>
-            <RefreshCw className={syncing ? "animate-spin" : ""} /> Sync
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={importCsv.isPending}>
-            <FileUp /> Import CSV
-          </Button>
+          <IconButton icon={RefreshCw} label="Sync" spinning={syncing} onClick={() => sync.sync()} disabled={syncing} />
+          <IconButton icon={FileUp} label="Import CSV" onClick={() => fileRef.current?.click()} disabled={importCsv.isPending} />
           <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="Import trades from a CSV file" className="sr-only" tabIndex={-1} onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button size="sm" onClick={() => setDialog({})}>
             <Plus /> Add trade
