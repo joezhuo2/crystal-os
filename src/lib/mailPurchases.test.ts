@@ -79,6 +79,11 @@ describe("mailTransfers", () => {
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ sourceId: "mail:g:1", name: "e-Transfer from YANHUA LI", amount: 27, type: "income" });
   });
+
+  it("drops a bank withdrawal that repeats a sent e-Transfer", () => {
+    const transfers = [transfer("g:1", "e-Transfer to FRED XU"), transfer("g:2", "Withdrawal from BMO account ending 785"), { ...transfer("g:3", "Withdrawal from BMO account ending 785"), amount: 12 }];
+    expect(mailTransfers(transfers, new Set()).map((t) => t.sourceId)).toEqual(["mail:g:1", "mail:g:3"]);
+  });
 });
 
 describe("bills", () => {

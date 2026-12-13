@@ -134,6 +134,7 @@ describe("card transaction alerts", () => {
     bank("Purchase on your card", "A purchase was made on your Visa card"),
     bank("Your card was charged", "$5.00 at Cafe"),
     bank("Credit card transaction alert"),
+    bank("BMO Credit Card Alert", "BMO Logo New activity on your credit card There's been a transaction on your credit card for: Amount: $17.39 At: MIZU RESTAURANT Sign in to review your updated balance"),
   ])("treats $subject as a purchase", (input) => {
     expect(classify(input, ref)).toEqual({ category: "order", confident: true });
   });

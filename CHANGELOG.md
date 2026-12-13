@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.15] - 2026-12-13 - Bank withdrawals, PayPal payouts and BMO card alerts in The Vault.
+
+### Added
+
+- **Bank withdrawals in The Vault.** Withdrawal alert emails from your bank ("There was a withdrawal from your account for: Amount: $22.36") are logged as expenses named after the account, such as *Withdrawal from BMO account ending 785*. A withdrawal alert that matches an e-Transfer you sent within a day is skipped so the money is not counted twice. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **PayPal payouts in The Vault.** PayPal emails saying someone sent you money, including payouts such as "WFH Tasks has sent you US$65.00", are logged as income. **Sync** now also scans PayPal mail and withdrawal alerts. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+
+### Fixed
+
+- **BMO credit card alerts.** "New activity on your credit card" alerts were filed as security mail because their "Sign in to review your updated balance" line looked like a sign-in warning, so the purchase was never logged. They are now logged with their amount and merchant. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+
 ## [v0.21.14] - 2026-12-13 - Mail Sync in The Vault, Ledger stats on the main page, and an All mail list in The Courier.
 
 ### Added

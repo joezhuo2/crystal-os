@@ -4,6 +4,7 @@ import type { FetchedMessage, MailDigest, MailItem, MailTransfer, StoredAccount 
 
 const DAY_MS = 86_400_000;
 const INTERAC = /@payments\.interac\.ca$/i;
+const PAYPAL = /[@.]paypal\.(?:com|ca)$/i;
 const AMOUNT = String.raw`\$([\d,]+(?:\.\d{1,2})?)`;
 const FORMS: { pattern: RegExp; type: MailTransfer["type"]; prefix: string }[] = [
   { pattern: new RegExp(String.raw`^you(?:'|’)ve received ${AMOUNT} from (.+?) and it has been (?:automatically )?deposited`, "i"), type: "income", prefix: "from" },
@@ -11,22 +12,32 @@ const FORMS: { pattern: RegExp; type: MailTransfer["type"]; prefix: string }[] =
   { pattern: new RegExp(String.raw`^the request for ${AMOUNT} transfer to (.+?) was (?:successfully )?deposited`, "i"), type: "expense", prefix: "to" },
 ];
 const ACCEPTED = new RegExp(String.raw`^(.+?) has accepted your transfer of ${AMOUNT}`, "i");
+const PAYPAL_SENT = new RegExp(String.raw`^(.+?) (?:has )?sent you (?:US|CA|C|AU)?${AMOUNT}`, "im");
+const WITHDRAWAL = new RegExp(String.raw`\bwithdrawal from your (.{0,30}?)\s*account\b[\s\S]{0,40}?\bamount\s*:\s*${AMOUNT}(?:[\s\S]{0,40}?\bending in (\d+))?`, "i");
 
 export const transferId = (accountId: string, messageId: string) => `${accountId}:${messageId}`;
 
 export function parseTransfer(accountId: string, m: FetchedMessage): MailTransfer | null {
-  if (!INTERAC.test(m.fromAddress)) return null;
-  const subject = m.subject.replace(/^\s*interac e-transfer:\s*/i, "").trim();
-  const build = (name: string, raw: string, type: MailTransfer["type"], prefix: string): MailTransfer | null => {
+  const build = (name: string, raw: string, type: MailTransfer["type"]): MailTransfer | null => {
     const amount = Number(raw.replace(/,/g, ""));
-    return amount > 0 ? { id: transferId(accountId, m.messageId), name: `e-Transfer ${prefix} ${name.trim()}`, amount, type, receivedAt: m.receivedAt } : null;
+    return amount > 0 ? { id: transferId(accountId, m.messageId), name: name.replace(/\s+/g, " ").trim(), amount, type, receivedAt: m.receivedAt } : null;
   };
+  const text = m.text ?? m.snippet;
+  if (PAYPAL.test(m.fromAddress)) {
+    const sent = text.match(PAYPAL_SENT);
+    return sent ? build(`PayPal from ${sent[1]}`, sent[2], "income") : null;
+  }
+  if (!INTERAC.test(m.fromAddress)) {
+    const w = text.match(WITHDRAWAL);
+    return w ? build(`Withdrawal from ${w[1]} account${w[3] ? ` ending ${w[3]}` : ""}`, w[2], "expense") : null;
+  }
+  const subject = m.subject.replace(/^\s*interac e-transfer:\s*/i, "").trim();
   for (const { pattern, type, prefix } of FORMS) {
     const match = subject.match(pattern);
-    if (match) return build(match[2], match[1], type, prefix);
+    if (match) return build(`e-Transfer ${prefix} ${match[2]}`, match[1], type);
   }
   const accepted = subject.match(ACCEPTED);
-  return accepted ? build(accepted[1], accepted[2], "expense", "to") : null;
+  return accepted ? build(`e-Transfer to ${accepted[1]}`, accepted[2], "expense") : null;
 }
 
 export function toMailItem(account: StoredAccount, m: FetchedMessage): MailItem | null {
@@ -53,7 +64,7 @@ export function toMailItem(account: StoredAccount, m: FetchedMessage): MailItem 
 export const SCAN_DAYS = 365;
 
 export const scanQuery = (now: number) =>
-  `after:${Math.floor((now - SCAN_DAYS * DAY_MS) / 1000)} (from:payments.interac.ca OR subject:(card OR purchase OR transaction OR charged OR activity))`;
+  `after:${Math.floor((now - SCAN_DAYS * DAY_MS) / 1000)} (from:payments.interac.ca OR from:paypal OR subject:(card OR purchase OR transaction OR charged OR activity OR withdrawal))`;
 
 export async function scanTransactions(
   accounts: StoredAccount[],

@@ -108,7 +108,7 @@ const CARD_ALERT = new RegExp(
   ].join("|"),
   "i",
 );
-const CARD_TROUBLE = /\b(suspicious|unusual|unauthori[sz]ed|fraud\w*|declined|blocked|locked|sign[- ]?in|password)\b/i;
+const CARD_TROUBLE = /\b(suspicious|unusual|unauthori[sz]ed|fraud\w*|declined|blocked|locked|sign[- ]?in (?:attempt|alert|from)|new sign[- ]?in|password)\b/i;
 
 const JOB_STATUS: [JobStatus, RegExp][] = [
   ["rejected", /\b(unfortunately|not (to )?(be )?mov(e|ing) forward|other candidates|not been selected|decided to pursue|regret to inform)\b/],
