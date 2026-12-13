@@ -30,6 +30,20 @@ describe("parseTransfer", () => {
     expect(parseTransfer("g", msg(subject))).toEqual({ id: "g:m1", name, amount, type, receivedAt: "2026-12-01T15:00:00.000Z" });
   });
 
+  it("reads bank withdrawal alerts", () => {
+    const m = { ...msg("Your BMO account withdrawal alert", "bmoalerts@bmo.com"), text: "Your BMO account withdrawal alert\nThere was a withdrawal from your BMO account for:\nAmount:\n$1,022.36\nAccount:\nEnding in 785\nSign in to review your updated balance" };
+    expect(parseTransfer("g", m)).toMatchObject({ name: "Withdrawal from BMO account ending 785", amount: 1022.36, type: "expense" });
+    expect(parseTransfer("g", { ...m, subject: "Your BMO credit card payment alert", text: "There's been a payment on your credit card of:\nAmount: $600.00" })).toBeNull();
+  });
+
+  it("reads PayPal payouts and money received", () => {
+    const m = { ...msg("You have a new payout!", "service@intl.paypal.com"), text: "Yue Zhuo, view details of the money you received.\nHello, Yue Zhuo\nWFH Tasks has sent you US$65.00.\nNote from WFH Tasks:" };
+    expect(parseTransfer("g", m)).toMatchObject({ name: "PayPal from WFH Tasks", amount: 65, type: "income" });
+    expect(parseTransfer("g", { ...m, fromAddress: "service@paypal.ca", text: "Hello, Yue\nJane Doe sent you $12.50 CAD" })).toMatchObject({ name: "PayPal from Jane Doe", amount: 12.5 });
+    expect(parseTransfer("g", { ...m, fromAddress: "scam@evil.com" })).toBeNull();
+    expect(parseTransfer("g", { ...m, subject: "Your transfer was successful", text: "You transferred $65.00 to your bank" })).toBeNull();
+  });
+
   it("ignores requests, registrations and other senders", () => {
     expect(parseTransfer("g", msg("Interac e-Transfer: Coinbase Canada Inc. has requested $100.00 from you."))).toBeNull();
     expect(parseTransfer("g", msg("Interac e-Transfer: We've received a request to register for Autodeposit!"))).toBeNull();

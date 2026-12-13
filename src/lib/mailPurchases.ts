@@ -49,9 +49,15 @@ export interface MailTransferEntry extends MailPurchase {
   type: MailTransfer["type"];
 }
 
+const isWithdrawal = (t: MailTransfer) => t.name.startsWith("Withdrawal from ");
+
+const repeatsTransfer = (t: MailTransfer, all: MailTransfer[]) =>
+  isWithdrawal(t) &&
+  all.some((o) => !isWithdrawal(o) && o.type === "expense" && o.amount === t.amount && Math.abs(Date.parse(o.receivedAt) - Date.parse(t.receivedAt)) < 86_400_000);
+
 export function mailTransfers(transfers: MailTransfer[], known: ReadonlySet<string>): MailTransferEntry[] {
   return transfers
-    .filter((t) => !INVESTMENT_SENDER.test(t.name) && !known.has(mailSourceId(t)))
+    .filter((t) => !INVESTMENT_SENDER.test(t.name) && !known.has(mailSourceId(t)) && !repeatsTransfer(t, transfers))
     .map((t) => ({ sourceId: mailSourceId(t), name: t.name.slice(0, 120), amount: t.amount, date: toLocalDateStr(new Date(t.receivedAt)), type: t.type }));
 }
 
