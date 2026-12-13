@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.14] - 2026-12-13 - Mail Sync in The Vault, Ledger stats on the main page, and an All mail list in The Courier.
+
+### Added
+
+- **Sync in The Vault.** A new **Sync** button scans the past year of your Gmail for card purchase alerts and Interac e-Transfers and adds the ones not logged yet. Outlook accounts keep the normal import from cached mail. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **e-Transfers in The Vault.** Interac e-Transfers you receive are logged as income, and ones you send (including paid money requests) as expenses. Transfers to or from investment platforms such as Coinbase are skipped. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **All mail in The Courier.** A search bar and an **All mail** card under the four mail cards list every cached email, newest first; typing filters by sender, subject and preview. Every Courier list loads more rows as you scroll. ([#222](https://github.com/joezhuo2/crystal-os/issues/222))
+
+### Changed
+
+- **Ledger stats on the main page.** The Stats tab is gone. The **Show results in** switch and the eight stat tiles sit above the P/L charts, and the other stats cards, including **Analyze my journal**, sit below them at one shared height, scrolling inside when needed. ([#221](https://github.com/joezhuo2/crystal-os/issues/221))
+- **Icon buttons.** The Vault's Categories, Rules, Recurring and Import CSV buttons, The Ledger's Sync and Import CSV buttons and The Courier's Refresh button are icon-only, with themed tooltips and a press animation. ([#203](https://github.com/joezhuo2/crystal-os/issues/203), [#221](https://github.com/joezhuo2/crystal-os/issues/221), [#222](https://github.com/joezhuo2/crystal-os/issues/222))
+
+### Fixed
+
+- **Warm tooltips.** Moving the cursor up from one button to the next no longer lands on the open tooltip; the tooltip lets the cursor pass through to the button underneath. ([#223](https://github.com/joezhuo2/crystal-os/issues/223))
+
 ## [v0.21.13] - 2026-12-11 - AI coaching in The Ledger, and theme-ready page colors.
 
 ### Added
