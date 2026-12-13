@@ -431,7 +431,7 @@ export default function FinancialsPage() {
           <IconButton icon={Wand2} label="Rules" onClick={() => setDialog("rules")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={Repeat} label="Recurring" onClick={() => setDialog("recurring")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={FileSpreadsheet} label="Import CSV" onClick={() => setDialog("csv")} className={GLASS_ICON_BUTTON} />
-          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases and e-Transfers" spinning={scan.isPending} disabled={scan.isPending} onClick={() => scan.mutate()} className={GLASS_ICON_BUTTON} />
+          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases, e-Transfers, withdrawals and PayPal payouts" spinning={scan.isPending} disabled={scan.isPending} onClick={() => scan.mutate()} className={GLASS_ICON_BUTTON} />
           <button onClick={() => setShowTransactionForm(true)} className={GLASS_BUTTON}>
             <Plus className="w-3.5 h-3.5" /> Quick Add
           </button>
