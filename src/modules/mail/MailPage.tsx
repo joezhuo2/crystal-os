@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { markMailSeen } from "@/lib/homeExtras";
 import { useAppActions, useTaskCategories } from "@/contexts/AppContext";
-import { AlertTriangle, Briefcase, ChevronDown, ExternalLink, ListPlus, Mail, Package, RefreshCw, Receipt, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Briefcase, ChevronDown, ExternalLink, ListPlus, Mail, Package, RefreshCw, Receipt, Search, ShieldAlert, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { LazyList } from "@/components/ui/lazy-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import {
@@ -20,7 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useTradesSync } from "@/hooks/useTrades";
-import { useDisconnectMail, useMailDigest, useMailStatus, useRefreshMailDigest } from "@/hooks/useMail";
+import { useDisconnectMail, useMailDigest, useMailMessages, useMailStatus, useRefreshMailDigest } from "@/hooks/useMail";
 import { AI_PROVIDER_LABELS } from "@/lib/ai";
 import { isDesktop, openExternal } from "@/lib/platform";
 import { deliver } from "@/lib/notifications";
@@ -46,6 +49,7 @@ import {
   startMailAuth,
   type MailAccount,
   type MailItem,
+  type MailListItem,
   type MailProvider,
   type MailStatus,
   mailTask,
@@ -241,7 +245,53 @@ function ItemRow({ item, now, showAccount, children }: { item: MailItem; now: Da
   );
 }
 
-function Card({ title, icon: Icon, empty, days, tabs, children }: { title: string; icon: ElementType; empty: boolean; days: number; tabs?: ReactNode; children: ReactNode }) {
+function MailRow({ item, now, showAccount }: { item: MailListItem; now: Date; showAccount: boolean }) {
+  return (
+    <li className="[content-visibility:auto] [contain-intrinsic-size:auto_3.25rem]">
+      <a
+        href={item.url}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(e) => openMailLink(e, item.url)}
+        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 transition-colors"
+      >
+        <div className="flex-1 min-w-0">
+          <p data-private className="text-sm font-medium truncate">
+            {item.subject || "(no subject)"}
+          </p>
+          <p className="text-xs text-muted-foreground truncate">
+            <span data-private>{item.from}</span> · {relativeDate(item.receivedAt, now)}
+            {showAccount && ` · ${item.account}`}
+          </p>
+          {item.snippet && (
+            <p data-private className="text-xs text-muted-foreground/70 truncate">
+              {item.snippet}
+            </p>
+          )}
+        </div>
+        <ExternalLink className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      </a>
+    </li>
+  );
+}
+
+function Card({
+  title,
+  icon: Icon,
+  rows,
+  days,
+  tabs,
+  emptyText,
+  resetKey,
+}: {
+  title: string;
+  icon: ElementType;
+  rows: ReactNode[];
+  days: number;
+  tabs?: ReactNode;
+  emptyText?: string;
+  resetKey?: string;
+}) {
   return (
     <section className="glass-card-hover p-5">
       <div className="flex items-center justify-between mb-3">
@@ -249,7 +299,7 @@ function Card({ title, icon: Icon, empty, days, tabs, children }: { title: strin
         <Icon className="w-4 h-4 text-primary" aria-hidden />
       </div>
       {tabs}
-      {empty ? <p className="text-sm text-muted-foreground">Nothing in the last {days} days.</p> : <ul className="space-y-0.5 max-h-96 overflow-y-auto scrollbar-thin">{children}</ul>}
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">{emptyText ?? `Nothing in the last ${days} days.`}</p> : <LazyList key={resetKey} rows={rows} className="max-h-96" />}
     </section>
   );
 }
@@ -263,6 +313,9 @@ function Dashboard({ status }: { status: MailStatus }) {
     if (items && jobFollowUps) deliver(jobFollowUpAlerts(items, new Date()));
   }, [items, jobFollowUps]);
   const refresh = useRefreshMailDigest(status.accounts);
+  const messages = useMailMessages(status.accounts);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query).trim().toLowerCase();
   const now = new Date();
   const today = toLocalDateStr(now);
   const showAccount = status.accounts.length > 1;
@@ -288,14 +341,13 @@ function Dashboard({ status }: { status: MailStatus }) {
           {data && ` · Updated ${relativeDate(data.generatedAt, now)}`}
         </p>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
+      <IconButton
+        icon={RefreshCw}
+        label="Refresh"
+        spinning={refresh.isPending}
         onClick={() => refresh.mutate(undefined, { onError: (err) => toast.error("Could not refresh mail", { description: err.message }) })}
         disabled={refresh.isPending || digest.isLoading}
-      >
-        <RefreshCw className={refresh.isPending ? "animate-spin" : ""} /> Refresh
-      </Button>
+      />
     </div>
   );
 
@@ -334,6 +386,9 @@ function Dashboard({ status }: { status: MailStatus }) {
   const summary = mailSummary(data.items, now);
   const { bills, board, orders, security } = lists;
   const jobs = board[stage];
+  const allMail = (messages.data?.items ?? []).filter(
+    (m) => !deferredQuery || [m.from, m.fromAddress, m.subject, m.snippet].some((v) => v?.toLowerCase().includes(deferredQuery)),
+  );
   const row = (item: MailItem, extra?: ReactNode) => (
     <ItemRow key={item.id} item={item} now={now} showAccount={showAccount}>
       {extra}
@@ -375,8 +430,11 @@ function Dashboard({ status }: { status: MailStatus }) {
         <div className="glass-card p-8 text-center text-sm text-muted-foreground">No bills, job applications, orders or security alerts in the last {days} days.</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card title="Bills & payments" icon={Receipt} days={days} empty={bills.length === 0}>
-            {bills.map((b) =>
+          <Card
+            title="Bills & payments"
+            icon={Receipt}
+            days={days}
+            rows={bills.map((b) =>
               row(
                 b,
                 <div className="text-right shrink-0">
@@ -389,12 +447,18 @@ function Dashboard({ status }: { status: MailStatus }) {
                 </div>,
               ),
             )}
-          </Card>
+          />
           <Card
             title="Job applications"
             icon={Briefcase}
+            resetKey={stage}
             days={days}
-            empty={jobs.length === 0}
+            rows={jobs.map((j) =>
+              row(
+                { ...j, from: jobCompany(j) },
+                needsFollowUp(j, stage, now) ? <span className="shrink-0 rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-400">Follow up</span> : undefined,
+              ),
+            )}
             tabs={
               <div role="tablist" aria-label="Application stage" className="mb-2 flex gap-1">
                 {JOB_STAGES.map((s) => (
@@ -411,16 +475,12 @@ function Dashboard({ status }: { status: MailStatus }) {
                 ))}
               </div>
             }
-          >
-            {jobs.map((j) =>
-              row(
-                { ...j, from: jobCompany(j) },
-                needsFollowUp(j, stage, now) ? <span className="shrink-0 rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-400">Follow up</span> : undefined,
-              ),
-            )}
-          </Card>
-          <Card title="Orders & deliveries" icon={Package} days={days} empty={orders.length === 0}>
-            {orders.map((o) =>
+          />
+          <Card
+            title="Orders & deliveries"
+            icon={Package}
+            days={days}
+            rows={orders.map((o) =>
               row(
                 o,
                 o.orderStatus && (
@@ -431,12 +491,34 @@ function Dashboard({ status }: { status: MailStatus }) {
                 ),
               ),
             )}
-          </Card>
-          <Card title="Security alerts" icon={ShieldAlert} days={days} empty={security.length === 0}>
-            {security.map((s) => row(s))}
-          </Card>
+          />
+          <Card title="Security alerts" icon={ShieldAlert} days={days} rows={security.map((s) => row(s))} />
         </div>
       )}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          type="search"
+          aria-label="Search mail"
+          placeholder="Search all mail by sender, subject or text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-8 pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query && (
+          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      <Card
+        resetKey={deferredQuery}
+        title="All mail"
+        icon={Mail}
+        days={days}
+        emptyText={messages.isLoading ? "Loading mail..." : deferredQuery ? "No emails match your search." : "No emails cached yet."}
+        rows={allMail.map((m) => <MailRow key={m.id} item={m} now={now} showAccount={showAccount} />)}
+      />
     </>
   );
 }

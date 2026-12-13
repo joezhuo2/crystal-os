@@ -64,11 +64,22 @@ export interface MailItem {
   details?: { label: string; value: string }[];
 }
 
+export interface MailTransfer {
+  id: string;
+  name: string;
+  amount: number;
+  type: "income" | "expense";
+  receivedAt: string;
+}
+
 export interface MailDigest {
   generatedAt: string;
   items: MailItem[];
+  transfers: MailTransfer[];
   errors: { accountId: string; account: string; message: string }[];
 }
+
+export type MailListItem = Pick<MailItem, "id" | "accountId" | "account" | "provider" | "from" | "fromAddress" | "subject" | "snippet" | "receivedAt" | "url">;
 
 export const PROVIDER_LABEL: Record<MailProvider, string> = { google: "Gmail", microsoft: "Outlook" };
 
@@ -113,7 +124,11 @@ export const saveMailCache = (body: Partial<MailCacheSettings>) =>
 
 export const fetchMailDigest = (refresh = false) => request<MailDigest>(`/api/mail/digest${refresh ? "?refresh=1" : ""}`);
 
-export const startMailAuth = (provider: MailProvider) => request<{ url: string }>(`/api/mail/auth/start?provider=${provider}`);
+export const fetchMailMessages = () => request<{ items: MailListItem[] }>("/api/mail/messages");
+
+export const scanMailTransactions = () => request<Pick<MailDigest, "items" | "transfers" | "errors">>("/api/mail/transactions/scan", { method: "POST" });
+
+export const startMailAuth =(provider: MailProvider) => request<{ url: string }>(`/api/mail/auth/start?provider=${provider}`);
 
 export const disconnectMailAccount = (id: string) => request<{ ok: true }>(`/api/mail/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
 

@@ -8,10 +8,11 @@ import { cleanApiKey, cleanModel, createAiConfig, saveEnv, type AiChoice, type A
 import { createMailAi } from "./ai";
 import { createMailCache } from "./cache";
 import { createDigest } from "./digest";
-import { googleAuthUrl, googleClient, googleExchange, listGmail } from "./google";
+import { googleAuthUrl, googleClient, googleExchange, listGmail, searchGmail } from "./google";
 import { createPkce, listOutlook, microsoftAuthUrl, microsoftExchange } from "./microsoft";
 import { createMailStore } from "./store";
-import type { MailConfig, MailProvider, MailStatus } from "./types";
+import { scanQuery, scanTransactions } from "./transfers";
+import type { FetchedMessage, MailConfig, MailListItem, MailProvider, StoredAccount, MailStatus } from "./types";
 
 const ROUTE_PREFIX = "/api/mail";
 const ACCOUNTS_ROUTE = "/accounts/";
@@ -38,6 +39,7 @@ function sendError(res: ServerResponse, err: unknown) {
 export interface MailMiddlewareOptions {
   returnUrl?: string | null;
   ai?: AiConfig;
+  searchAccount?: (account: StoredAccount, query: string) => Promise<FetchedMessage[]>;
 }
 
 const AI_CHOICES: readonly AiChoice[] = ["claude", "nim", "omniroute", "none"];
@@ -80,6 +82,9 @@ export function createMailMiddleware(
         ? listGmail(googleClient(config, account.refreshToken), account.email, since, known)
         : listOutlook(config, account, Math.max(since, newest - OUTLOOK_OVERLAP_MS), (token) => store.setToken(account.id, token)),
   });
+
+  const searchAccount =
+    opts.searchAccount ?? ((account, query) => searchGmail(googleClient(config, account.refreshToken), account.email, query));
 
   function startAuth(provider: MailProvider): string {
     if (!configured[provider]) throw new MailError(MISSING_ENV[provider], 503);
@@ -208,6 +213,27 @@ export function createMailMiddleware(
         if (route === "/digest") {
           if (method !== "GET") throw new MailError("Use GET", 405);
           sendJson(res, 200, await digest.get(url.searchParams.get("refresh") === "1"));
+          return;
+        }
+
+        if (route === "/messages") {
+          if (method !== "GET") throw new MailError("Use GET", 405);
+          const items: MailListItem[] = [];
+          for (const a of await store.list()) {
+            for (const { messageId, text: _text, ...m } of await cache.messages(a.id)) {
+              items.push({ ...m, id: `${a.id}:${messageId}`, accountId: a.id, account: a.email, provider: a.provider });
+            }
+          }
+          items.sort((x, y) => Date.parse(y.receivedAt) - Date.parse(x.receivedAt));
+          sendJson(res, 200, { items });
+          return;
+        }
+
+        if (route === "/transactions/scan") {
+          if (method !== "POST") throw new MailError("Use POST", 405);
+          const query = scanQuery(Date.now());
+          const accounts = (await store.list()).filter((a) => a.provider === "google");
+          sendJson(res, 200, await scanTransactions(accounts, (account) => searchAccount(account, query)));
           return;
         }
 
