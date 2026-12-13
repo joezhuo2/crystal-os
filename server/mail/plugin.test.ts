@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -115,5 +115,27 @@ describe("mail middleware", () => {
     expect(digest).toMatchObject({ items: [], errors: [] });
     const del = await fetch(`${base}/accounts/nope`, { method: "DELETE", ...authed });
     expect(del.status).toBe(404);
+  });
+
+  it("lists every cached message newest first without bodies", async () => {
+    const seeded = await mkdtemp(path.join(tmpdir(), "mail-messages-"));
+    const msg = (messageId: string, receivedAt: string) => ({ messageId, from: "Shop", fromAddress: "a@shop.test", subject: messageId, snippet: "s", receivedAt, url: `https://mail/${messageId}`, text: "secret body" });
+    await writeFile(path.join(seeded, "mail-accounts.json"), JSON.stringify({ accounts: [{ id: "acc", provider: "google", email: "me@test", refreshToken: "r" }] }));
+    await writeFile(path.join(seeded, "mail-cache.json"), JSON.stringify({ accounts: { acc: [msg("old", "2026-12-01T00:00:00Z"), msg("new", "2026-12-05T00:00:00Z")], gone: [msg("x", "2026-12-06T00:00:00Z")] } }));
+    const mw = createMailMiddleware({ rootDir: seeded }, async (req) => (req.headers.authorization === "Bearer ok" ? { id: "u" } : null));
+    const srv = createServer((req, res) => mw(req as Connect.IncomingMessage, res, () => res.end()));
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    try {
+      const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/mail/messages`;
+      expect((await fetch(url)).status).toBe(401);
+      const text = await (await fetch(url, authed)).text();
+      expect(text).not.toContain("secret body");
+      const { items } = JSON.parse(text);
+      expect(items.map((i: { id: string }) => i.id)).toEqual(["acc:new", "acc:old"]);
+      expect(items[0]).toEqual({ id: "acc:new", accountId: "acc", account: "me@test", provider: "google", from: "Shop", fromAddress: "a@shop.test", subject: "new", snippet: "s", receivedAt: "2026-12-05T00:00:00Z", url: "https://mail/new" });
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      await rm(seeded, { recursive: true, force: true });
+    }
   });
 });

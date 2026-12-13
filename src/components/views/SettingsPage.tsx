@@ -1395,10 +1395,10 @@ export default function SettingsPage() {
                 ]}
               />
             </Row>
-            <Row title="Account size" description="Used for risk per trade as a percent of your account and for the benchmark comparison on the Stats tab, in the currency the Ledger shows. Leave blank to unset.">
+            <Row title="Account size" description="Used for risk per trade as a percent of your account and for the benchmark comparison in the Ledger stats, in the currency the Ledger shows. Leave blank to unset.">
               <AccountSizeInput value={ledger.accountSize} onChange={ledgerSettings.setAccountSize} />
             </Row>
-            <Row title="AI provider" description="Used for AI feedback on a trade and the journal analysis on the Stats tab. Trade details and journal notes are sent to this provider only when you click one of those buttons. None turns them off. Default None.">
+            <Row title="AI provider" description="Used for AI feedback on a trade and the journal analysis in the Ledger stats. Trade details and journal notes are sent to this provider only when you click one of those buttons. None turns them off. Default None.">
               <AiProviderSelect value={ledger.aiProvider} onChange={ledgerSettings.setAiProvider} label="Ledger AI provider" />
             </Row>
             <Row title="AI model" description="Blank uses the provider's default model from the AI section.">

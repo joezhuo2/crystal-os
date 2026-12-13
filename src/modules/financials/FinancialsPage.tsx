@@ -9,9 +9,10 @@ import {
 } from "@/contexts/AppContext";
 import { appUi } from "@/lib/appUi";
 import { toLocalDateStr } from "@/lib/utils";
-import { FileSpreadsheet, Mail, Paperclip, Pencil, Plus, Repeat, Search, Trash2, X } from "lucide-react";
+import { FileSpreadsheet, Mail, Paperclip, Pencil, Plus, RefreshCw, Repeat, Search, Trash2, Wand2, X } from "lucide-react";
 import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { CategoryManagerButton } from "@/components/views/CategoryManager";
+import { GLASS_ICON_BUTTON, IconButton } from "@/components/ui/icon-button";
 import { DialogTitle } from "@/components/ui/dialog";
 import { DateField, ThemedSelect } from "@/components/ui/field-controls";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -25,6 +26,7 @@ import { ChartFrame, DonutChart, LineAreaChart, type Series } from "./FinanceCha
 import { AccountsCard, BudgetsCard, GoalsCard, UpcomingCard } from "./VaultPanels";
 import { CsvImportDialog, ReceiptDialog, RecurringDialog, RulesDialog } from "./VaultDialogs";
 import { CARD_TITLE, FIELD, ICON_BUTTON, useAccountOptions, useCategoryOptions } from "./shared";
+import { useMailSync } from "./useMailSync";
 
 const CASH_FLOW_SERIES: Series<"income" | "expense" | "net">[] = [
   { key: "income", name: "Income", color: "hsl(160 84% 39%)", fillOpacity: 0.4 },
@@ -412,6 +414,7 @@ export default function FinancialsPage() {
   const today = toLocalDateStr();
   const start = periodStart(period, today);
   const close = () => setDialog(null);
+  const scan = useMailSync();
 
   return (
     <div className="space-y-4">
@@ -424,10 +427,11 @@ export default function FinancialsPage() {
           className="w-44"
         />
         <div className="flex items-center gap-2 flex-wrap">
-          <CategoryManagerButton mode="financial" />
-          <button onClick={() => setDialog("rules")} className={GLASS_BUTTON}>Rules</button>
-          <button onClick={() => setDialog("recurring")} className={GLASS_BUTTON}>Recurring</button>
-          <button onClick={() => setDialog("csv")} className={GLASS_BUTTON}>Import CSV</button>
+          <CategoryManagerButton mode="financial" iconOnly />
+          <IconButton icon={Wand2} label="Rules" onClick={() => setDialog("rules")} className={GLASS_ICON_BUTTON} />
+          <IconButton icon={Repeat} label="Recurring" onClick={() => setDialog("recurring")} className={GLASS_ICON_BUTTON} />
+          <IconButton icon={FileSpreadsheet} label="Import CSV" onClick={() => setDialog("csv")} className={GLASS_ICON_BUTTON} />
+          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases and e-Transfers" spinning={scan.isPending} disabled={scan.isPending} onClick={() => scan.mutate()} className={GLASS_ICON_BUTTON} />
           <button onClick={() => setShowTransactionForm(true)} className={GLASS_BUTTON}>
             <Plus className="w-3.5 h-3.5" /> Quick Add
           </button>

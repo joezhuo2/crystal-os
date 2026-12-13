@@ -154,12 +154,19 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 +--------------------+-------------------------+
 | Bills & payments   | Job applications        |
 | Orders & deliveries| Security alerts         |
++--------------------+-------------------------+
+| search bar (width of the 4 summary cards)    |
++----------------------------------------------+
+| All mail card (every cached email, scrolls)  |
 +----------------------------------------------+
 ```
+
+Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every card scrolls and lazy-loads rows 30 at a time (`LazyList`).
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
 | Page and cards | All mail cards | `src/modules/mail/MailPage.tsx` | `MailPage`, `Dashboard`, `Card`, `ItemRow` |
+| Search bar + All mail card | Filters and lists every cached email | `src/modules/mail/MailPage.tsx`, `src/components/ui/lazy-list.tsx` | `Dashboard`, `MailRow`, `Card`, `LazyList` |
 | Accounts/connect | Gmail/Outlook buttons | `src/modules/mail/MailPage.tsx` | `Accounts`, `ConnectButtons` |
 | Background fetch | Invisible | `src/modules/mail/MailAutoFetch.tsx` | `MailAutoFetch` |
 
@@ -178,35 +185,42 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 | Region | What you see | File | Component/function |
 |---|---|---|---|
 | Page layout | Header and sections | `src/modules/financials/FinancialsPage.tsx` | `FinancialsPage`, `SummaryTiles` |
+| Header buttons | Icon-only Categories, Rules, Recurring, Import CSV, Sync (themed tooltips, press animation); Quick Add stays text | `src/modules/financials/FinancialsPage.tsx`, `src/components/ui/icon-button.tsx` | `IconButton`, `CategoryManagerButton iconOnly` |
+| Mail sync | Sync scans 365 days of Gmail for card alerts and e-Transfers | `src/modules/financials/useMailSync.ts`, `src/modules/financials/mailImport.ts` | `useMailSync`, `importMailTransactions` |
 | Charts | Cash flow, donut, savings | `src/modules/financials/FinancialsPage.tsx` | `CashFlowChart`, `CategoryDonut`, `SavingsTrend` |
 | Chart primitives | Axes, tooltip | `src/modules/financials/FinanceCharts.tsx` | `LineAreaChart`, `DonutChart`, `ChartFrame` |
 | Transactions | Table and add/edit drawer | `src/modules/financials/FinancialsPage.tsx` | `TransactionList`, `TransactionDrawer` |
 | Panels | Budgets, bills, accounts, goals | `src/modules/financials/VaultPanels.tsx` | `BudgetsCard`, `UpcomingCard`, `AccountsCard`, `GoalsCard` |
 | Dialogs | Recurring, rules, CSV, receipt | `src/modules/financials/VaultDialogs.tsx` | `RecurringDialog`, `RulesDialog`, `CsvImportDialog`, `ReceiptDialog` |
-| Auto-run | Invisible | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
+| Auto-run | Invisible; imports mail purchases and e-Transfers | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
 
 ## 8. The Ledger (trades)
 
 ```
 +----------------------------------------------+
-| StatsStrip | PillTabs (sections/periods)     |
-| Closed / Open / Not taken / Stats / Orders / Tags / FX / Dividends / ACB tables |
+| Header: Sync and Import CSV icon buttons, Add trade |
+| StatsStrip                                   |
+| Show results in + 8 stat tiles               |
+| Cumulative P/L | P/L by ticker | calendar    |
+| Fixed-height scrollable stat cards (2 cols)  |
+| PillTabs (sections)                          |
+| Closed / Open / Not taken / Orders / Tags / FX / Dividends / ACB tables |
 +----------------------------------------------+
  TradeDialog, PositionDialog, MissedTradeDialog, ContributionRoom
 ```
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
-| Page, tabs, stats | Layout | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
+| Page, tabs, stats | Layout, icon-only Sync and Import CSV (`src/components/ui/icon-button.tsx`) | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
 | Tables | Closed, open, orders, tags, FX | `src/modules/trades/TradesPage.tsx` | `ClosedTable`, `OpenTable`, `OrdersTable`, `TagsTable`, `FxTable` |
 | Not taken tab | Paper trades skipped or passed on, "Not taken" badge, add/edit/delete | `src/modules/trades/MissedTrades.tsx` | `MissedTrades`, `MissedTradeDialog`, `NotTakenBadge` |
-| Stats tab | R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
+| Stat tiles and cards | Between the StatsStrip and the section tabs: unit dropdown and 8 tiles above the charts, equal-height (h-60) scrollable cards below the calendar. R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
 | Dividends, ACB | Tax sections | `src/modules/trades/LedgerSections.tsx` | `DividendsTable`, `AcbSection` |
 | Charts | Performance charts | `src/modules/trades/TradesCharts.tsx` | exports in file |
 | Search | Ledger search | `src/modules/trades/LedgerSearch.tsx` | file |
 | Dialogs | Add trade / position | `src/modules/trades/TradeDialog.tsx`, `src/modules/trades/PositionDialog.tsx` | `TradeDialog`, `PositionDialog` |
 | Journal editor | Plan, review, collapsible More (setup, style, event day, planned entry, MAE/MFE, sector) | `src/modules/trades/PositionDialog.tsx` | `JournalFields` |
-| AI feedback and analysis | AI feedback section (ask, stream, save or remove) in the journal editor and the not-taken dialog; AI journal analysis card at the top of the Stats tab; quiet off hint when the provider is None | `src/modules/trades/LedgerAi.tsx`, prompts in `src/lib/ledgerAi.ts` | `TradeFeedback`, `JournalAnalysis`, `AiOffHint` |
+| AI feedback and analysis | AI feedback section (ask, stream, save or remove) in the journal editor and the not-taken dialog; AI journal analysis card first in the stat cards grid; quiet off hint when the provider is None | `src/modules/trades/LedgerAi.tsx`, prompts in `src/lib/ledgerAi.ts` | `TradeFeedback`, `JournalAnalysis`, `AiOffHint` |
 | Registered room | TFSA/RRSP room | `src/modules/trades/ContributionRoom.tsx` | file |
 | Settings | Show results in Dollars/R, account size, Ledger AI provider and model | `src/components/views/SettingsPage.tsx` (section `ledger`), `src/modules/trades/AccountSizeInput.tsx` | `AccountSizeInput` |
 

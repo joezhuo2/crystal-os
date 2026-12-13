@@ -43,7 +43,7 @@ const BENCH = "hsl(239 84% 67%)";
 
 function Card({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={`rounded-xl border border-border/40 p-3 space-y-2 min-w-0 ${className}`}>
+    <section aria-label={title} className={`glass-card h-60 overflow-y-auto overflow-x-hidden scrollbar-thin p-3 space-y-2 min-w-0 ${className}`}>
       <h3 className="text-xs text-muted-foreground uppercase tracking-widest">{title}</h3>
       {children}
     </section>
@@ -243,7 +243,9 @@ export function LedgerStats({
   currency,
   usdPerCad,
   today,
+  children,
 }: {
+  children?: ReactNode;
   rows: StatRow[];
   missed: MissedTrade[];
   open: Position[];
@@ -284,7 +286,7 @@ export function LedgerStats({
   const unitNote = unit === "r" ? `In R: ${s.r.noStop} ${s.r.noStop === 1 ? "trade" : "trades"} with no stop set are left out.` : null;
 
   return (
-    <div className="p-3 space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>Show results in</span>
         <ThemedSelect
@@ -299,8 +301,6 @@ export function LedgerStats({
         />
         <span>{rows.length} closed {rows.length === 1 ? "trade" : "trades"} in view. R = P/L ÷ (|entry − stop| × quantity), from the journal stop.</span>
       </div>
-
-      <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Tile label="Expectancy (avg R per trade)" value={opt(s.r.expectancyR, rLabel)} tone={pnlClass(s.r.expectancyR ?? 0)} hint={`${opt(s.r.expectancyDollars, money)} per trade`} />
@@ -318,7 +318,13 @@ export function LedgerStats({
       </div>
       {unitNote && <Note>{unitNote}</Note>}
 
+      {children}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="glass-card h-60 overflow-y-auto overflow-x-hidden scrollbar-thin min-w-0 [&>section]:border-0">
+          <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
+        </div>
+
         <Card title="R results">
           <Bars items={s.r.histogram.map((b) => ({ name: b.label, value: b.count }))} fmt={(v) => `${v}`} label="Histogram of R results" />
           <Note>{s.r.noStop} {s.r.noStop === 1 ? "trade has" : "trades have"} no stop set and {s.r.noStop === 1 ? "is" : "are"} not counted.</Note>

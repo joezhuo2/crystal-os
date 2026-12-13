@@ -63,10 +63,36 @@ export interface MailItem extends MailExtras {
   details?: MailDetail[];
 }
 
+export interface MailTransfer {
+  id: string;
+  name: string;
+  amount: number;
+  type: "income" | "expense";
+  receivedAt: string;
+}
+
 export interface MailDigest {
   generatedAt: string;
   items: MailItem[];
+  transfers: MailTransfer[];
   errors: { accountId: string; account: string; message: string }[];
+}
+
+export interface MailListItem {
+  id: string;
+  accountId: string;
+  account: string;
+  provider: MailProvider;
+  from: string;
+  fromAddress: string;
+  subject: string;
+  snippet: string;
+  receivedAt: string;
+  url: string;
+}
+
+export interface MailMessages {
+  items: MailListItem[];
 }
 
 export interface FetchedMessage {

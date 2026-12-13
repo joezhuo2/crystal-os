@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MailItem } from "@/lib/mail";
-import { billAlerts, isInvestmentMail, mailPurchases, parseAmount, upcomingBills } from "./mailPurchases";
+import { billAlerts, isInvestmentMail, mailPurchases, mailTransfers, parseAmount, upcomingBills } from "./mailPurchases";
 
 let seq = 0;
 const mail = (over: Partial<MailItem>): MailItem => ({
@@ -67,6 +67,17 @@ describe("mailPurchases", () => {
     expect(mailPurchases(items, new Set(["mail:seen", "order:shop.example:b-99999"]))).toEqual([]);
     expect(isInvestmentMail(mail({ from: "Questrade" }))).toBe(true);
     expect(isInvestmentMail(mail({}))).toBe(false);
+  });
+});
+
+describe("mailTransfers", () => {
+  const transfer = (id: string, name: string, type: "income" | "expense" = "expense") => ({ id, name, amount: 27, type, receivedAt: "2026-11-10T15:00:00.000Z" });
+
+  it("maps e-Transfers to entries and skips investment platforms and known ones", () => {
+    const transfers = [transfer("g:1", "e-Transfer from YANHUA LI", "income"), transfer("g:2", "e-Transfer to Coinbase Canada Inc."), transfer("g:3", "e-Transfer to FRED XU")];
+    const result = mailTransfers(transfers, new Set(["mail:g:3"]));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ sourceId: "mail:g:1", name: "e-Transfer from YANHUA LI", amount: 27, type: "income" });
   });
 });
 

@@ -1,9 +1,9 @@
-import { classify } from "./classify";
 import { extractOrderDetails } from "./details";
+import { parseTransfer, toMailItem } from "./transfers";
 import type { MailAi } from "./ai";
 import type { MailCache } from "./cache";
 import type { MailStore } from "./store";
-import type { FetchedMessage, MailDigest, MailItem, StoredAccount } from "./types";
+import type { FetchedMessage, MailDigest, MailItem, MailTransfer, StoredAccount } from "./types";
 
 const CACHE_MS = 5 * 60 * 1000;
 const DAY_MS = 86_400_000;
@@ -55,29 +55,16 @@ export function createDigest({ store, ai, cache, fetchAccount }: DigestDeps) {
     );
 
     const items: MailItem[] = [];
+    const transfers: MailTransfer[] = [];
     const bodies = new Map<string, string>();
     for (const account of accounts) {
       for (const m of await cache.messages(account.id)) {
-        const { category, confident, ...extras } = classify(m, new Date(m.receivedAt));
-        if (!category) continue;
-        const id = `${account.id}:${m.messageId}`;
-        bodies.set(id, m.text ?? m.snippet);
-        items.push({
-          id,
-          accountId: account.id,
-          provider: account.provider,
-          account: account.email,
-          category,
-          confident,
-          classifiedBy: "rules",
-          from: m.from,
-          fromAddress: m.fromAddress,
-          subject: m.subject,
-          snippet: m.snippet,
-          receivedAt: m.receivedAt,
-          url: m.url,
-          ...extras,
-        });
+        const transfer = parseTransfer(account.id, m);
+        if (transfer) transfers.push(transfer);
+        const item = toMailItem(account, m);
+        if (!item) continue;
+        bodies.set(item.id, m.text ?? m.snippet);
+        items.push(item);
       }
     }
 
@@ -99,7 +86,7 @@ export function createDigest({ store, ai, cache, fetchAccount }: DigestDeps) {
     }
 
     kept.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-    return { generatedAt: new Date().toISOString(), items: kept, errors };
+    return { generatedAt: new Date().toISOString(), items: kept, transfers, errors };
   }
 
   async function get(refresh = false): Promise<MailDigest> {

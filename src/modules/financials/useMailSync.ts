@@ -1,0 +1,27 @@
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAppActions, useTransactions } from "@/contexts/AppContext";
+import { useFinance } from "@/hooks/useFinance";
+import { scanMailTransactions } from "@/lib/mail";
+import { importMailTransactions } from "./mailImport";
+import { useKnownSources } from "./shared";
+
+export function useMailSync() {
+  const { addTransaction } = useAppActions();
+  const history = useTransactions();
+  const known = useKnownSources();
+  const { rules } = useFinance();
+  return useMutation({
+    mutationFn: async () => {
+      const scan = await scanMailTransactions();
+      const names = await importMailTransactions({ items: scan.items, transfers: scan.transfers, known, rules, history, addTransaction });
+      return { names, errors: scan.errors };
+    },
+    onSuccess: ({ names, errors }) => {
+      if (names.length > 0) toast.success(`${names.length} transaction${names.length === 1 ? "" : "s"} added from mail`);
+      else if (errors.length > 0) toast.error(errors[0].message);
+      else toast("No new transactions found");
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Mail sync failed"),
+  });
+}

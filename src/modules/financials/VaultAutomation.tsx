@@ -3,18 +3,13 @@ import { toast } from "sonner";
 import { useAppActions, useAppLoading, useFinancialCategories, useTransactions } from "@/contexts/AppContext";
 import { useNow } from "@/hooks/useOrbitReview";
 import { useFinanceActions, useFinanceQuery } from "@/hooks/useFinance";
-import { budgetAlerts, budgetLines, cardAlerts, categorise, dueOccurrences, recurringSourceId } from "@/lib/finance";
-import { db } from "@/lib/localDb";
-import { billAlerts, mailPurchases, upcomingBills } from "@/lib/mailPurchases";
+import { budgetAlerts, budgetLines, cardAlerts, dueOccurrences, recurringSourceId } from "@/lib/finance";
+import { billAlerts, mailPurchases, mailTransfers, upcomingBills } from "@/lib/mailPurchases";
 import { deliver } from "@/lib/notifications";
 import { isQuiet, useNotifySettings } from "@/lib/notifySettings";
 import { addDays, toLocalDateStr } from "@/lib/utils";
-import { useKnownSources, useMailItems } from "./shared";
-
-async function inDatabase(sourceId: string) {
-  const { data, error } = await db.from("transactions").select("id").eq("source_id", sourceId);
-  return !!error || (data?.length ?? 0) > 0;
-}
+import { importMailTransactions, inDatabase } from "./mailImport";
+import { useKnownSources, useMailItems, useMailTransfers } from "./shared";
 
 export default function VaultAutomation() {
   const now = useNow();
@@ -25,6 +20,7 @@ export default function VaultAutomation() {
   const finance = useFinanceQuery().data;
   const { save } = useFinanceActions();
   const items = useMailItems();
+  const transfers = useMailTransfers();
   const known = useKnownSources();
   const settings = useNotifySettings();
   const logging = useRef(false);
@@ -58,26 +54,20 @@ export default function VaultAutomation() {
 
   useEffect(() => {
     if (loading || !finance || !items || importing.current) return;
-    const purchases = mailPurchases(items, known);
-    if (purchases.length === 0) return;
+    const incoming = transfers ?? [];
+    if (mailPurchases(items, known).length + mailTransfers(incoming, known).length === 0) return;
     importing.current = true;
-    (async () => {
-      const names: string[] = [];
-      for (const p of purchases) {
-        if (await inDatabase(p.sourceId)) continue;
-        await addTransaction({ name: p.name, amount: p.amount, type: "expense", categoryId: categorise(p.name, finance.rules, transactions), date: p.date, sourceId: p.sourceId });
-        names.push(p.name);
-      }
-      if (names.length > 0) {
+    importMailTransactions({ items, transfers: incoming, known, rules: finance.rules, history: transactions, addTransaction })
+      .then((names) => {
+        if (names.length === 0) return;
         const shown = names.slice(0, 3).join(", ");
-        toast.success(`${names.length} purchase${names.length === 1 ? "" : "s"} added from mail`, { description: names.length > 3 ? `${shown} and ${names.length - 3} more` : shown });
-      }
-    })()
-      .catch((err) => console.warn("[crystal-os] Mail purchases failed:", err))
+        toast.success(`${names.length} transaction${names.length === 1 ? "" : "s"} added from mail`, { description: names.length > 3 ? `${shown} and ${names.length - 3} more` : shown });
+      })
+      .catch((err) => console.warn("[crystal-os] Mail transactions failed:", err))
       .finally(() => {
         importing.current = false;
       });
-  }, [loading, finance, items, known, transactions, addTransaction]);
+  }, [loading, finance, items, transfers, known, transactions, addTransaction]);
 
   useEffect(() => {
     if (isQuiet(settings, now)) return;

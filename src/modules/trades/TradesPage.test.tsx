@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { TradeEvent, TradesData } from "@/lib/trades";
@@ -98,7 +98,7 @@ describe("TradesPage", () => {
   it("shows the grade and rules columns and filters the rows as you type", async () => {
     render(<TradesPage />);
     expect(screen.getByRole("columnheader", { name: "Grade" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Rules" })).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getByRole("columnheader", { name: "Rules" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "A" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Followed rules" })).toBeInTheDocument();
 
@@ -126,17 +126,16 @@ describe("TradesPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Not taken/ }));
     expect(await screen.findByText("TSLA")).toBeInTheDocument();
     expect(screen.getAllByText("Not taken").length).toBeGreaterThan(0);
-    expect(screen.getByText("+US$300.00")).toBeInTheDocument();
-    expect(screen.getByText("+3.00R")).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getByText("+US$300.00")).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getByText("+3.00R")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log a trade not taken" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search trades" }), { target: { value: "missed:gut" } });
     expect(await screen.findByText("No trades not taken match this search.")).toBeInTheDocument();
   });
 
-  it("shows the stats tab with missed trades and an unavailable benchmark outside the desktop app", async () => {
+  it("shows the stats cards with missed trades and an unavailable benchmark outside the desktop app", async () => {
     render(<TradesPage />);
-    fireEvent.click(screen.getByRole("tab", { name: /Stats/ }));
     expect(await screen.findByRole("region", { name: "Missed trades" })).toHaveTextContent("Valid signal skipped");
     expect(screen.getByRole("region", { name: "Missed trades" })).toHaveTextContent("+3.00R");
     expect(screen.getByRole("region", { name: "Rules followed" })).toHaveTextContent("rules:yes");

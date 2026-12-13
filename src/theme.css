@@ -129,6 +129,10 @@
  * `title` box. `[data-side]` lifts it over the default TooltipContent
  * utilities (bg-popover, border, shadow-md, text-sm, ...).
  * ------------------------------------------------------------------ */
+[data-radix-popper-content-wrapper]:has(> .tooltip-content) {
+  pointer-events: none;
+}
+
 @layer components {
   .glass-tooltip-indigo {
     --tip-a: hsl(239 84% 67%);
