@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   recurring: [] as unknown[],
   accounts: [] as unknown[],
   items: undefined as unknown,
+  transfers: undefined as unknown,
   known: new Set<string>(),
   existing: new Set<string>(),
   categories: [] as unknown[],
@@ -29,7 +30,7 @@ vi.mock("@/hooks/useFinance", () => ({
   useFinanceQuery: () => ({ data: { accounts: h.accounts, recurring: h.recurring, rules: [], goals: [], skips: [] } }),
   useFinanceActions: () => ({ save: h.save }),
 }));
-vi.mock("./shared", () => ({ useMailItems: () => h.items, useKnownSources: () => h.known }));
+vi.mock("./shared", () => ({ useMailItems: () => h.items, useMailTransfers: () => h.transfers, useKnownSources: () => h.known }));
 vi.mock("@/lib/localDb", () => ({
   db: {
     from: () => ({
@@ -64,7 +65,7 @@ const spend = { id: "t1", name: "Lunch", amount: 90, type: "expense", categoryId
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 18, 12));
-  Object.assign(h, { loading: false, recurring: [], accounts: [], items: undefined, known: new Set(), existing: new Set(), categories: [], transactions: [], quiet: false });
+  Object.assign(h, { loading: false, recurring: [], accounts: [], items: undefined, transfers: undefined, known: new Set(), existing: new Set(), categories: [], transactions: [], quiet: false });
   h.settings = { ...DEFAULT_NOTIFY_SETTINGS };
   h.addTransaction.mockReset().mockResolvedValue(undefined);
   h.save.mockReset().mockResolvedValue(undefined);
@@ -100,6 +101,20 @@ describe("VaultAutomation mail purchases", () => {
     render(<VaultAutomation />);
     await waitFor(() => expect(h.addTransaction).toHaveBeenCalledTimes(1));
     expect(h.addTransaction.mock.calls[0][0]).toMatchObject({ name: "Shop", amount: 12.5, type: "expense", date: "2026-11-17", sourceId: "mail:m1" });
+  });
+
+  it("adds an e-Transfer as income and skips ones already known", async () => {
+    h.items = [];
+    h.transfers = [{ id: "g:t1", name: "e-Transfer from YANHUA LI", amount: 2000, type: "income", receivedAt: "2026-11-17T15:00:00" }];
+    const { unmount } = render(<VaultAutomation />);
+    await waitFor(() => expect(h.addTransaction).toHaveBeenCalledTimes(1));
+    expect(h.addTransaction.mock.calls[0][0]).toMatchObject({ name: "e-Transfer from YANHUA LI", amount: 2000, type: "income", sourceId: "mail:g:t1" });
+    unmount();
+    h.addTransaction.mockClear();
+    h.known = new Set(["mail:g:t1"]);
+    render(<VaultAutomation />);
+    await Promise.resolve();
+    expect(h.addTransaction).not.toHaveBeenCalled();
   });
 
   it("does not add an order that is already known", async () => {

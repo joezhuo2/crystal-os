@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { useAppActions, useFinancialCategories, useTaskCategories, type FinancialCategory } from "@/contexts/AppContext";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { GLASS_ICON_BUTTON, IconButton } from "@/components/ui/icon-button";
 import { NumberInput } from "@/components/ui/number-input";
 import { useDebouncedValue } from "@/lib/utils";
 import { AnimatePresence } from "framer-motion";
@@ -215,18 +216,22 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
   );
 }
 
-export function CategoryManagerButton({ mode, label }: { mode: Mode; label?: string }) {
+export function CategoryManagerButton({ mode, label, iconOnly }: { mode: Mode; label?: string; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   useShortcut("engine.editCategories", () => setOpen(true), mode === "task");
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-      >
-        <Settings className="w-3.5 h-3.5" />
-        {label || "Categories"}
-      </button>
+      {iconOnly ? (
+        <IconButton icon={Settings} label={label || "Categories"} onClick={() => setOpen(true)} className={GLASS_ICON_BUTTON} />
+      ) : (
+        <button
+          onClick={() => setOpen(true)}
+          className="glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          {label || "Categories"}
+        </button>
+      )}
       <AnimatePresence>
         {open && <CategoryManager mode={mode} onClose={() => setOpen(false)} />}
       </AnimatePresence>

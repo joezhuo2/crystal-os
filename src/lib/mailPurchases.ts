@@ -1,4 +1,4 @@
-import type { MailItem } from "@/lib/mail";
+import type { MailItem, MailTransfer } from "@/lib/mail";
 import { toLocalDateStr } from "@/lib/utils";
 
 const INVESTMENT_SENDER =
@@ -43,6 +43,16 @@ export function mailPurchases(items: MailItem[], known: ReadonlySet<string>): Ma
     if (!earlier || date < earlier.date) found.set(sourceId, { sourceId, name: (detail(item, "Merchant") ?? (item.from.trim() || item.subject.trim())).slice(0, 120), amount, date });
   }
   return [...found.values()];
+}
+
+export interface MailTransferEntry extends MailPurchase {
+  type: MailTransfer["type"];
+}
+
+export function mailTransfers(transfers: MailTransfer[], known: ReadonlySet<string>): MailTransferEntry[] {
+  return transfers
+    .filter((t) => !INVESTMENT_SENDER.test(t.name) && !known.has(mailSourceId(t)))
+    .map((t) => ({ sourceId: mailSourceId(t), name: t.name.slice(0, 120), amount: t.amount, date: toLocalDateStr(new Date(t.receivedAt)), type: t.type }));
 }
 
 export interface MailBill {

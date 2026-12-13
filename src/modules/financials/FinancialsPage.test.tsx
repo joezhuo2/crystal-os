@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Transaction } from "@/contexts/AppContext";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const tx = (over: Partial<Transaction> & Pick<Transaction, "id" | "name">): Transaction => ({
   amount: 10,
@@ -53,6 +54,7 @@ vi.mock("./VaultDialogs", () => ({
 }));
 vi.mock("@/components/ItemNoteLink", () => ({ ItemNoteLink: () => null }));
 vi.mock("@/components/views/CategoryManager", () => ({ CategoryManagerButton: () => null }));
+vi.mock("./useMailSync", () => ({ useMailSync: () => ({ isPending: false, mutate: vi.fn() }) }));
 
 import FinancialsPage, { TransactionDrawer } from "./FinancialsPage";
 
@@ -65,26 +67,26 @@ describe("FinancialsPage", () => {
   afterEach(() => vi.useRealTimers());
 
   it("shows a transaction with a deleted category as Uncategorised", () => {
-    render(<FinancialsPage />);
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
     expect(screen.getByText("Coffee beans").parentElement).toHaveTextContent("Uncategorised");
     expect(document.body).not.toHaveTextContent("null");
   });
 
   it("does not list a transaction older than the default period", () => {
-    render(<FinancialsPage />);
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.queryByText("Old rent")).not.toBeInTheDocument();
   });
 
   it("filters the list by the search box", () => {
-    render(<FinancialsPage />);
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
     fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "grocer" } });
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.queryByText("Coffee beans")).not.toBeInTheDocument();
   });
 
   it("deleting an emailed transaction also skips the email", () => {
-    render(<FinancialsPage />);
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Delete Hydro" }));
     expect(deleteTransaction).toHaveBeenCalledWith("t4");
     expect(skip).toHaveBeenCalledWith("mail:1");

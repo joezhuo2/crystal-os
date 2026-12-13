@@ -24,11 +24,15 @@ export function useAccountOptions(none = "No account") {
   return useMemo(() => [{ value: "", label: none }, ...accounts.map((a) => ({ value: a.id, label: a.name }))], [accounts, none]);
 }
 
-export function useMailItems() {
+function useDigestData() {
   const on = useIsInstalled("mail");
   const status = useMailStatus(on && (!usesSidecar() || mailWasConnected()));
-  return useMailDigest(on ? status.data?.accounts : []).data?.items;
+  return useMailDigest(on ? status.data?.accounts : []).data;
 }
+
+export const useMailItems = () => useDigestData()?.items;
+
+export const useMailTransfers = () => useDigestData()?.transfers;
 
 const sourceIds = (transactions: { sourceId?: string | null }[]) => transactions.flatMap((t) => (t.sourceId ? [t.sourceId] : []));
 
