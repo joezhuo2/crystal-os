@@ -26,7 +26,7 @@ npm run dev
 npm run dev:desktop
 ```
 
-`npm run dev` starts the web app. `npm run dev:desktop` starts the Tauri desktop app. The README's Quick Start section explains the keys in `.env.local`.
+`npm run dev` starts the web app. `npm run dev:desktop` starts the Tauri desktop app. The README's [Quick start](README.md#-quick-start) explains the keys in `.env.local`, [project-structure.md](project-structure.md) says what each folder holds, and [APP-MAP.md](APP-MAP.md) maps what you see on screen to its file.
 
 ## Make a change
 
@@ -71,6 +71,96 @@ Keep commits small. Never commit secrets: `.env.local`, API keys, tokens, or you
 - TypeScript and React function components. Follow the patterns in the files around your change.
 - Reuse what exists in `src/components/ui`, `src/hooks` and `src/lib` before you add a new helper or dependency.
 - ESLint is the formatter of record. Do not reformat code you did not change.
+
+# Working on the code
+
+## Commands
+
+```bash
+npm run dev          # Start dev server (port 8080)
+npm run build        # Production build
+npm run build:dev    # Development build
+npm run preview      # Preview production build (vault + calendar APIs included)
+npm run lint         # ESLint check
+npm run typecheck    # tsc over src/ and vite.config.ts
+npm run test         # Run tests (Vitest) — covers src/ and server/
+npm run test:watch   # Watch mode
+npm run test:e2e     # Playwright smoke test in Edge (needs E2E_EMAIL / E2E_PASSWORD)
+npm run badges       # Refresh the README version and tests badges
+
+# README pictures, with made-up data (needs ffmpeg and a dev server; E2E_BASE_URL if it is not on 8080)
+SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts
+
+npm run dev:desktop   # Native window on the Vite dev server (needs Rust)
+npm run build:sidecar # Bundle server/ into src-tauri/binaries/crystal-api-<triple>.exe
+npm run build:desktop # Sidecar + web build + Windows installer
+npm run build:release # Same, plus the updater signature and latest.json for a GitHub release
+```
+
+**CI.** `.github/workflows/ci.yml` runs on every pull request and push to `main`, on Windows: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `cargo check --locked` in `src-tauri`. A second job, `e2e`, runs alongside it: `npm run test:e2e` in the runner's Edge, against a throwaway data folder (`test-results/e2e-data`). In CI a failed test is retried once, failures show up as annotations on the run, and the HTML report and traces are uploaded as the `playwright-report` artifact (kept 7 days). Pushing a `v*` tag runs `release.yml` (see [Packaged build](#packaged-build)).
+
+**Before a release**, run `npm run badges` and `npm run test:e2e`. The smoke test adds and deletes a task, logs and deletes a transaction, and opens every page, failing on any uncaught error or a page that renders nothing. It starts its own Vite server on port 8090 (`E2E_PORT` to change) and uses the Edge that ships with Windows (`E2E_CHANNEL=chrome` or an empty value for Playwright's Chromium). It keeps its rows in `test-results/e2e-data`, apart from your own data. If a run dies between adding and deleting, the next run deletes the leftover `E2E smoke …` rows first.
+
+## Desktop app
+
+The same app runs as a native window. The web commands above are unchanged, and none of them need Rust. See [ADR 0001](docs/adr/0001-desktop-shell.md) for the reasoning.
+
+### Prerequisites
+- [Rust](https://rustup.rs) (`winget install Rustlang.Rustup`, then `rustup default stable-msvc`)
+- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload
+- WebView2 (preinstalled on Windows 11)
+
+### Development
+
+```bash
+npm run dev:desktop
+```
+
+This starts Vite on port 8080 and opens a native window on it. HMR works, and the vault and calendar APIs come from the Vite middleware, the same as in the browser. It reads the repo's `.env.local`.
+
+### Packaged build
+
+```bash
+npm run build:desktop
+```
+
+This produces an NSIS installer (`Crystal OS_<version>_x64-setup.exe`) in `src-tauri/target/release/bundle/nsis/`. NSIS is the only bundle target; MSI is no longer built. The packaged app has no Vite server. Instead, Tauri runs `crystal-api`, a Node sidecar that serves the same `/api/obsidian` and `/api/calendar` routes on `127.0.0.1:8787` and exits with the app. It is not started at launch: the first `/api/*` request asks Rust to start it (`sidecar_ensure` in `src-tauri/src/sidecar.rs`) and waits until it listens, and a request that cannot connect makes the next one start it again. The vault is read natively on desktop, so only the calendar needs it; the Home calendar card asks for the calendar's status only once the calendar has been connected, so a session that never uses the calendar never starts the sidecar.
+
+**Code signing.** Every binary Tauri bundles (the app, the sidecar and the installer) goes through `scripts/sign-windows.mjs` (`bundle.windows.signCommand` in `src-tauri/tauri.bundle.conf.json`). With no certificate configured it leaves them unsigned and the build still succeeds; Windows SmartScreen then shows "unknown publisher". To sign, set `CRYSTAL_SIGN_THUMBPRINT` to the SHA-1 thumbprint of a code-signing certificate in the Windows certificate store, or `CRYSTAL_SIGN_PFX` and `CRYSTAL_SIGN_PFX_PASSWORD` for a `.pfx` file. `signtool.exe` comes from the Windows SDK (or `SIGNTOOL`), timestamps from DigiCert (or `CRYSTAL_SIGN_TIMESTAMP_URL`). `CRYSTAL_SIGN_REQUIRED=1` makes an unconfigured build fail instead.
+
+**Publishing a release.** The in-app updater reads `latest.json` from the newest GitHub release and installs only an installer signed with the updater key, whose public half is `plugins.updater.pubkey` in `tauri.conf.json`. The private key is not in the repo.
+
+1. Set `TAURI_SIGNING_PRIVATE_KEY` to the private key file's path or contents (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if it has one).
+2. Run `npm run build:release`. Next to the installer it writes `<installer>.sig` and `latest.json`, with the notes taken from this version's `CHANGELOG.md` section.
+3. Create a GitHub release tagged `v<version>` (not a pre-release, so `releases/latest` points at it) and attach the installer and `latest.json`.
+
+Or let CI do steps 1 to 3: bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, add its CHANGELOG section, and push a `v<version>` tag. `.github/workflows/release.yml` checks the tag matches `package.json`, runs the tests, builds with `npm run build:release`, and creates a **draft** release with the installer and `latest.json` attached. Review it and click **Publish**; the updater ignores drafts. It needs the repository secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the values from your `.env.local`; Vite inlines them into the bundle, and without them the installed app never gets past the splash screen, so the workflow stops if either is missing), `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and, if the key has one, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. For a signed installer also add `CRYSTAL_SIGN_PFX_BASE64` (the `.pfx`, base64-encoded) and `CRYSTAL_SIGN_PFX_PASSWORD`; with those set, an unsigned build fails.
+
+**Back up the updater key.** It is `%USERPROFILE%\.tauri\crystal-os.key` (plus its password, if any). Keep a copy somewhere other than this machine, such as a password manager. Losing it means installed copies can no longer update in place; they would need a manual install of a build signed with a new key.
+
+The sidecar reads its server-side settings from the app config directory:
+
+1. Copy `.env.local` to `%APPDATA%\com.crystalos.desktop\.env.local`.
+2. Add `http://127.0.0.1:8787/api/calendar/auth/callback` as a second authorized redirect URI on your Google OAuth client, and set `GOOGLE_REDIRECT_URI` to it in that copy.
+3. Launch Crystal OS. **Connect** in The Horizon opens Google in your default browser. Once it reports success, switch back to the app.
+
+## Theming and new pages
+
+### Theming
+Edit `tailwind.config.ts` and `src/index.css` for:
+- Color palette (CSS variables in `:root` and `.dark`)
+- Glassmorphism intensity (`backdrop-blur`, opacity)
+- Animation durations (including the `shimmer` keyframe behind `.skeleton-shimmer`)
+
+Native `<select>`, date, and time inputs are replaced app-wide by `src/components/ui/field-controls.tsx`, because the browser's own popups render as OS chrome — a white sheet on Windows/Chrome — through the dark glass theme. Their popups are portalled, so a dialog's overflow or stacking context cannot clip them, and they flip above the trigger when the viewport has no room below. Hovering a row highlights it without scrolling the list; only the keyboard scrolls the highlighted row into view. `overscroll-behavior: none` in `src/index.css` is limited to real scrollers, because a row's truncated label (`overflow: hidden`) is a scroll container too and would otherwise swallow the wheel, so the list scrolls wherever the cursor rests. `ThemedCombobox` adds a search box for long lists such as the city picker. `:root` also sets `color-scheme: dark` so any remaining native chrome (number spinners, scrollbars) stays dark.
+
+### Adding a page
+1. Create `src/modules/<id>/` with a `manifest.ts` (label, icon, description, page loader) and the page component.
+2. Add the manifest to `src/modules/registry.ts`. Its order is the default sidebar order, and it is the source of `TabId`.
+3. Work that must keep running while the page is closed belongs in a module-level store that `src/pages/Index.tsx` imports, not in the page. Every page is a lazy chunk.
+4. Add the page to [APP-MAP.md](APP-MAP.md).
+
+Write Tailwind-scanned class names out in full. A class built at runtime, such as `` `tone-${tone}` ``, is purged from the CSS; map values to literal class strings instead (see `TONE_CLASS` in `src/components/ui/glass-tooltip.tsx`).
 
 ## Licence
 
