@@ -809,7 +809,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
           {chartsView}
 
           <PillTabs<Section> label="Ledger sections" pillId="ledger-section-pill" value={section} onChange={setSection} items={SECTIONS.map((s) => ({ ...s, count: counts[s.id] }))} />
-          <div role="tabpanel" aria-label={SECTIONS.find((s) => s.id === section)?.label} aria-busy={section !== shownSection} className="glass-card h-[26rem] overflow-y-auto overflow-x-hidden scrollbar-thin pb-8">
+          <div role="tabpanel" aria-label={SECTIONS.find((s) => s.id === section)?.label} aria-busy={section !== shownSection} className="glass-card h-[26rem] overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin pb-8">
             {section !== shownSection ? (
               <div className="p-4">
                 <SkeletonLines count={8} />

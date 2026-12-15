@@ -146,7 +146,7 @@ export function PnlCalendar({ closed, today }: { closed: Position[]; today: stri
       <div className="flex items-center justify-between gap-2 mb-4">
         <p className="text-xs text-muted-foreground uppercase tracking-widest">Daily P/L</p>
       </div>
-      <div className="overflow-x-auto scrollbar-thin pb-1">
+      <div className="overflow-x-auto overscroll-y-auto scrollbar-thin pb-1">
         <div
           role="img"
           aria-label={`Daily profit and loss in ${currency} over the last ${WEEKS} weeks`}
