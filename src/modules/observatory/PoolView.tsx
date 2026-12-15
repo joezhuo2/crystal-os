@@ -1,16 +1,18 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { Check, Image, Pencil, Sparkles, Undo2, X } from "lucide-react";
+import { Check, CheckCheck, Image, ImageOff, ListChecks, ListX, Pencil, Save, Sparkles, Undo2, X, XCircle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Markdown } from "@/components/Markdown";
-import { Button } from "@/components/ui/button";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { ThemedSelect } from "@/components/ui/field-controls";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchRawNote, saveVaultNote } from "@/hooks/useVault";
+import { cn } from "@/lib/utils";
+import { undoToast } from "@/lib/undo";
 import { writeVaultBinary } from "@/lib/vaultNative";
 import { unverifiedBadge } from "./CardSource";
+import { IconAction } from "./IconAction";
 import type { Topic } from "./model";
 import { isUnverifiedMark, type QuestionType } from "./questions";
 import { aiReadQuestion, canvasPng } from "./resources/ai";
@@ -46,6 +48,10 @@ function RegionImage({ doc, region }: { doc: PDFDocumentProxy; region: Region })
     };
   }, [doc, region]);
   return <div ref={ref} role="img" aria-label={`Source region on page ${region.page}`} className="rounded-md bg-white/90 overflow-hidden min-h-8" />;
+}
+
+function PoolAction({ off, action, className, ...props }: ComponentProps<typeof IconAction> & { off?: boolean }) {
+  return <IconAction {...props} aria-disabled={off || undefined} className={cn(off && "opacity-50", className)} action={() => (off ? false : action?.())} />;
 }
 
 interface Props { path: string; code: string; topics: Topic[]; doc: PDFDocumentProxy | null; type?: QuestionType }
@@ -87,8 +93,10 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
     setBusy(true);
     try {
       await fn();
+      return true;
     } catch (err) {
       fail(title, err);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -174,7 +182,35 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
     );
 
   const open = pool.items.filter((i) => i.state === "pool");
-  const ready = open.filter((i) => i.topic && !isUnclear(i));
+  const ready = open.filter((i) => i.topic && (isAiUnverified(i) || !isUnclear(i)));
+  const chosen = open.filter((i) => selected.has(i.id));
+  const chosenReady = chosen.filter((i) => i.topic);
+  const acceptSelected = async () => {
+    const ok = await accept(chosenReady);
+    const skipped = chosen.length - chosenReady.length;
+    if (skipped) toast.warning(`${skipped} selected ${skipped === 1 ? "question was" : "questions were"} skipped: no topic`, { description: "Pick a topic, then accept them." });
+    return ok;
+  };
+  const rejectAll = async () => {
+    const ids = new Set(open.map((i) => i.id));
+    const ok = await setState(ids, "rejected");
+    if (ok) undoToast(`Rejected ${ids.size} ${ids.size === 1 ? "question" : "questions"}`, () => void setState(ids, "pool"));
+    return ok;
+  };
+  const acceptAllHint = ready.length
+    ? `Accepts the ${ready.length} with a topic. AI, unverified ones keep their mark.`
+    : !open.length
+      ? "No questions to review"
+      : open.some((i) => !i.topic)
+        ? "Nothing to accept yet: pick a topic for the questions first"
+        : "Nothing to accept yet: confirm each Unclear question on its own";
+  const acceptSelectedHint = !selected.size
+    ? "Tick questions to accept them together"
+    : !chosenReady.length
+      ? "None of the selected have a topic yet"
+      : chosenReady.length < chosen.length
+        ? `Accepts ${chosenReady.length}; ${chosen.length - chosenReady.length} without a topic are skipped`
+        : "Accepts the selected questions";
   const toggle = (id: string) =>
     setSelected((s) => {
       const next = new Set(s);
@@ -188,12 +224,29 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
         <span>
           {open.length} to review, {pool.items.filter((i) => i.state === "accepted").length} accepted
         </span>
-        <Button size="sm" variant="outline" disabled={busy || !ready.length} onClick={() => void accept(ready)}>
-          <Check className="h-3.5 w-3.5 mr-1" /> Accept all ({ready.length})
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy || !selected.size} onClick={() => void setState(selected, "rejected").then(() => setSelected(new Set()))}>
-          <X className="h-3.5 w-3.5 mr-1" /> Reject selected ({selected.size})
-        </Button>
+        <span className="ml-auto flex gap-0.5">
+          <PoolAction icon={CheckCheck} label={`Accept all (${ready.length})`} hint={acceptAllHint} off={busy || !ready.length} action={() => accept(ready)} />
+          <PoolAction icon={ListChecks} label={`Accept selected (${selected.size})`} hint={acceptSelectedHint} off={busy || !chosenReady.length} action={acceptSelected} />
+          <PoolAction
+            icon={ListX}
+            label={`Reject selected (${selected.size})`}
+            hint={selected.size ? "Moves the selected questions to rejected" : "Tick questions to reject them together"}
+            off={busy || !selected.size}
+            action={async () => {
+              const ok = await setState(selected, "rejected");
+              if (ok) setSelected(new Set());
+              return ok;
+            }}
+          />
+          <PoolAction
+            icon={XCircle}
+            label={`Reject all (${open.length})`}
+            hint={open.length ? "Rejects every question still to review; Undo brings them back" : "No questions to review"}
+            className="hover:text-destructive"
+            off={busy || !open.length}
+            action={rejectAll}
+          />
+        </span>
       </div>
       {!pool.items.length && <p className="text-sm text-muted-foreground">No questions were found.</p>}
       <ul className="space-y-3">
@@ -220,9 +273,9 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
                   <div className="space-y-2">
                     <Textarea aria-label="Question" value={edit.text} onChange={(e) => setEditing({ ...edit, text: e.target.value })} />
                     <Textarea aria-label="Answer" value={edit.answer} onChange={(e) => setEditing({ ...edit, answer: e.target.value })} />
-                    <div className="flex gap-2">
-                      <Button size="sm" disabled={busy || !edit.text.trim()} onClick={() => void saveEdit()}>Save</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                    <div className="flex gap-0.5">
+                      <PoolAction icon={Save} label="Save edit" hint="Keeps the new wording" off={busy || !edit.text.trim()} action={saveEdit} />
+                      <PoolAction icon={X} label="Cancel edit" hint="Discards the changes" action={() => (setEditing(null), false)} />
                     </div>
                   </div>
                 ) : (
@@ -247,37 +300,31 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
                     disabled={busy}
                     onChange={(v) => void setTopic(item.id, v)}
                   />
-                  <Button size="sm" variant="ghost" onClick={() => setEditing({ id: item.id, text: item.text, answer: item.answer ?? "" })}>
-                    <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
-                  </Button>
+                  <PoolAction icon={Pencil} label={`Edit ${item.number}`} hint="Fix the question or its answer" action={() => (setEditing({ id: item.id, text: item.text, answer: item.answer ?? "" }), false)} />
                   {doc && hasRegion(item) && !unclear && (
-                    <Button size="sm" variant="ghost" aria-expanded={shown.has(item.id)} onClick={() => toggleSource(item.id)}>
-                      <Image className="h-3.5 w-3.5 mr-1" /> {shown.has(item.id) ? "Hide source" : "Show source"}
-                    </Button>
+                    <PoolAction
+                      icon={shown.has(item.id) ? ImageOff : Image}
+                      label={`${shown.has(item.id) ? "Hide" : "Show"} source for ${item.number}`}
+                      hint="The page region this was read from"
+                      aria-expanded={shown.has(item.id)}
+                      action={() => (toggleSource(item.id), false)}
+                    />
                   )}
                   {ai && aiExtract && doc && hasRegion(item) && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reread(item)}>
-                      <Sparkles className="h-3.5 w-3.5 mr-1" /> Re-read with AI
-                    </Button>
+                    <PoolAction icon={Sparkles} label={`Re-read ${item.number} with AI`} hint="Reads the page region again with the AI" off={busy} action={() => reread(item)} />
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy || !item.topic}
-                    title={item.topic ? undefined : "Pick a topic first"}
-                    onClick={() => void accept([item])}
-                  >
-                    <Check className="h-3.5 w-3.5 mr-1" /> {unclear ? "Confirm and accept" : "Accept"}
-                  </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void setState(new Set([item.id]), "rejected")}>
-                    <X className="h-3.5 w-3.5 mr-1" /> Reject
-                  </Button>
+                  <PoolAction
+                    icon={Check}
+                    label={`${unclear ? "Confirm and accept" : "Accept"} ${item.number}`}
+                    hint={item.topic ? (unclear ? "You checked it: adds it to the topic" : "Adds it to the topic") : "Pick a topic first"}
+                    off={busy || !item.topic}
+                    action={() => accept([item])}
+                  />
+                  <PoolAction icon={X} label={`Reject ${item.number}`} hint="Moves it out of the pool" off={busy} action={() => setState(new Set([item.id]), "rejected")} />
                 </div>
               ) : (
                 item.state === "rejected" && (
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void setState(new Set([item.id]), "pool")}>
-                    <Undo2 className="h-3.5 w-3.5 mr-1" /> Restore
-                  </Button>
+                  <PoolAction icon={Undo2} label={`Restore ${item.number}`} hint="Puts it back in the pool" off={busy} action={() => setState(new Set([item.id]), "pool")} />
                 )
               )}
             </li>

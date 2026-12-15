@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { toast } from "sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Topic } from "./model";
 import { createPool, parsePool, serializePool } from "./resources/pool";
 import type { ExtractedQuestion } from "./resources/questions-extract";
 
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider });
+const undoToast = vi.fn();
+vi.mock("@/lib/undo", () => ({ undoToast: (...a: unknown[]) => undoToast(...a) }));
 const files = new Map<string, { content: string; mtime: number }>();
 let clock = 1;
 const saveQuestion = vi.fn(async (..._a: unknown[]) => "q-1");
@@ -76,7 +81,7 @@ describe("PoolView", () => {
     expect(renderRegion).toHaveBeenCalledTimes(1);
     expect(within(row(1)).getByRole("button", { name: /confirm and accept/i })).toBeInTheDocument();
     expect(within(row(2)).getByText("No topic")).toBeInTheDocument();
-    expect(within(row(2)).getByRole("button", { name: /^accept$/i })).toBeDisabled();
+    expect(within(row(2)).getByRole("button", { name: /^accept 3$/i })).toHaveAttribute("aria-disabled", "true");
     expect(within(row(0)).getAllByText("sheet").length).toBeGreaterThan(0);
   });
 
@@ -106,7 +111,7 @@ describe("PoolView", () => {
     await waitFor(() => expect(screen.getAllByTestId("pool-item")).toHaveLength(3));
     fireEvent.click(within(row(1)).getByRole("button", { name: /edit/i }));
     fireEvent.change(within(row(1)).getByLabelText("Question"), { target: { value: "Fixed $x^2$" } });
-    fireEvent.click(within(row(1)).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(row(1)).getByRole("button", { name: "Save edit" }));
     await waitFor(() => expect(items()[1]!.text).toBe("Fixed $x^2$"));
     expect(items()[1]!.tags).not.toContain("needs-cleanup");
     await waitFor(() => expect(within(row(1)).queryByText("Unclear")).toBeNull());
@@ -128,7 +133,7 @@ describe("PoolView", () => {
     show();
     await waitFor(() => expect(within(row(0)).getByText("Unclear")).toBeInTheDocument());
     expect(within(row(0)).getByRole("img", { name: /source region/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /re-read with ai/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /re-read 1 with ai/i })).toBeNull();
     expect(askAi).not.toHaveBeenCalled();
   });
 
@@ -138,7 +143,7 @@ describe("PoolView", () => {
     setObservatoryAiProvider("claude");
     setObservatoryFlag("aiExtract", true);
     show();
-    fireEvent.click(await screen.findByRole("button", { name: /re-read with ai/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /re-read 1 with ai/i }));
     await waitFor(() => expect(items()[0]!.text).toContain("\\int_a^b"));
     expect(items()[0]!.tags).toContain("ai-unverified");
     expect(items()[0]!.tags).not.toContain("needs-cleanup");
@@ -160,7 +165,7 @@ describe("PoolView", () => {
     files.set(LOG, { content: "---\nstatus: pending\n---\n", mtime: ++clock });
     show();
     await waitFor(() => expect(screen.getAllByTestId("pool-item")).toHaveLength(2));
-    fireEvent.click(within(row(0)).getByRole("button", { name: /^reject$/i }));
+    fireEvent.click(within(row(0)).getByRole("button", { name: /^reject 1$/i }));
     await waitFor(() => expect(setAiOutputStatus).toHaveBeenCalledWith(LOG, "dismissed"));
     fireEvent.click(await within(row(0)).findByRole("button", { name: /restore/i }));
     await waitFor(() => expect(setAiOutputStatus).toHaveBeenCalledWith(LOG, "pending"));
@@ -170,7 +175,7 @@ describe("PoolView", () => {
   it("rejects one item or a selection, and restores", async () => {
     show();
     await waitFor(() => expect(screen.getAllByTestId("pool-item")).toHaveLength(3));
-    fireEvent.click(within(row(0)).getByRole("button", { name: /^reject$/i }));
+    fireEvent.click(within(row(0)).getByRole("button", { name: /^reject 1$/i }));
     await waitFor(() => expect(items()[0]!.state).toBe("rejected"));
     fireEvent.click(await within(row(0)).findByRole("button", { name: /restore/i }));
     await waitFor(() => expect(items()[0]!.state).toBe("pool"));
@@ -178,5 +183,47 @@ describe("PoolView", () => {
     fireEvent.click(screen.getByLabelText("Select 3"));
     fireEvent.click(screen.getByRole("button", { name: /reject selected \(2\)/i }));
     await waitFor(() => expect(items().map((i) => i.state)).toEqual(["pool", "rejected", "rejected"]));
+  });
+  it("Accept all also accepts AI, unverified items with a topic and keeps their mark", async () => {
+    const pool = createPool("question-sheet", "ps1.pdf", [q("1", "Found one", 0.9, { tags: ["ai-unverified"] }), q("2", "Garbled ( )", 0.3), q("3", "Clear")], { topicOf: () => "limits" });
+    files.set(path, { content: serializePool({ ...pool, source }), mtime: ++clock });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /accept all \(2\)/i }));
+    await waitFor(() => expect(items().map((i) => i.state)).toEqual(["accepted", "pool", "accepted"]));
+    expect(saveQuestion.mock.calls[0]![3]).toMatchObject({ unverified: true });
+    expect(saveQuestion.mock.calls[1]![3]).not.toHaveProperty("unverified");
+    expect(items()[0]!.tags).toContain("ai-unverified");
+  });
+
+  it("explains in the Accept all tooltip that topics are missing", async () => {
+    const pool = createPool("question-sheet", "ps1.pdf", [q("1", "No topic")], { topicOf: () => null });
+    files.set(path, { content: serializePool({ ...pool, source }), mtime: ++clock });
+    show();
+    const all = await screen.findByRole("button", { name: /accept all \(0\)/i });
+    expect(all).toHaveAttribute("aria-disabled", "true");
+    fireEvent.focus(all);
+    expect((await screen.findAllByText(/pick a topic for the questions first/i)).length).toBeGreaterThan(0);
+    fireEvent.click(all);
+    expect(saveQuestion).not.toHaveBeenCalled();
+  });
+
+  it("Accept selected accepts the ones with a topic and reports the skipped", async () => {
+    show();
+    await waitFor(() => expect(screen.getAllByTestId("pool-item")).toHaveLength(3));
+    fireEvent.click(screen.getByLabelText("Select 2"));
+    fireEvent.click(screen.getByLabelText("Select 3"));
+    fireEvent.click(screen.getByRole("button", { name: /accept selected \(2\)/i }));
+    await waitFor(() => expect(items().map((i) => i.state)).toEqual(["pool", "accepted", "pool"]));
+    expect(saveQuestion).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.warning).mock.calls[0]![0]).toMatch(/1 selected question was skipped: no topic/);
+  });
+
+  it("Reject all rejects every open item and Undo puts them back", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /reject all \(3\)/i }));
+    await waitFor(() => expect(items().map((i) => i.state)).toEqual(["rejected", "rejected", "rejected"]));
+    expect(undoToast).toHaveBeenCalledWith("Rejected 3 questions", expect.any(Function));
+    undoToast.mock.calls[0]![1]();
+    await waitFor(() => expect(items().map((i) => i.state)).toEqual(["pool", "pool", "pool"]));
   });
 });
