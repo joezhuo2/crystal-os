@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/lib/localDb";
-import { useAppLoading, useFinancialCategories, useTaskCategories, useTasks, useTransactions } from "@/contexts/AppContext";
+import { useAppLoading, useFinancialCategories, useTaskCategories, useTasks } from "@/contexts/AppContext";
+import { useBaseTransactions } from "@/lib/fx";
 import { budgetLines } from "@/lib/finance";
 import { useHabitsData } from "@/hooks/useHabits";
 import { useVaultNotes } from "@/hooks/useVault";
@@ -144,7 +145,7 @@ export interface OrbitReviewResult {
  */
 export function useOrbitReview(period: ReviewPeriod, enabled = true): OrbitReviewResult {
   const tasks = useTasks();
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const categories = useTaskCategories();
   const financialCategories = useFinancialCategories();
   const appLoading = useAppLoading();
@@ -209,7 +210,7 @@ export function useOrbitReady(now: Date = new Date()): { unseen: ReviewKind[] } 
 /** This week so far, for the Home card's one-line teaser. */
 export function useOrbitTeaser(now: Date) {
   const tasks = useTasks();
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const week = periodContaining("weekly", toLocalDateStr(now));
   const history = useHistory(week.start, week.end);
   if (!history.data && !history.error) return null;

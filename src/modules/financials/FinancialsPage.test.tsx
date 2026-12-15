@@ -16,8 +16,10 @@ const transactions: Transaction[] = [
   tx({ id: "t2", name: "Old rent", date: "2026-01-05" }),
   tx({ id: "t3", name: "Groceries", date: "2026-06-12" }),
   tx({ id: "t4", name: "Hydro", date: "2026-06-01", sourceId: "mail:1" }),
+  tx({ id: "t5", name: "Netflix", date: "2026-06-11", currency: "USD" }),
 ];
 
+const updateTransaction = vi.fn();
 const deleteTransaction = vi.fn();
 const addTransaction = vi.fn();
 const skip = vi.fn();
@@ -25,7 +27,11 @@ const skip = vi.fn();
 vi.mock("@/contexts/AppContext", () => ({
   useTransactions: (select?: (t: Transaction[]) => unknown) => (select ? select(transactions) : transactions),
   useFinancialCategories: () => categories,
-  useAppActions: () => ({ addTransaction, updateTransaction: vi.fn(), deleteTransaction }),
+  useAppActions: () => ({ addTransaction, updateTransaction, deleteTransaction }),
+}));
+vi.mock("@/lib/fx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/fx")>()),
+  useUsdCad: () => 1.4,
 }));
 
 const categories = [{ id: "c1", name: "Food", color: "red", budget: null }];
@@ -90,6 +96,25 @@ describe("FinancialsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete Hydro" }));
     expect(deleteTransaction).toHaveBeenCalledWith("t4");
     expect(skip).toHaveBeenCalledWith("mail:1");
+  });
+
+  it("filters the page by currency with the All / USD / CAD bar", () => {
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
+    fireEvent.click(screen.getByRole("radio", { name: "USD" }));
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+    expect(screen.queryByText("Groceries")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "CAD" }));
+    expect(screen.queryByText("Netflix")).not.toBeInTheDocument();
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
+  });
+
+  it("shows a USD transaction's CAD amount and flips its currency from the badge", () => {
+    render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
+    expect(screen.getByText("≈ $14.00 CAD")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Switch Netflix to CAD" }));
+    expect(updateTransaction).toHaveBeenCalledWith("t5", { currency: "CAD" });
+    fireEvent.click(screen.getByRole("button", { name: "Switch Groceries to USD" }));
+    expect(updateTransaction).toHaveBeenCalledWith("t3", { currency: "USD" });
   });
 
   it("keeps the drawer submit disabled for a zero or negative amount", () => {

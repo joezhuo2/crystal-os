@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { ExternalLink, Pencil, Trash2 } from "lucide-react";
-import { useAppActions, useFinancialCategories, useTransactions } from "@/contexts/AppContext";
+import { useAppActions, useFinancialCategories } from "@/contexts/AppContext";
+import { useBaseTransactions } from "@/lib/fx";
 import { useFinance, useFinanceActions } from "@/hooks/useFinance";
 import { Button } from "@/components/ui/button";
 import { DateField, ThemedSelect } from "@/components/ui/field-controls";
@@ -47,7 +48,7 @@ function Meter({ label, value, max, color }: { label: string; value: number; max
 }
 
 export function BudgetsCard() {
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const categories = useFinancialCategories();
   const lines = useMemo(() => budgetLines(transactions, categories, toLocalDateStr().slice(0, 7)), [transactions, categories]);
 
@@ -72,7 +73,7 @@ export function BudgetsCard() {
 
 export function UpcomingCard({ onManage }: { onManage: () => void }) {
   const { recurring, rules, accounts } = useFinance();
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const { addTransaction } = useAppActions();
   const { skip } = useFinanceActions();
   const mailItems = useMailItems();
@@ -184,7 +185,7 @@ const BLANK_ACCOUNT = { id: "", name: "", opening: "", card: false, dueDay: "" }
 
 export function AccountsCard() {
   const { accounts } = useFinance();
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const { save, remove } = useFinanceActions();
   const { reloadData } = useAppActions();
   const [form, setForm] = useState(BLANK_ACCOUNT);
@@ -304,7 +305,7 @@ const BLANK_GOAL = { id: "", name: "", target: "", deadline: "", accountId: "", 
 
 export function GoalsCard() {
   const { goals, accounts } = useFinance();
-  const transactions = useTransactions();
+  const transactions = useBaseTransactions();
   const { save, remove } = useFinanceActions();
   const accountOptions = useAccountOptions("Track by hand");
   const [form, setForm] = useState(BLANK_GOAL);

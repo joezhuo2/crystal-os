@@ -78,6 +78,7 @@ export type Transaction = {
   toAccountId?: string | null;
   sourceId?: string | null;
   receiptPath?: string | null;
+  currency?: "USD" | "CAD" | null;
 };
 
 export type FinancialCategory = {
@@ -339,6 +340,7 @@ function mapTransactionFromDb(row: TransactionRow): Transaction {
     toAccountId: row.to_account_id ?? null,
     sourceId: row.source_id ?? null,
     receiptPath: row.receipt_path ?? null,
+    currency: row.currency ?? null,
   };
 }
 
@@ -353,6 +355,7 @@ function mapTransactionToDb(tx: Omit<Transaction, "id">) {
     to_account_id: tx.toAccountId ?? null,
     source_id: tx.sourceId ?? null,
     receipt_path: tx.receiptPath ?? null,
+    currency: tx.currency ?? null,
   };
 }
 
@@ -973,6 +976,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (updates.accountId !== undefined) dbUpdates.account_id = updates.accountId;
     if (updates.toAccountId !== undefined) dbUpdates.to_account_id = updates.toAccountId;
     if (updates.receiptPath !== undefined) dbUpdates.receipt_path = updates.receiptPath;
+    if (updates.currency !== undefined) dbUpdates.currency = updates.currency;
 
     const saved = await saveWrite(
       { op: "update", table: "transactions", id, row: dbUpdates },

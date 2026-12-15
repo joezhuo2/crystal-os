@@ -5,6 +5,7 @@ import { useNow } from "@/hooks/useOrbitReview";
 import { useFinanceActions, useFinanceQuery } from "@/hooks/useFinance";
 import { budgetAlerts, budgetLines, cardAlerts, dueOccurrences, recurringSourceId } from "@/lib/finance";
 import { billAlerts, mailPurchases, mailTransfers, upcomingBills } from "@/lib/mailPurchases";
+import { inBase, useUsdCad } from "@/lib/fx";
 import { deliver } from "@/lib/notifications";
 import { isQuiet, useNotifySettings } from "@/lib/notifySettings";
 import { addDays, toLocalDateStr } from "@/lib/utils";
@@ -16,6 +17,7 @@ export default function VaultAutomation() {
   const loading = useAppLoading();
   const transactions = useTransactions();
   const categories = useFinancialCategories();
+  const rate = useUsdCad();
   const { addTransaction } = useAppActions();
   const finance = useFinanceQuery().data;
   const { save } = useFinanceActions();
@@ -57,7 +59,7 @@ export default function VaultAutomation() {
     const incoming = transfers ?? [];
     if (mailPurchases(items, known).length + mailTransfers(incoming, known).length === 0) return;
     importing.current = true;
-    importMailTransactions({ items, transfers: incoming, known, rules: finance.rules, history: transactions, addTransaction })
+    importMailTransactions({ items, transfers: incoming, known, rules: finance.rules, history: transactions, categories, addTransaction })
       .then((names) => {
         if (names.length === 0) return;
         const shown = names.slice(0, 3).join(", ");
@@ -67,19 +69,19 @@ export default function VaultAutomation() {
       .finally(() => {
         importing.current = false;
       });
-  }, [loading, finance, items, transfers, known, transactions, addTransaction]);
+  }, [loading, finance, items, transfers, known, transactions, categories, addTransaction]);
 
   useEffect(() => {
     if (isQuiet(settings, now)) return;
     const today = toLocalDateStr(now);
     if (settings.budgetAlerts && !loading) {
       const month = today.slice(0, 7);
-      deliver(budgetAlerts(budgetLines(transactions, categories, month), month));
+      deliver(budgetAlerts(budgetLines(inBase(transactions, rate), categories, month), month));
     }
     if (settings.billReminders && items && finance && !loading) deliver(billAlerts(upcomingBills(items, known), today, addDays(today, 1)));
     const cards = settings.billReminders && finance && !loading ? cardAlerts(finance.accounts, today) : [];
     if (cards.length > 0) deliver(cards);
-  }, [now, settings, loading, finance, transactions, categories, items, known]);
+  }, [now, settings, loading, finance, transactions, categories, items, known, rate]);
 
   return null;
 }
