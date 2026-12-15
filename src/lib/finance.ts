@@ -45,6 +45,9 @@ export interface Account {
   name: string;
   openingBalance: number;
   dueDay?: number | null;
+  plaidId?: string | null;
+  plaidItem?: string | null;
+  plaidName?: string | null;
 }
 
 export interface SavingsGoal {

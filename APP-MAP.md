@@ -186,14 +186,15 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 |---|---|---|---|
 | Page layout | Header and sections | `src/modules/financials/FinancialsPage.tsx` | `FinancialsPage`, `SummaryTiles` |
 | Header buttons | Icon-only Categories, Rules, Recurring, Import CSV, Sync (themed tooltips, press animation); Quick Add stays text | `src/modules/financials/FinancialsPage.tsx`, `src/components/ui/icon-button.tsx` | `IconButton`, `CategoryManagerButton iconOnly` |
-| Mail sync | Sync scans 365 days of Gmail for card alerts and e-Transfers | `src/modules/financials/useMailSync.ts`, `src/modules/financials/mailImport.ts` | `useMailSync`, `importMailTransactions` |
+| Sync | Scans 365 days of Gmail for card alerts and e-Transfers, then fetches connected banks | `src/modules/financials/useMailSync.ts`, `src/modules/financials/mailImport.ts`, `src/hooks/useBanks.ts` | `useMailSync`, `importMailTransactions`, `useBankSync` |
+| Connected banks | Bottom of the Accounts card: connect, sign in again, disconnect (Plaid); synced accounts have no delete button | `src/modules/financials/BankLinks.tsx`, `src/hooks/useBanks.ts`, `src/modules/financials/bankImport.ts`, `src/lib/bank.ts` | `BankLinks`, `useConnectBank`, `importBank`, `planBankImport` |
 | Charts | Cash flow, donut, savings | `src/modules/financials/FinancialsPage.tsx` | `CashFlowChart`, `CategoryDonut`, `SavingsTrend` |
 | Chart primitives | Axes, tooltip | `src/modules/financials/FinanceCharts.tsx` | `LineAreaChart`, `DonutChart`, `ChartFrame` |
 | Currency bar | All / USD / CAD pills beside Period, shown once a USD transaction exists; scopes the summary tiles, charts and list (All converts USD to CAD) | `src/modules/financials/FinancialsPage.tsx`, `src/components/ui/pill-tabs.tsx`, `src/lib/fx.ts` | `FinancialsPage`, `PillTabs`, `inView`, `useUsdCad` |
 | Transactions | Table and add/edit drawer (USD/CAD select); each row's currency badge flips USD/CAD, USD rows show the CAD amount muted | `src/modules/financials/FinancialsPage.tsx` | `TransactionList`, `TransactionDrawer` |
 | Panels | Budgets, bills, accounts, goals (always CAD, USD converted) | `src/modules/financials/VaultPanels.tsx` | `BudgetsCard`, `UpcomingCard`, `AccountsCard`, `GoalsCard` |
 | Dialogs | Recurring, rules, CSV, receipt | `src/modules/financials/VaultDialogs.tsx` | `RecurringDialog`, `RulesDialog`, `CsvImportDialog`, `ReceiptDialog` |
-| Auto-run | Invisible; imports mail purchases and e-Transfers | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
+| Auto-run | Invisible; imports mail purchases and e-Transfers, and syncs banks every 6 hours | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
 
 ## 8. The Ledger (trades)
 
@@ -428,4 +429,4 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Portal embedded webviews | `src-tauri/src/portal.rs` |
 | Terminal PTY | `src-tauri/src/terminal.rs` |
 | Main window chrome | `src-tauri/src/window.rs` |
-| Mail, calendar, trades, AI, Obsidian data endpoints | `server/mail/`, `server/calendar/`, `server/trades/`, `server/ai/`, `server/obsidian/` |
+| Mail, calendar, bank, trades, AI, Obsidian data endpoints | `server/mail/`, `server/calendar/`, `server/plaid/`, `server/trades/`, `server/ai/`, `server/obsidian/` |

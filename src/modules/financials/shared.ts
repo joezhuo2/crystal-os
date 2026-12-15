@@ -34,7 +34,7 @@ export const useMailItems = () => useDigestData()?.items;
 
 export const useMailTransfers = () => useDigestData()?.transfers;
 
-const sourceIds = (transactions: { sourceId?: string | null }[]) => transactions.flatMap((t) => (t.sourceId ? [t.sourceId] : []));
+const sourceIds = (transactions: { sourceId?: string | null; linkedId?: string | null }[]) => transactions.flatMap((t) => [t.sourceId, t.linkedId].filter((id) => !!id) as string[]);
 
 export function useKnownSources(): ReadonlySet<string> {
   const logged = useTransactions(sourceIds);

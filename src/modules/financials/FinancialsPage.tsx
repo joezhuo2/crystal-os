@@ -30,7 +30,8 @@ import { AccountsCard, BudgetsCard, GoalsCard, UpcomingCard } from "./VaultPanel
 import { CsvImportDialog, ReceiptDialog, RecurringDialog, RulesDialog } from "./VaultDialogs";
 import { CARD_TITLE, FIELD, ICON_BUTTON, useAccountOptions, useCategoryOptions } from "./shared";
 import { useMailSync } from "./useMailSync";
-import { isMailSource, learnedRule } from "./mailImport";
+import { useBankStatus, useBankSync } from "@/hooks/useBanks";
+import { isImported, learnedRule } from "./mailImport";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -356,7 +357,9 @@ function TransactionList({ start, period, view }: { start: string | null; period
   const accountName = (id?: string | null) => accounts.find((a) => a.id === id)?.name;
 
   const remove = async (tx: Transaction) => {
-    if (isMailSource(tx.sourceId) && !(await skip(tx.sourceId!))) return;
+    for (const id of [tx.sourceId, tx.linkedId]) {
+      if (isImported(id) && !(await skip(id!))) return;
+    }
     deleteTransaction(tx.id);
   };
 
@@ -448,7 +451,7 @@ function TransactionList({ start, period, view }: { start: string | null; period
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              {isMailSource(deleting?.sourceId) ? "Mail sync will not add this email again." : "This removes the transaction from The Vault."}
+              {isImported(deleting?.sourceId) || isImported(deleting?.linkedId) ? "Sync will not add it again." : "This removes the transaction from The Vault."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -471,6 +474,13 @@ export default function FinancialsPage() {
   const start = periodStart(period, today);
   const close = () => setDialog(null);
   const scan = useMailSync();
+  const banks = useBankStatus().data?.banks.length ?? 0;
+  const bankSync = useBankSync();
+  const syncing = scan.isPending || bankSync.isPending;
+  const sync = () => {
+    scan.mutate();
+    if (banks > 0) bankSync.mutate();
+  };
   const [picked, setView] = useState<CurrencyView>("ALL");
   const hasUsd = useTransactions(anyUsd);
   const view = hasUsd ? picked : "ALL";
@@ -507,7 +517,7 @@ export default function FinancialsPage() {
           <IconButton icon={Wand2} label="Rules" onClick={() => setDialog("rules")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={Repeat} label="Recurring" onClick={() => setDialog("recurring")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={FileSpreadsheet} label="Import CSV" onClick={() => setDialog("csv")} className={GLASS_ICON_BUTTON} />
-          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases, e-Transfers, withdrawals and PayPal payouts" spinning={scan.isPending} disabled={scan.isPending} onClick={() => scan.mutate()} className={GLASS_ICON_BUTTON} />
+          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases, e-Transfers, withdrawals and PayPal payouts, and fetch your connected banks" spinning={syncing} disabled={syncing} onClick={sync} className={GLASS_ICON_BUTTON} />
           <GlassTip label="Quick Add" hint="Log a transaction by hand">
             <button onClick={() => setShowTransactionForm(true)} className={`${GLASS_BUTTON} [&>svg]:transition-transform [&>svg]:duration-150 motion-safe:active:scale-95 motion-safe:active:[&>svg]:scale-75 motion-safe:active:[&>svg]:-rotate-12`}>
               <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Quick Add

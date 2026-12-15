@@ -1,5 +1,7 @@
 import type { FinancialCategory, Transaction } from "@/contexts/AppContext";
 import { askAi, parseJsonReply } from "@/lib/ai";
+import { findTwin, isBankId } from "@/lib/bank";
+import { camelRow } from "@/hooks/useFinance";
 import { categorise } from "@/lib/finance";
 import type { CategoryRule } from "@/lib/finance";
 import { db } from "@/lib/localDb";
@@ -7,15 +9,36 @@ import type { MailItem, MailTransfer } from "@/lib/mail";
 import { mailPurchases, mailTransfers } from "@/lib/mailPurchases";
 import { vaultAi } from "@/lib/vaultSettings";
 
+let turn: Promise<unknown> = Promise.resolve();
+
+export function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const mine = turn.then(run);
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
 export async function inDatabase(sourceId: string) {
   const { data, error } = await db.from("transactions").select("id").eq("source_id", sourceId);
   return !!error || (data?.length ?? 0) > 0;
 }
 
+const AI_BATCH = 60;
+const AI_MAX = 300;
+
 export async function aiCategories(names: string[], categories: Pick<FinancialCategory, "id" | "name">[]): Promise<Map<string, string>> {
   const ai = vaultAi();
-  const unique = [...new Set(names)].slice(0, 60);
-  if (!ai || unique.length === 0 || categories.length === 0) return new Map();
+  const all = [...new Set(names)].slice(0, AI_MAX);
+  const picked = new Map<string, string>();
+  if (!ai || categories.length === 0) return picked;
+  for (let i = 0; i < all.length; i += AI_BATCH) {
+    const batch = await askCategories(ai, all.slice(i, i + AI_BATCH), categories);
+    if (!batch) break;
+    for (const [name, id] of batch) picked.set(name, id);
+  }
+  return picked;
+}
+
+async function askCategories(ai: NonNullable<ReturnType<typeof vaultAi>>, unique: string[], categories: Pick<FinancialCategory, "id" | "name">[]): Promise<Map<string, string> | null> {
   try {
     const reply = await askAi({
       provider: ai.provider,
@@ -29,7 +52,7 @@ export async function aiCategories(names: string[], categories: Pick<FinancialCa
     return new Map(unique.flatMap((n) => (typeof picked?.[n] === "string" && ids.has(picked[n] as string) ? [[n, picked[n] as string]] : [])));
   } catch (err) {
     console.warn("[crystal-os] AI categories failed:", err);
-    return new Map();
+    return null;
   }
 }
 
@@ -41,12 +64,30 @@ interface ImportContext {
   history: Transaction[];
   categories: Pick<FinancialCategory, "id" | "name">[];
   addTransaction: (tx: Omit<Transaction, "id">) => Promise<void>;
+  updateTransaction: (id: string, updates: Partial<Transaction>) => void | Promise<void>;
 }
 
-export async function importMailTransactions({ items, transfers, known, rules, history, categories, addTransaction }: ImportContext): Promise<string[]> {
+async function loggedTransactions(): Promise<Transaction[]> {
+  const { data, error } = await db.from("transactions").select("*");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => camelRow(r) as Transaction);
+}
+
+export const importMailTransactions = (context: ImportContext): Promise<string[]> => inTurn(() => importMail(context));
+
+async function importMail({ items, transfers, known, rules, history, categories, addTransaction, updateTransaction }: ImportContext): Promise<string[]> {
   const entries = [];
+  const logged = await loggedTransactions();
+  const taken = new Set(logged.flatMap((t) => [t.sourceId, t.linkedId]));
   for (const e of [...mailPurchases(items, known).map((p) => ({ ...p, type: "expense" as const, currency: undefined })), ...mailTransfers(transfers, known)]) {
-    if (!(await inDatabase(e.sourceId))) entries.push({ ...e, categoryId: categorise(e.name, rules, history) });
+    if (taken.has(e.sourceId)) continue;
+    const twin = findTwin(logged, e, (t) => isBankId(t.sourceId) && !t.linkedId && (t.type === "transfer" || t.type === e.type));
+    if (twin) {
+      twin.linkedId = e.sourceId;
+      await updateTransaction(twin.id, { linkedId: e.sourceId });
+      continue;
+    }
+    entries.push({ ...e, categoryId: categorise(e.name, rules, history) });
   }
   const guessed = await aiCategories(entries.filter((e) => !e.categoryId).map((e) => e.name), categories);
   for (const e of entries) {
@@ -55,11 +96,11 @@ export async function importMailTransactions({ items, transfers, known, rules, h
   return entries.map((e) => e.name);
 }
 
-export const isMailSource = (sourceId?: string | null) => !!sourceId && (sourceId.startsWith("mail:") || sourceId.startsWith("order:"));
+export const isImported = (sourceId?: string | null) => !!sourceId && (sourceId.startsWith("mail:") || sourceId.startsWith("order:") || isBankId(sourceId));
 
 export function learnedRule(tx: Pick<Transaction, "name" | "categoryId" | "sourceId">, categoryId: string, rules: CategoryRule[]): Omit<CategoryRule, "id"> & { id?: string } | null {
   const keyword = tx.name.trim();
-  if (!isMailSource(tx.sourceId) || !categoryId || categoryId === tx.categoryId || !keyword) return null;
+  if (!isImported(tx.sourceId) || !categoryId || categoryId === tx.categoryId || !keyword) return null;
   const same = rules.find((r) => r.keyword.trim().toLowerCase() === keyword.toLowerCase());
   if (same?.categoryId === categoryId) return null;
   return same ? { id: same.id, keyword: same.keyword, categoryId } : { keyword, categoryId };

@@ -19,11 +19,14 @@ import {
   monthlyCost,
   netWorth,
   netWorthTrend,
+  type Account,
 } from "@/lib/finance";
 import { dueLabel } from "@/lib/mail";
 import { upcomingBills } from "@/lib/mailPurchases";
 import { openExternal } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
+import { useBankStatus } from "@/hooks/useBanks";
+import { BankLinks } from "./BankLinks";
 import { ChartFrame, LineAreaChart, type Series } from "./FinanceCharts";
 import { CARD_TITLE, FIELD, ICON_BUTTON, useAccountOptions, useKnownSources, useMailItems } from "./shared";
 
@@ -188,6 +191,8 @@ export function AccountsCard() {
   const transactions = useBaseTransactions();
   const { save, remove } = useFinanceActions();
   const { reloadData } = useAppActions();
+  const banks = useBankStatus().data?.banks;
+  const synced = (a: Account) => !!a.plaidItem && (banks ?? []).some((b) => b.id === a.plaidItem);
   const [form, setForm] = useState(BLANK_ACCOUNT);
   const today = toLocalDateStr();
   const balances = useMemo(() => accountBalances(accounts, transactions), [accounts, transactions]);
@@ -244,9 +249,11 @@ export function AccountsCard() {
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
-            <button type="button" aria-label={`Delete ${a.name}`} className={ICON_BUTTON} onClick={() => void remove("accounts", a.id).then(reloadData)}>
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            {!synced(a) && (
+              <button type="button" aria-label={`Delete ${a.name}`} className={ICON_BUTTON} onClick={() => void remove("accounts", a.id).then(reloadData)}>
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -297,6 +304,7 @@ export function AccountsCard() {
       <p className="text-[11px] text-muted-foreground">
         Transactions without an account do not change any balance. Move money between accounts with a Transfer.
       </p>
+      <BankLinks />
     </div>
   );
 }

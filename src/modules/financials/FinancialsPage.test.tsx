@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Transaction } from "@/contexts/AppContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -15,7 +15,7 @@ const transactions: Transaction[] = [
   tx({ id: "t1", name: "Coffee beans", categoryId: "gone" }),
   tx({ id: "t2", name: "Old rent", date: "2026-01-05" }),
   tx({ id: "t3", name: "Groceries", date: "2026-06-12" }),
-  tx({ id: "t4", name: "Hydro", date: "2026-06-01", sourceId: "mail:1" }),
+  tx({ id: "t4", name: "Hydro", date: "2026-06-01", sourceId: "mail:1", linkedId: "plaid:p1" }),
   tx({ id: "t5", name: "Netflix", date: "2026-06-11", currency: "USD" }),
 ];
 
@@ -60,6 +60,10 @@ vi.mock("./VaultDialogs", () => ({
 }));
 vi.mock("@/components/ItemNoteLink", () => ({ ItemNoteLink: () => null }));
 vi.mock("@/components/views/CategoryManager", () => ({ CategoryManagerButton: () => null }));
+vi.mock("@/hooks/useBanks", () => ({
+  useBankStatus: () => ({ data: undefined }),
+  useBankSync: () => ({ isPending: false, mutate: vi.fn() }),
+}));
 vi.mock("./useMailSync", () => ({ useMailSync: () => ({ isPending: false, mutate: vi.fn() }) }));
 
 import FinancialsPage, { TransactionDrawer } from "./FinancialsPage";
@@ -91,11 +95,14 @@ describe("FinancialsPage", () => {
     expect(screen.queryByText("Coffee beans")).not.toBeInTheDocument();
   });
 
-  it("deleting an emailed transaction also skips the email", () => {
+  it("deletes an imported transaction only after a confirm, and skips every id it was synced under", async () => {
+    skip.mockResolvedValue(true);
     render(<TooltipProvider><FinancialsPage /></TooltipProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Delete Hydro" }));
-    expect(deleteTransaction).toHaveBeenCalledWith("t4");
-    expect(skip).toHaveBeenCalledWith("mail:1");
+    expect(deleteTransaction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteTransaction).toHaveBeenCalledWith("t4"));
+    expect(skip.mock.calls.flat()).toEqual(["mail:1", "plaid:p1"]);
   });
 
   it("filters the page by currency with the All / USD / CAD bar", () => {

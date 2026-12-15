@@ -7,7 +7,7 @@ import { importMailTransactions } from "./mailImport";
 import { useKnownSources } from "./shared";
 
 export function useMailSync() {
-  const { addTransaction } = useAppActions();
+  const { addTransaction, updateTransaction } = useAppActions();
   const history = useTransactions();
   const categories = useFinancialCategories();
   const known = useKnownSources();
@@ -15,7 +15,7 @@ export function useMailSync() {
   return useMutation({
     mutationFn: async () => {
       const scan = await scanMailTransactions();
-      const names = await importMailTransactions({ items: scan.items, transfers: scan.transfers, known, rules, history, categories, addTransaction });
+      const names = await importMailTransactions({ items: scan.items, transfers: scan.transfers, known, rules, history, categories, addTransaction, updateTransaction });
       return { names, errors: scan.errors };
     },
     onSuccess: ({ names, errors }) => {

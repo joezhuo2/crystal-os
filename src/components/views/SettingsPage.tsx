@@ -612,10 +612,10 @@ function SetupKeysRow() {
       title="Local API keys"
       description={
         !status
-          ? "Google keys for the calendar and mail."
+          ? "Google keys for the calendar and mail, Plaid keys for bank sync."
           : missing.length
-            ? `Missing: ${missing.join(", ")}. The calendar and mail need them.`
-            : "Google keys are saved on this device."
+            ? `Missing: ${missing.join(", ")}. The calendar and mail need the Google keys; bank sync needs the Plaid keys.`
+            : "Google and Plaid keys are saved on this device."
       }
     >
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -1385,7 +1385,7 @@ export default function SettingsPage() {
 
         {has("financials") && (
           <Section id="financials" icon={Wallet} title="The Vault">
-            <Row title="AI categories" description="Picks a category for mail imports that your rules and past transactions don't match. Only the transaction names and your category names are sent to this provider. None turns it off. Default None.">
+            <Row title="AI categories" description="Picks a category for mail and bank imports that your rules and past transactions don't match. Only the transaction names and your category names are sent to this provider. None turns it off. Default None.">
               <AiProviderSelect value={vault.aiProvider} onChange={vaultSettings.setAiProvider} label="Vault AI provider" />
             </Row>
             <Row title="AI model" description="Blank uses the provider's default model from the AI section.">

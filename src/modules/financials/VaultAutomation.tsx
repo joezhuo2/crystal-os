@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useAppActions, useAppLoading, useFinancialCategories, useTransactions } from "@/contexts/AppContext";
 import { useNow } from "@/hooks/useOrbitReview";
+import { useBankAutoSync } from "@/hooks/useBanks";
 import { useFinanceActions, useFinanceQuery } from "@/hooks/useFinance";
 import { budgetAlerts, budgetLines, cardAlerts, dueOccurrences, recurringSourceId } from "@/lib/finance";
 import { billAlerts, mailPurchases, mailTransfers, upcomingBills } from "@/lib/mailPurchases";
@@ -18,7 +19,7 @@ export default function VaultAutomation() {
   const transactions = useTransactions();
   const categories = useFinancialCategories();
   const rate = useUsdCad();
-  const { addTransaction } = useAppActions();
+  const { addTransaction, updateTransaction } = useAppActions();
   const finance = useFinanceQuery().data;
   const { save } = useFinanceActions();
   const items = useMailItems();
@@ -27,6 +28,7 @@ export default function VaultAutomation() {
   const settings = useNotifySettings();
   const logging = useRef(false);
   const importing = useRef(false);
+  useBankAutoSync(!loading);
 
   useEffect(() => {
     if (loading || !finance || logging.current) return;
@@ -59,7 +61,7 @@ export default function VaultAutomation() {
     const incoming = transfers ?? [];
     if (mailPurchases(items, known).length + mailTransfers(incoming, known).length === 0) return;
     importing.current = true;
-    importMailTransactions({ items, transfers: incoming, known, rules: finance.rules, history: transactions, categories, addTransaction })
+    importMailTransactions({ items, transfers: incoming, known, rules: finance.rules, history: transactions, categories, addTransaction, updateTransaction })
       .then((names) => {
         if (names.length === 0) return;
         const shown = names.slice(0, 3).join(", ");
@@ -69,7 +71,7 @@ export default function VaultAutomation() {
       .finally(() => {
         importing.current = false;
       });
-  }, [loading, finance, items, transfers, known, transactions, categories, addTransaction]);
+  }, [loading, finance, items, transfers, known, transactions, categories, addTransaction, updateTransaction]);
 
   useEffect(() => {
     if (isQuiet(settings, now)) return;
