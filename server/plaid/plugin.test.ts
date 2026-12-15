@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPlaidMiddleware } from "./plugin";
-import { windowsCipher } from "./secret";
+import { windowsCipher } from "./cipher";
 
 const realFetch = globalThis.fetch;
 const cipher = { encrypt: async (s: string) => `sealed(${Buffer.from(s).toString("hex")})`, decrypt: async (s: string) => Buffer.from(s.slice(7, -1), "hex").toString() };

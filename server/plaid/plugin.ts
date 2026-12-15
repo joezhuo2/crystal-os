@@ -3,7 +3,7 @@ import type { RequireUser } from "../auth/requireUser";
 import { CalendarError } from "../calendar/errors";
 import { readJsonBody, sendJson } from "../calendar/plugin";
 import { PlaidError } from "./errors";
-import { windowsCipher, type Cipher } from "./secret";
+import { windowsCipher, type Cipher } from "./cipher";
 import { createPlaidStore, type StoredItem } from "./store";
 
 const ROUTE_PREFIX = "/api/plaid";

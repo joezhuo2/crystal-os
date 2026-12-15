@@ -1,7 +1,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PlaidError } from "./errors";
-import type { Cipher } from "./secret";
+import type { Cipher } from "./cipher";
 
 const FILE = "plaid-items.json";
 
