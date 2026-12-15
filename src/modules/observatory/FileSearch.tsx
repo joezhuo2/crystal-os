@@ -53,7 +53,7 @@ export function FileSearch({ codes, label }: { codes: string[]; label: string })
   const open = (h: Hit) => appUi.setObservatoryTarget({ code: h.r.code, tab: "Resources", resource: h.r.pdf, page: h.page });
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 p-1">
       <div className="flex items-center gap-1">
         <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -82,6 +82,7 @@ export function FileSearch({ codes, label }: { codes: string[]; label: string })
                   <button type="button" onClick={() => open(h)} className="w-full rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 truncate">{h.r.title || h.r.name}</span>
+                      {(h.r.title || h.r.name) !== h.r.name && <span className="min-w-0 truncate text-xs text-muted-foreground">{h.r.name}</span>}
                       {codes.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{h.r.code}</span>}
                       {h.page && <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">p. {h.page}</span>}
                     </span>

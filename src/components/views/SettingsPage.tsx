@@ -11,6 +11,7 @@ import ObservatoryFolderInput, {
   ObservatoryAiProvider,
   ObservatoryAiThresholdSlider,
   ObservatoryDailyGoalInput,
+  ObservatoryChatCapInput,
   ObservatoryDeepSkyFolders,
   ObservatoryFlagSwitch,
   ObservatoryIdleInput,
@@ -1466,6 +1467,9 @@ export default function SettingsPage() {
             </Row>
             <Row title="Deep Sky: suggest from my projects" description="Suggest things to learn from the projects in the folders below. Needs a provider. Default off.">
               <ObservatoryFlagSwitch flag="deepSkyProjects" label="Deep Sky: suggest from my projects" needsAi />
+            </Row>
+            <Row title="Saved AI chats" description="How many reader chats are kept and reopened with their PDF, counted across every course. The oldest go first, sooner if their images are large. Default 5.">
+              <ObservatoryChatCapInput />
             </Row>
             <Row title="Deep Sky project folders" description="Vault folders to look at, separated by commas.">
               <ObservatoryDeepSkyFolders />

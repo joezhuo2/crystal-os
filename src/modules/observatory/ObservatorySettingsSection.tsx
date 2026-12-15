@@ -9,6 +9,7 @@ import {
   setObservatoryAiModel,
   setObservatoryAiProvider,
   setObservatoryAiThreshold,
+  setObservatoryChatCap,
   setObservatoryDeepSkyFolders,
   setObservatoryDailyGoal,
   setObservatoryFlag,
@@ -163,6 +164,11 @@ export function ObservatoryDeepSkyFolders() {
       disabled={aiProvider === "none"}
     />
   );
+}
+
+export function ObservatoryChatCapInput() {
+  const { aiChatCap } = useObservatorySettings();
+  return <NumberSetting value={aiChatCap} label="Saved AI chats" min={1} max={20} onCommit={setObservatoryChatCap} />;
 }
 
 export function ObservatoryIdleInput() {

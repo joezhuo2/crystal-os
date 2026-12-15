@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Resource } from "./resources/ingest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -18,9 +18,14 @@ vi.mock("./resources/pdf", () => ({
   readPdf: vi.fn(async () => ({ pages: [], outline: [] })),
 }));
 vi.mock("./resources/ocr", () => ({ ocrPage: vi.fn(async () => ({ text: "F = ma scribble", confidence: 0.3, words: [] })) }));
+const streamCapture = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("./aiStudy", async (orig) => ({ ...(await orig<object>()), streamCapture: (...a: unknown[]) => streamCapture(...a) }));
 vi.mock("./PoolView", () => ({ PoolView: ({ path }: { path: string }) => <p>Pool {path}</p> }));
 
 const { ReaderView } = await import("./ReaderView");
+const { loadMarks, saveMarks } = await import("./marks");
+const { saveChat, restoreChats } = await import("./chatStore");
+const { setObservatoryAiProvider, setObservatoryFlag } = await import("./settings");
 
 const resource: Resource = { sidecar: `${R}/_book.md`, pdf: `${R}/book.pdf`, name: "calc.pdf", title: "Calculus", type: "textbook", added: null, processed: true };
 
@@ -119,5 +124,100 @@ describe("ReaderView", () => {
     rect.mockRestore();
     ctx.mockRestore();
     url.mockRestore();
+  });
+
+  it("draws saved AI marks over the page, shows the note on focus, hides and deletes them", async () => {
+    localStorage.clear();
+    saveMarks(resource.pdf, [
+      { id: "m1", page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.05, note: "Check this limit", shape: "box" },
+      { id: "m2", page: 2, x: 0.5, y: 0.5, w: 0, h: 0, note: "Pinned here", shape: "pin" },
+    ]);
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReaderView resource={resource} code="MATH117" topics={[]} onBack={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll("[data-canvas] canvas")).toHaveLength(2));
+    const mark = screen.getByRole("button", { name: "Check this limit" });
+    expect(mark.closest("[data-page]")).toHaveAttribute("data-page", "1");
+    expect(mark.closest("[data-mark]")).toHaveStyle({ left: "10%", top: "20%", width: "30%", height: "5%" });
+    expect(screen.getByRole("button", { name: "Pinned here" }).closest("[data-page]")).toHaveAttribute("data-page", "2");
+    expect(container.querySelectorAll("[data-canvas] [data-mark]")).toHaveLength(0);
+    fireEvent.focus(mark);
+    expect((await screen.findAllByText("Check this limit")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Hide AI marks" }));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Check this limit" })).toBeNull();
+    expect(container.querySelectorAll("[data-canvas] canvas")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Show AI marks" }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Delete mark: Check this limit" }));
+    expect(screen.queryByRole("button", { name: "Check this limit" })).toBeNull();
+    expect(loadMarks(resource.pdf).map((x) => x.id)).toEqual(["m2"]);
+  });
+
+  it("restores a saved chat without asking again, hides the marks block, adds marks and deletes the chat on close", async () => {
+    localStorage.clear();
+    setObservatoryAiProvider("claude");
+    setObservatoryFlag("aiCaptureAsk", true);
+    saveChat({
+      id: "region:1",
+      resource: resource.pdf,
+      image: { name: "calc page 1", mediaType: "image/jpeg", data: "AAAA" },
+      capture: { page: 1, x: 0.2, y: 0.2, w: 0.5, h: 0.5 },
+      turns: [{ role: "user", text: "Help" }, { role: "assistant", text: "Earlier answer" }],
+    });
+    streamCapture.mockImplementationOnce(async (...a: unknown[]) => {
+      (a[2] as (e: { type: string; text: string }) => void)({ type: "text", text: 'Looks right.\n```marks\n[{"x":0.5,"y":0.5,"w":0.2,"h":0.2,"note":"Slip here","shape":"circle"}]\n```' });
+    });
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReaderView resource={resource} code="MATH117" topics={[]} onBack={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Earlier answer")).toBeInTheDocument();
+    expect(screen.getByAltText("Captured region")).toBeInTheDocument();
+    expect(streamCapture).not.toHaveBeenCalled();
+    await waitFor(() => expect(container.querySelectorAll("[data-canvas] canvas")).toHaveLength(2));
+
+    fireEvent.change(screen.getByLabelText("Ask about the captured region"), { target: { value: "Is it right?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask the AI" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ask the AI" })).toBeEnabled());
+    expect(screen.getByText("Looks right.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("```marks");
+    expect(document.body.textContent).not.toContain('"note"');
+    const slip = await screen.findByRole("button", { name: "Slip here" });
+    expect(slip.closest("[data-mark]")).toHaveStyle({ left: "45%", top: "45%", width: "10%", height: "10%" });
+    expect(restoreChats(resource.pdf)[0]!.turns).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove captured region" }));
+    expect(restoreChats(resource.pdf)).toEqual([]);
+    expect(loadMarks(resource.pdf)).toHaveLength(1);
+    setObservatoryAiProvider("none");
+    setObservatoryFlag("aiCaptureAsk", false);
+  });
+
+  it("keeps the pages mounted and the page in view across full screen with a short animation", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReaderView resource={resource} code="MATH117" topics={[]} onBack={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll("[data-canvas] canvas")).toHaveLength(2));
+    const canvas = container.querySelector("[data-canvas] canvas");
+    const root = container.firstElementChild;
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    await act(async () => {});
+    rect.mockRestore();
+    expect(scroll).toHaveBeenCalled();
+    expect(container.firstElementChild).toHaveClass("fixed");
+    expect(container.firstElementChild).toBe(root);
+    expect(container.querySelector("[data-canvas] canvas")).toBe(canvas);
+    fireEvent.click(screen.getByRole("button", { name: "Exit full screen" }));
+    expect(container.querySelector("[data-canvas] canvas")).toBe(canvas);
+    expect(container.firstElementChild).not.toHaveClass("fixed");
   });
 });

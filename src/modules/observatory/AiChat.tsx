@@ -8,16 +8,18 @@ import type { AiStreamEvent } from "@/lib/ai";
 import { stickBottom } from "@/lib/stickBottom";
 import { parseCitations, type AskSource, type AskTurn } from "./aiAsk";
 import { errorText } from "./errorText";
+import { splitMarks } from "./marks";
 import { PROSE } from "./QuestionEditor";
 
 const PAINT_MS = 60;
 
 export type ChatRun =(turns: AskTurn[], onEvent: (e: AiStreamEvent) => void, onSources: (sent: AskSource[]) => void, signal: AbortSignal) => Promise<void>;
 
-function Reply({ turn, live, finding, onSource }: { turn: AskTurn; live: boolean; finding: boolean; onSource?: (s: AskSource) => void }) {
-  const thinkingNow = live && !turn.text;
+function Reply({ turn, live, finding, onSource, stripMarks }: { turn: AskTurn; live: boolean; finding: boolean; onSource?: (s: AskSource) => void; stripMarks: boolean }) {
+  const shown = stripMarks ? splitMarks(turn.text, live).text : turn.text;
+  const thinkingNow = live && !shown;
   const status = finding && !turn.sources ? "Finding the pages…" : "Thinking…";
-  const { text, cited } = turn.sources ? parseCitations(turn.text, turn.sources) : { text: turn.text, cited: [] };
+  const { text, cited } = turn.sources ? parseCitations(shown, turn.sources) : { text: shown, cited: [] };
   const listed = cited.length || live ? cited : (turn.sources ?? []);
   return (
     <div className="space-y-2">
@@ -60,14 +62,17 @@ interface Props {
   autoAsk?: boolean;
   finding?: boolean;
   onSource?: (s: AskSource) => void;
+  initialTurns?: AskTurn[];
+  onTurns?: (turns: AskTurn[]) => void;
+  stripMarks?: boolean;
   children?: ReactNode;
 }
 
-export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding = false, onSource, children }: Props) {
-  const [turns, setTurns] = useState<AskTurn[]>([]);
+export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding = false, onSource, initialTurns, onTurns, stripMarks = false, children }: Props) {
+  const [turns, setTurns] = useState<AskTurn[]>(initialTurns ?? []);
   const [live, setLive] = useState<AskTurn | null>(null);
   const [draft, setDraft] = useState("");
-  const started = useRef(false);
+  const started = useRef(!!initialTurns?.length);
   const stop = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const [stick] = useState(() => stickBottom());
@@ -121,7 +126,9 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
         ctl.signal,
       );
       if (!reply.text.trim()) throw new Error("The AI reply was empty");
-      setTurns([...next, { ...reply, text: reply.text.trim() }]);
+      const done = [...next, { ...reply, text: reply.text.trim() }];
+      setTurns(done);
+      if (!ctl.signal.aborted) onTurns?.(done);
     } catch (err) {
       if (ctl.signal.aborted) return;
       setTurns(turns);
@@ -147,10 +154,10 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
         t.role === "user" ? (
           <p key={i} className="ml-6 whitespace-pre-wrap rounded-lg bg-primary/10 px-3 py-2 text-sm">{t.text}</p>
         ) : (
-          <Reply key={i} turn={t} live={false} finding={finding} onSource={onSource} />
+          <Reply key={i} turn={t} live={false} finding={finding} onSource={onSource} stripMarks={stripMarks} />
         ),
       )}
-      {live && <Reply turn={live} live finding={finding} onSource={onSource} />}
+      {live && <Reply turn={live} live finding={finding} onSource={onSource} stripMarks={stripMarks} />}
       <form
         className="sticky bottom-0 z-10 -mx-1 flex items-end gap-2 bg-background/90 px-1 pb-3 pt-2 backdrop-blur-sm"
         onSubmit={(e) => {

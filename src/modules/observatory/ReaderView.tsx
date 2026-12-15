@@ -1,16 +1,21 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { releaseFocus, requestFocus } from "./focus";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ChevronDown, FileText, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
+import { m } from "framer-motion";
+import { ArrowLeft, ChevronDown, Eye, EyeOff, FileText, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { ThemedSelect } from "@/components/ui/field-controls";
+import { GlassTip } from "@/components/ui/glass-tooltip";
 import { useShortcut } from "@/hooks/useShortcut";
 import { fetchRawNote } from "@/hooks/useVault";
+import { useAppActivity } from "@/lib/appActivity";
 import { parseFrontmatter, readVaultBinary } from "@/lib/vaultNative";
-import type { AskScope } from "./aiAsk";
+import type { AskScope, AskTurn } from "./aiAsk";
 import { canvasImage, imageUrl, type AiImage } from "./aiImages";
+import { deleteChat, newChatId, pdfChatId, restoreChats, saveChat } from "./chatStore";
+import { anchorPdfMarks, cleanCapture, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark } from "./marks";
 import type { Topic } from "./model";
 import { FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
@@ -19,10 +24,10 @@ import { ReaderAi } from "./ReaderAi";
 import type { Resource } from "./resources/ingest";
 import { ocrPage } from "./resources/ocr";
 import { detectSections, type Section } from "./resources/chapters";
-import { openPdf, readOutline, readPdf, renderPage } from "./resources/pdf";
+import { openPdf, readOutline, readPageItems, readPdf, renderPage } from "./resources/pdf";
 import { chapterPoolPath } from "./resources/process";
 import { UNCLEAR_BELOW } from "./resources/types";
-import { useObservatorySettings } from "./settings";
+import { readObservatorySettings, useObservatorySettings } from "./settings";
 
 interface BookChapter { number: string; title: string; start: number; end: number }
 
@@ -34,7 +39,46 @@ const chaptersOf = (v: unknown): BookChapter[] =>
 
 const NO_OBSERVER = typeof IntersectionObserver === "undefined";
 
-const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; ratio: number; onRatio: (r: number) => void }) {
+const SHAPE_CLASS = {
+  highlight: "rounded-sm bg-yellow-300/30",
+  box: "rounded-sm border-2 border-primary",
+  circle: "rounded-[50%] border-2 border-primary",
+  underline: "border-b-2 border-primary",
+  pin: "-left-2 -top-2 h-4 w-4 rounded-full border-2 border-background bg-primary",
+} as const;
+
+const NO_MARKS: Mark[] = [];
+
+function MarkView({ mark, onDelete }: { mark: Mark; onDelete: (id: string) => void }) {
+  const pin = mark.shape === "pin";
+  const pct = (v: number) => `${+(v * 100).toFixed(3)}%`;
+  return (
+    <div
+      data-mark={mark.shape}
+      className="group absolute"
+      style={{ left: pct(mark.x), top: pct(mark.y), ...(pin ? {} : { width: pct(mark.w), height: pct(mark.h) }) }}
+    >
+      <GlassTip label={mark.note}>
+        <button
+          type="button"
+          aria-label={mark.note}
+          className={`pointer-events-auto absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pin ? "" : "inset-0"} ${SHAPE_CLASS[mark.shape]}`}
+        />
+      </GlassTip>
+      <button
+        type="button"
+        aria-label={`Delete mark: ${mark.note}`}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={() => onDelete(mark.id)}
+        className="pointer-events-auto absolute -right-2 -top-3 flex h-4 w-4 items-center justify-center rounded-full bg-background text-foreground opacity-0 shadow focus:opacity-100 group-hover:opacity-100"
+      >
+        <X className="h-3 w-3" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio, marks, onDeleteMark }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; ratio: number; onRatio: (r: number) => void; marks: Mark[]; onDeleteMark: (id: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(NO_OBSERVER);
   const [own, setOwn] = useState<number | null>(null);
@@ -83,7 +127,16 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
 
   return (
     <div ref={ref} data-page={n} className="space-y-2">
-      <div data-canvas className="rounded-md bg-white/90 overflow-hidden" style={{ aspectRatio: `1 / ${own ?? ratio}` }} role="img" aria-label={`Page ${n}`} />
+      <div className="relative">
+        <div data-canvas className="rounded-md bg-white/90 overflow-hidden" style={{ aspectRatio: `1 / ${own ?? ratio}` }} role="img" aria-label={`Page ${n}`} />
+        {marks.length > 0 && (
+          <div className="pointer-events-none absolute inset-0">
+            {marks.map((mark) => (
+              <MarkView key={mark.id} mark={mark} onDelete={onDeleteMark} />
+            ))}
+          </div>
+        )}
+      </div>
       {scanned && (
         <div data-ocr className="glass-card p-3 text-sm space-y-1">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -104,7 +157,7 @@ const clampZoom = (z: number) => Math.min(3, Math.max(0.5, z));
 interface Box { x0: number; y0: number; x1: number; y1: number }
 const boxStyle = (b: Box) => ({ left: Math.min(b.x0, b.x1), top: Math.min(b.y0, b.y1), width: Math.abs(b.x1 - b.x0), height: Math.abs(b.y1 - b.y0) });
 
-function captureBox(el: HTMLElement, box: Box, name: string): AiImage | null {
+function captureBox(el: HTMLElement, box: Box, name: string): { image: AiImage; capture?: Capture } | null {
   const frame = el.getBoundingClientRect();
   const { left, top, width, height } = boxStyle(box);
   const x = left - el.scrollLeft + frame.left;
@@ -126,7 +179,10 @@ function captureBox(el: HTMLElement, box: Box, name: string): AiImage | null {
     const r = c.getBoundingClientRect();
     ctx.drawImage(c, (r.left - x) * k, (r.top - y) * k, r.width * k, r.height * k);
   }
-  return canvasImage(out, `${name} page ${hits[0]!.closest<HTMLElement>("[data-page]")?.dataset.page ?? "?"}`);
+  const first = hits[0]!.getBoundingClientRect();
+  const page = hits[0]!.closest<HTMLElement>("[data-page]")?.dataset.page;
+  const capture = cleanCapture({ page: Number(page), x: (x - first.left) / first.width, y: (y - first.top) / first.height, w: width / first.width, h: height / first.height });
+  return { image: canvasImage(out, `${name} page ${page ?? "?"}`), capture };
 }
 
 function Fold({ title, open, onToggle, label, children }: { title: string; open: boolean; onToggle: () => void; label: string; children: ReactNode }) {
@@ -146,6 +202,7 @@ function Fold({ title, open, onToggle, label, children }: { title: string; open:
 interface Props { resource: Resource; code: string; topics: Topic[]; onBack: () => void; initialPage?: number }
 
 export function ReaderView({ resource, code, topics, onBack, initialPage }: Props) {
+  const { still } = useAppActivity();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chapter, setChapter] = useState<string>("");
@@ -258,13 +315,45 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
     return () => window.clearTimeout(t);
   }, [zoom]);
 
-  const [chats, setChats] = useState<{ id: number; image: AiImage; url: string }[]>([]);
-  const [activeChat, setActiveChat] = useState(0);
-  const nextChat = useRef(1);
+  const [restored] = useState(() => restoreChats(resource.pdf));
+  const [chats, setChats] = useState<{ id: number; key: string; image: AiImage; url: string; capture?: Capture; turns?: AskTurn[] }[]>(() =>
+    restored.flatMap((c, i) => (c.image ? [{ id: i + 1, key: c.id, image: c.image, url: imageUrl(c.image), capture: c.capture, turns: c.turns }] : [])),
+  );
+  const [activeChat, setActiveChat] = useState(() => (readObservatorySettings().aiAskResource ? 0 : (chats[chats.length - 1]?.id ?? 0)));
+  const nextChat = useRef(restored.length + 1);
+  const pdfKey = pdfChatId(resource.pdf);
+  const pdfTurns = useMemo(() => restored.find((c) => c.id === pdfKey)?.turns, [restored, pdfKey]);
   const closeChat = (id: number) => {
     const rest = chats.filter((c) => c.id !== id);
+    const gone = chats.find((c) => c.id === id);
+    if (gone) deleteChat(gone.key);
     setChats(rest);
     if (id === activeChat) setActiveChat(rest[rest.length - 1]?.id ?? 0);
+  };
+
+  const [marks, setMarks] = useState<Mark[]>(() => loadMarks(resource.pdf));
+  const [showMarks, setShowMarks] = useState(true);
+  useEffect(() => saveMarks(resource.pdf, marks), [resource.pdf, marks]);
+  const addMarks = (fresh: Mark[]) => fresh.length && setMarks((old) => mergeMarks(old, fresh));
+  const deleteMark = useCallback((id: string) => setMarks((old) => old.filter((x) => x.id !== id)), []);
+  const marksByPage = useMemo(() => {
+    const by = new Map<number, Mark[]>();
+    for (const x of marks) by.set(x.page, [...(by.get(x.page) ?? []), x]);
+    return by;
+  }, [marks]);
+  const lastReply = (turns: AskTurn[]) => {
+    const t = turns[turns.length - 1];
+    return t?.role === "assistant" ? parseMarkBlocks(splitMarks(t.text).blocks) : [];
+  };
+  const onPdfTurns = (turns: AskTurn[]) => {
+    saveChat({ id: pdfKey, resource: resource.pdf, turns });
+    const raw = lastReply(turns);
+    if (doc && raw.length) void anchorPdfMarks(raw, (n) => readPageItems(doc, n)).then(addMarks);
+  };
+  const onRegionTurns = (c: { key: string; image: AiImage; capture?: Capture }) => (turns: AskTurn[]) => {
+    saveChat({ id: c.key, resource: resource.pdf, image: c.image, capture: c.capture, turns });
+    const raw = lastReply(turns);
+    if (c.capture && raw.length) addMarks(regionMarks(raw, c.capture));
   };
   const [box, setBox] = useState<Box | null>(null);
   const [aiOpen, setAiOpen] = useState(true);
@@ -291,10 +380,10 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
       setBox(null);
       const drawn = last as Box | null;
       if (!drawn || Math.abs(drawn.x1 - drawn.x0) < 8 || Math.abs(drawn.y1 - drawn.y0) < 8) return;
-      const image = captureBox(el, drawn, resource.name);
-      if (!image) return;
+      const shot = captureBox(el, drawn, resource.name);
+      if (!shot) return;
       const id = nextChat.current++;
-      setChats((c) => [...c, { id, image, url: imageUrl(image) }]);
+      setChats((c) => [...c, { id, key: newChatId(), image: shot.image, url: imageUrl(shot.image), capture: shot.capture }]);
       setActiveChat(id);
       setAiOpen(true);
     };
@@ -351,7 +440,12 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
         : null;
 
   return (
-    <div className={full ? "fixed inset-0 z-50 space-y-3 bg-background p-4" : "space-y-3"}>
+    <m.div
+      className={full ? "fixed inset-0 z-50 space-y-3 bg-background p-4" : "space-y-3"}
+      initial={false}
+      animate={full ? { opacity: [0.8, 1], scale: [0.97, 1] } : { opacity: [0.9, 1], scale: [1.02, 1] }}
+      transition={still ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Resources
@@ -368,6 +462,18 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
             return false;
           }}
         />
+        {marks.length > 0 && (
+          <IconAction
+            icon={showMarks ? EyeOff : Eye}
+            label={showMarks ? "Hide AI marks" : "Show AI marks"}
+            hint={`${marks.length} on this PDF`}
+            aria-pressed={showMarks}
+            action={() => {
+              setShowMarks((v) => !v);
+              return false;
+            }}
+          />
+        )}
         <IconAction icon={ZoomOut} label="Zoom out" hint="−, or Ctrl + scroll" disabled={zoom <= 0.5} action={() => (zoomBy(0.8), false)} />
         <IconAction icon={ZoomIn} label="Zoom in" hint="=, or Ctrl + scroll" disabled={zoom >= 3} action={() => (zoomBy(1.25), false)} />
         {zoom !== 1 && (
@@ -403,7 +509,7 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
           <div className="mx-auto space-y-4" style={{ width: `${zoom * 100}%` }}>
             {error && <p className="text-sm text-destructive">Could not open the PDF: {error}</p>}
             {!doc && !error && <SkeletonLines count={6} />}
-            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} />)}
+            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} />)}
           </div>
           {box && <div className="pointer-events-none absolute rounded-sm border-2 border-sky-500 bg-sky-500/15" style={boxStyle(box)} />}
         </div>
@@ -441,14 +547,14 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
             )}
             {aiAskResource ? (
               <div hidden={activeChat !== 0}>
-                <ReaderAi image={null} onClear={() => {}} scope={askScope} onPage={toPage} />
+                <ReaderAi image={null} onClear={() => {}} scope={askScope} onPage={toPage} turns={pdfTurns} onTurns={onPdfTurns} />
               </div>
             ) : (
               chats.length === 0 && <ReaderAi image={null} onClear={() => {}} />
             )}
             {chats.map((c) => (
               <div key={c.id} hidden={c.id !== activeChat}>
-                <ReaderAi image={c.image} onClear={() => closeChat(c.id)} />
+                <ReaderAi image={c.image} onClear={() => closeChat(c.id)} turns={c.turns} onTurns={onRegionTurns(c)} />
               </div>
             ))}
           </Fold>
@@ -459,6 +565,6 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
           )}
         </aside>
       </div>
-    </div>
+    </m.div>
   );
 }

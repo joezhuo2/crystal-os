@@ -273,17 +273,17 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Page, tabs, course grid | Landing | `src/modules/observatory/ObservatoryPage.tsx` | `ObservatoryPage`, `CourseCard`, `StudyHeader`, `GoalRing` |
 | Deep Sky tab | Project ideas | `src/modules/observatory/deepsky/DeepSkyView.tsx` | `DeepSkyView` |
 | Course page | Tabs Overview/Topics/Resources/Grades | `src/modules/observatory/CoursePage.tsx` | `CoursePage` |
-| Resources / grades tabs | Files, marks | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx` | `ResourcesTab`, `GradesTab` |
+| Resources / grades tabs | Files, marks; file search box with PDF file names beside titles; Back from the reader restores the list scroll | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx`, `FileSearch.tsx` | `ResourcesTab`, `GradesTab`, `FileSearch` |
 | Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
-| Inbox / pool | Unsorted PDFs, question pool | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx` | `InboxView`, `PoolView` |
+| Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
-| PDF reader | Reader + AI | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx` | `ReaderView`, `ReaderAi` |
-| AI chat | Ask panel | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx` | file names |
+| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, delete button, toolbar Hide/Show AI marks) | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
+| AI chat | Ask panel; reader chats saved per PDF and restored on reopen | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
 | Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
 | Palette commands | Observatory entries in search | `src/modules/observatory/ObservatoryCommands.tsx` | file |
 | Review reminder | Nag | `src/modules/observatory/ReviewReminder.tsx` | file |
-| Settings block | Observatory settings | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
+| Settings block | Observatory settings, incl. Saved AI chats cap (`ObservatoryChatCapInput`) | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
 
 ## 12. The Nebula (Claude chat client)
 

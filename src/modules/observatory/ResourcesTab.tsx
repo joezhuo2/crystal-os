@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, Check, FileQuestion, FolderInput, FolderOpen, Library, Play, Presentation, RefreshCw, Trash2, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -149,6 +149,15 @@ function Suggestions({ code, resource, onDone }: { code: string; resource: Resou
   );
 }
 
+const scrollersOf = (el: HTMLElement | null) => {
+  const out: HTMLElement[] = [];
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o === "auto" || o === "scroll") out.push(p);
+  }
+  return out;
+};
+
 export function ResourcesTab({ course, topics, onReading, initialResource }: { course: Course; topics: Topic[]; onReading?: (open: boolean) => void; initialResource?: { pdf: string; page?: number } }) {
   const { resources, loading } = useResources(course.code);
   const { courses } = useCourses();
@@ -156,11 +165,22 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
   const [progress, setProgress] = useState<Record<string, ProcessProgress>>({});
   const [reading, setReading] = useState<Resource | null>(null);
   const opened = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrolls = useRef<[HTMLElement, number][]>([]);
+  const openResource = (r: Resource) => {
+    scrolls.current = scrollersOf(listRef.current).map((el) => [el, el.scrollTop]);
+    setReading(r);
+  };
+  useLayoutEffect(() => {
+    if (reading) return;
+    for (const [el, top] of scrolls.current) el.scrollTop = top;
+    scrolls.current = [];
+  }, [reading]);
   useEffect(() => {
     const r = !opened.current && initialResource && resources.find((x) => x.pdf === initialResource.pdf);
     if (!r) return;
     opened.current = true;
-    setReading(r);
+    openResource(r);
   }, [resources, initialResource]);
   const [moving, setMoving] = useState<Resource | null>(null);
   const [deleting, setDeleting] = useState<Resource | null>(null);
@@ -214,7 +234,7 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
     return <ReaderView resource={reading} code={course.code} topics={topics} onBack={() => setReading(null)} initialPage={reading.pdf === initialResource?.pdf ? initialResource.page : undefined} />;
 
   return (
-    <div className="space-y-4">
+    <div ref={listRef} className="space-y-4">
       {!desktop && <p className="text-sm text-muted-foreground">Filing, processing and reading PDFs needs the desktop app.</p>}
       {resources.length > 0 && <FileSearch codes={[course.code]} label={`Search files in ${course.code}`} />}
       {!loading && !resources.length && <p className="text-sm text-muted-foreground">No resources yet. Drop a PDF anywhere on this page to file it here.</p>}
@@ -243,7 +263,7 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
                             action={() => process(r)}
                           />
                           <FindQuestionsButton jobs={[{ resource: r, code: course.code, topics }]} label={`Find questions in ${r.name} with AI`} />
-                          <IconAction icon={BookOpen} label={`Open ${r.name}`} hint="Read it with its question pool" action={() => setReading(r)} />
+                          <IconAction icon={BookOpen} label={`Open ${r.name}`} hint="Read it with its question pool" action={() => openResource(r)} />
                           <IconAction
                             icon={FolderOpen}
                             label={`Show ${r.name} in File Explorer`}

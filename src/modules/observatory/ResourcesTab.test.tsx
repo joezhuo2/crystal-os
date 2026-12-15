@@ -41,7 +41,22 @@ vi.mock("./useObservatory", () => ({ useCourses: () => ({ courses: [{ course: { 
 vi.mock("@/lib/platform", async (orig) => ({ ...(await orig<object>()), isDesktop: () => true }));
 vi.mock("./ProcessAllButton", () => ({ ProcessAllButton: () => null }));
 vi.mock("./FindQuestions", () => ({ FindQuestionsButton: () => null, FindAllQuestionsButton: () => null }));
-vi.mock("./ReaderView", () => ({ ReaderView: ({ resource }: { resource: Resource }) => <p>Reading {resource.name}</p> }));
+vi.mock("./ReaderView", async () => {
+  const { useLayoutEffect } = await import("react");
+  return {
+    ReaderView: ({ resource, onBack }: { resource: Resource; onBack: () => void }) => {
+      useLayoutEffect(() => {
+        document.querySelectorAll<HTMLElement>("[data-scroller]").forEach((el) => (el.scrollTop = 0));
+      }, []);
+      return (
+        <>
+          <p>Reading {resource.name}</p>
+          <button onClick={onBack}>Back to list</button>
+        </>
+      );
+    },
+  };
+});
 vi.mock("./SortPopup", () => ({
   SortPopup: ({ onChoose }: { onChoose: (code: string, type: string) => void }) => <button onClick={() => onChoose("MATH115", "other")}>Choose MATH115</button>,
 }));
@@ -77,6 +92,7 @@ describe("ResourcesTab", () => {
     const results = screen.getByRole("region", { name: "File search results" });
     expect(within(results).getByRole("button", { name: /problem set 1/i })).toBeInTheDocument();
     expect(within(results).queryByText("Calculus")).toBeNull();
+    expect(within(results).getByText("ps1.pdf")).toHaveClass("text-muted-foreground");
     expect(screen.getByRole("button", { name: "Search PDF text" })).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -135,5 +151,42 @@ describe("ResourcesTab", () => {
     await waitFor(() => expect(moveResource).toHaveBeenCalledWith(resources[1]!.sidecar, "MATH115", "other"));
     fireEvent.click(within(screen.getByRole("region", { name: "Textbooks" })).getByRole("button", { name: /^open /i }));
     expect(screen.getByText("Reading calc.pdf")).toBeInTheDocument();
+  });
+
+  it("restores the list scroll position when Back leaves an open resource", () => {
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <div data-scroller style={{ overflowY: "auto" }}>
+          <div data-scroller style={{ overflowY: "scroll" }}>
+            <ResourcesTab course={course} topics={topics} />
+          </div>
+        </div>
+      </QueryClientProvider>,
+    );
+    const [outer, inner] = Array.from(container.querySelectorAll<HTMLElement>("[data-scroller]"));
+    outer!.scrollTop = 40;
+    inner!.scrollTop = 300;
+    fireEvent.click(screen.getByRole("button", { name: "Open calc.pdf" }));
+    expect(screen.getByText("Reading calc.pdf")).toBeInTheDocument();
+    expect(inner!.scrollTop).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
+    expect(inner!.scrollTop).toBe(300);
+    expect(outer!.scrollTop).toBe(40);
+  });
+
+  it("restores the scroll position after a resource opened from a search hit", () => {
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <div data-scroller style={{ overflowY: "auto" }} ref={(el) => el && (el.scrollTop = 25)}>
+          <ResourcesTab course={course} topics={topics} initialResource={{ pdf: resources[0]!.pdf, page: 3 }} />
+        </div>
+      </QueryClientProvider>,
+    );
+    const scroller = container.querySelector<HTMLElement>("[data-scroller]")!;
+    expect(screen.getByText("Reading calc.pdf")).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
+    expect(screen.getByRole("region", { name: "Textbooks" })).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(25);
   });
 });
