@@ -7,6 +7,7 @@ import { createCalendarMiddleware } from "./calendar/plugin";
 import { createDataMiddleware } from "./data/plugin";
 import { createMailMiddleware } from "./mail/plugin";
 import { createObsidianMiddleware } from "./obsidian/plugin";
+import { createPlaidMiddleware } from "./plaid/plugin";
 import { createTradesMiddleware } from "./trades/plugin";
 
 /**
@@ -34,6 +35,9 @@ export interface ApiEnv extends AiEnv {
   MAIL_AI_PROVIDER?: string;
   MAIL_AI_MODEL?: string;
   MAIL_AI_API_KEY?: string;
+  PLAID_CLIENT_ID?: string;
+  PLAID_SECRET?: string;
+  PLAID_ENV?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_ANON_KEY?: string;
 }
@@ -91,6 +95,7 @@ export function createApiHandler({ env, requireUser, rootDir }: ApiHandlerOption
     createAiMiddleware(ai, requireUser),
     createMailMiddleware(mailConfig, requireUser, { returnUrl: null, ai }),
     createTradesMiddleware(mailConfig, requireUser),
+    createPlaidMiddleware({ clientId: env.PLAID_CLIENT_ID, secret: env.PLAID_SECRET, env: env.PLAID_ENV, rootDir }, requireUser),
     createDataMiddleware(
       { rootDir, supabaseUrl: env.VITE_SUPABASE_URL, supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY },
       requireUser,

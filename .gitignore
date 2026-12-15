@@ -41,6 +41,8 @@ token.json
 tokens.json
 mail-accounts.json
 mail-accounts.json.tmp
+plaid-items.json
+plaid-items.json.tmp
 mail-cache.json
 mail-cache.json.tmp
 trades.json
