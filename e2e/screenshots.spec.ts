@@ -1,5 +1,6 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { queryNotes } from "../src/lib/vaultCore";
@@ -55,9 +56,6 @@ const SHOTS: Shot[] = [
   { file: "settings", page: "Settings", then: settingsSection("modules") },
   { file: "settings-ai", page: "Settings", then: settingsSection("ai") },
 ];
-
-// The tour: one stop per page, plus the Observatory's course and review views.
-const TOUR = new Set(["home", "engine", "horizon", "orbit", "vault", "ledger", "courier", "atmosphere", "observatory", "observatory-course", "observatory-review", "archive", "portal", "settings"]);
 
 const VERSION = JSON.parse(readFileSync("package.json", "utf8")).version as string;
 
@@ -131,6 +129,9 @@ function api(route: Route, url: URL, blocked: string[]) {
     return json(route, { events: sample.calendarEvents.filter((e) => compare(String(e.endISO), min) > 0 && compare(String(e.startISO), max) < 0) });
   }
   if (get && p === "/api/ai/status") return json(route, sample.aiStatus);
+  if (get && p === "/api/plaid/status") return json(route, sample.bankStatus);
+  if (p === "/api/plaid/sync") return json(route, { banks: [] });
+  if (get && p === "/api/mail/messages") return json(route, sample.mailMessages());
   if (get && p === "/api/mail/status") return json(route, sample.mailStatus);
   if (get && p === "/api/mail/digest") return json(route, sample.mailDigest());
   if (get && p === "/api/obsidian/notes") {
@@ -151,13 +152,12 @@ function api(route: Route, url: URL, blocked: string[]) {
   return route.abort();
 }
 
-async function sampleContext(browser: Browser, baseURL: string, video?: string): Promise<{ context: BrowserContext; blocked: string[] }> {
+async function sampleContext(browser: Browser, baseURL: string): Promise<{ context: BrowserContext; blocked: string[] }> {
   const context = await browser.newContext({
     baseURL,
     viewport: SIZE,
     serviceWorkers: "block",
     locale: "en-US",
-    ...(video ? { recordVideo: { dir: video, size: SIZE } } : {}),
   });
   const blocked: string[] = [];
   const origin = new URL(baseURL).origin;
@@ -171,11 +171,9 @@ async function sampleContext(browser: Browser, baseURL: string, video?: string):
   });
   // A mid-morning clock, so the greeting, Today views and work-day capacity read like a working day.
   await context.clock.install({ time: sample.NOW });
-  // Still backdrops and no fades for the tour: moving backgrounds and cross-fades change every pixel of a frame and balloon the GIF.
-  const entries = video ? { ...storage, "crystal-os-perf-still-backdrops": "1", "crystal-os-perf-no-transitions": "1" } : storage;
   await context.addInitScript((seed) => {
     for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
-  }, entries);
+  }, storage);
   return { context, blocked };
 }
 
@@ -207,6 +205,7 @@ async function tour(page: Page, shots: Shot[], pause: number, each?: (shot: Shot
 }
 
 async function boot(page: Page) {
+  page.on("pageerror", (err) => console.log(`Page error: ${err.stack ?? err.message}`));
   await page.goto("/");
   await expect(page.locator("aside")).toBeVisible({ timeout: 30_000 });
   // Toasts (e.g. "reviews ready") are transient and would cover the bottom-right of every shot.
@@ -234,34 +233,136 @@ test("README screenshots", async ({ browser, baseURL }) => {
   report(blocked);
 });
 
-test("README tour GIF", async ({ browser, baseURL }) => {
-  test.setTimeout(300_000);
-  const dir = test.info().outputPath("video");
-  const { context, blocked } = await sampleContext(browser, baseURL!, dir);
+// The tour is rendered one frame at a time: the page clock and every CSS or WAAPI animation
+// move 16 ms per frame, so playback is an even 60 fps however slow the capture is.
+const STEP = 16;
+
+async function filmCrew(page: Page, file: string) {
+  const cdp = await page.context().newCDPSession(page);
+  const encoder = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", "60", "-i", "-", "-c:v", "libx264rgb", "-crf", "0", "-preset", "ultrafast", file], { stdio: ["pipe", "inherit", "inherit"] });
+  await page.evaluate(() => {
+    const cursor = document.createElement("div");
+    cursor.id = "tour-cursor";
+    cursor.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;filter:drop-shadow(0 2px 4px rgb(0 0 0 / .5))";
+    cursor.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.7.8L16 22l-3 1.3-3.6-7.6L4 20z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    document.documentElement.append(cursor);
+    const taken = new WeakSet<Animation>();
+    Object.assign(window, {
+      tourStep(ms: number) {
+        for (const a of document.getAnimations()) {
+          const now = Number(a.currentTime ?? 0);
+          if (!taken.has(a)) {
+            if (a.playState !== "running") continue;
+            taken.add(a);
+            a.pause();
+            a.currentTime = now < 400 ? 0 : now;
+            continue;
+          }
+          const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+          if (now + ms * a.playbackRate >= end) a.finish();
+          else a.currentTime = now + ms * a.playbackRate;
+        }
+      },
+    });
+  });
+  await page.clock.pauseAt(new Date(sample.NOW.valueOf() + 10 * 60_000));
+
+  const at = { x: SIZE.width * 0.62, y: SIZE.height * 0.55 };
+  const frames = async (n: number, each?: (t: number) => Promise<unknown>) => {
+    for (let i = 1; i <= n; i++) {
+      await each?.(i / n);
+      await page.clock.runFor(STEP);
+      await page.evaluate(({ ms, x, y }) => {
+        (window as unknown as { tourStep(ms: number): void }).tourStep(ms);
+        document.getElementById("tour-cursor")!.style.transform = `translate(${x - 4}px, ${y - 2}px)`;
+      }, { ms: STEP, ...at });
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
+      if (!encoder.stdin.write(Buffer.from(data, "base64"))) await once(encoder.stdin, "drain");
+    }
+  };
+  const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  const move = async (x: number, y: number, n = 32) => {
+    const from = { ...at };
+    await frames(n, (t) => {
+      at.x = from.x + (x - from.x) * ease(t);
+      at.y = from.y + (y - from.y) * ease(t);
+      return page.mouse.move(at.x, at.y);
+    });
+  };
+  const click = async (target: Locator, dx?: number) => {
+    const box = (await target.boundingBox())!;
+    await move(box.x + (dx ?? box.width / 2), box.y + box.height / 2);
+    await page.mouse.down();
+    await frames(4);
+    await page.mouse.up();
+  };
+  return {
+    frames,
+    click,
+    async open(name: string, hold = 60) {
+      await click(page.locator("aside").getByRole("button", { name }), 22);
+      await frames(8);
+      await move(SIZE.width * 0.62, SIZE.height * 0.55, 34);
+      await frames(hold);
+    },
+    async scroll(distance: number, n = 60) {
+      await page.evaluate(({ x, y }) => {
+        let el = document.elementFromPoint(x, y);
+        while (el && !(el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 500)) el = el.parentElement;
+        Object.assign(window, { tourScroller: el ?? document.scrollingElement, tourTop: (el ?? document.scrollingElement)!.scrollTop });
+      }, at);
+      await frames(n, (t) =>
+        page.evaluate((by) => {
+          const w = window as unknown as { tourScroller: Element; tourTop: number };
+          w.tourScroller.scrollTop = w.tourTop + by;
+        }, distance * ease(t)),
+      );
+    },
+    async wrap() {
+      encoder.stdin.end();
+      await once(encoder, "close");
+    },
+  };
+}
+
+test("README tour", async ({ browser, baseURL }) => {
+  test.setTimeout(1_800_000);
+  const { context, blocked } = await sampleContext(browser, baseURL!);
+  // The default backdrop draws in a worker, out of reach of the page clock; without this it draws on the page.
+  await context.addInitScript(() => void delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>).transferControlToOffscreen);
   const page = await context.newPage();
-  // The recording starts once the page exists, so time it from here.
-  const videoStart = Date.now();
   await boot(page);
-  // Warm every page first, so the recorded pass shows loaded pages, not lazy-load skeletons.
-  const stops = SHOTS.filter((s) => TOUR.has(s.file));
-  await tour(page, stops, 300);
-  await shoot(page, stops[0], stops.at(-1)!.page, 300);
-  const trim = (Date.now() - videoStart) / 1000;
-  await page.waitForTimeout(2000);
-  await tour(page, stops.slice(1), 1800);
-  const length = (Date.now() - videoStart) / 1000 - trim + 0.5;
-  const video = page.video()!;
+  // Visit every page first, so the recording shows loaded pages, not lazy-load skeletons.
+  await tour(page, SHOTS.filter((s) => !s.then || s.page === "The Archive"), 300);
+  await shoot(page, SHOTS[0], "The Archive", 300);
+
+  const film = test.info().outputPath("tour.mkv");
+  const { frames, click, open, scroll, wrap } = await filmCrew(page, film);
+  await frames(60);
+  for (const name of ["The Engine", "The Horizon", "The Orbit"]) await open(name);
+  for (const name of ["The Vault", "The Ledger"]) {
+    await open(name, 40);
+    await scroll(620);
+    await frames(36);
+  }
+  await open("The Courier");
+  await open("The Atmosphere");
+  await open("The Observatory", 40);
+  await click(page.getByRole("button", { name: /MATH201/ }));
+  await frames(44);
+  await click(page.getByRole("tab", { name: "Topics" }));
+  await frames(50);
+  await open("The Archive", 20);
+  await click(page.locator("button.obsidian-note", { hasText: "Website Redesign" }));
+  await frames(56);
+  await open("The Portal");
+  await open("Settings", 40);
+  await open("The Pulse", 50);
+  await wrap();
   await context.close();
-  const gif = path.join(OUT, "crystal-os-tour.gif");
-  ffmpeg(
-    "-ss", trim.toFixed(2),
-    "-t", length.toFixed(2),
-    "-i", await video.path(),
-    "-vf", "fps=10,scale=840:-1:flags=lanczos,mpdecimate=hi=64*48:lo=64*16:frac=0.5,tpad=stop_mode=clone:stop_duration=1,split[a][b];[a]palettegen=max_colors=72:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
-    "-fps_mode", "vfr",
-    "-loop", "0",
-    gif,
-  );
+
+  const out = path.join(OUT, "crystal-os-tour.avif");
+  ffmpeg("-i", film, "-c:v", "libsvtav1", "-preset", "3", "-crf", "26", "-pix_fmt", "yuv420p10le", "-svtav1-params", "tune=0", "-loop", "0", out);
   report(blocked);
-  expect(statSync(gif).size, "tour GIF over 4 MB").toBeLessThan(4 * 1024 * 1024);
+  expect(statSync(out).size, "tour over 10 MB").toBeLessThan(10 * 1024 * 1024);
 });
