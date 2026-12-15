@@ -50,9 +50,10 @@ async function openPage(page: Page, label: string) {
 }
 
 /** Hover a list row so its hidden edit/delete buttons show, then delete it. */
-async function deleteRow(row: Locator) {
+async function deleteRow(row: Locator, confirms = false) {
   await row.hover();
   await row.getByRole("button").last().click();
+  if (confirms) await row.page().getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
 }
 
@@ -60,11 +61,12 @@ async function deleteRow(row: Locator) {
  * Delete rows a previous run left behind when it failed between adding and
  * deleting, so the test data does not fill up with them.
  */
-async function sweepLeftovers(rows: Locator) {
+async function sweepLeftovers(rows: Locator, confirms = false) {
   for (let left = await rows.count(); left > 0; left--) {
     const row = rows.first();
     await row.hover();
     await row.getByRole("button").last().click();
+    if (confirms) await row.page().getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(rows).toHaveCount(left - 1);
   }
 }
@@ -100,7 +102,7 @@ test("adds and deletes a task", async ({ page }) => {
 test("logs and deletes a transaction", async ({ page }) => {
   const name = `E2E smoke transaction ${Date.now()}`;
   await openPage(page, "The Vault");
-  await sweepLeftovers(page.locator("main .glass-card").filter({ hasText: /E2E smoke transaction \d+/ }));
+  await sweepLeftovers(page.locator("main .glass-card").filter({ hasText: /E2E smoke transaction \d+/ }), true);
 
   await page.locator("main").getByRole("button", { name: "Quick Add" }).click();
   await page.getByPlaceholder("Description...").fill(name);
@@ -116,5 +118,5 @@ test("logs and deletes a transaction", async ({ page }) => {
   await openPage(page, "The Vault");
   await expect(row).toHaveCount(1);
 
-  await deleteRow(row);
+  await deleteRow(row, true);
 });
