@@ -25,6 +25,7 @@ export interface ObservatorySettings {
   aiAskAll: boolean;
   aiAskCourse: boolean;
   aiAskResource: boolean;
+  aiChatCap: number;
   deepSkyProjects: boolean;
   deepSkyFolders: string[];
   deepSkyRandom: boolean;
@@ -46,7 +47,7 @@ const DEFAULTS: ObservatorySettings = {
   focusOnTopic: true, focusOnResource: true, focusOnAnswer: true, focusAsk: true, focusAutoStop: true, idleMinutes: 5,
   reminder: false, reminderTime: "19:00",
   aiProvider: "none", aiModel: "", aiSort: false, aiThreshold: 0.75, aiDraft: false, aiExtract: false, aiCaptureAsk: false,
-  aiAskAll: false, aiAskCourse: false, aiAskResource: false,
+  aiAskAll: false, aiAskCourse: false, aiAskResource: false, aiChatCap: 5,
   deepSkyProjects: false, deepSkyFolders: [], deepSkyRandom: false, deepSkyFillHome: false,
 };
 
@@ -57,6 +58,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number, step = 1)
 const cleanRetention = (v: unknown) => +clamp(v, 0.7, 0.99, DEFAULTS.retention, 0.01).toFixed(2);
 const cleanNewPerDay = (v: unknown) => clamp(v, 0, 100, DEFAULTS.newPerDay);
 const cleanDailyGoal = (v: unknown) => clamp(v, 1, 20, DEFAULTS.dailyGoal);
+const cleanChatCap = (v: unknown) => clamp(v, 1, 20, DEFAULTS.aiChatCap);
 const cleanIdle = (v: unknown) => clamp(v, 1, 60, DEFAULTS.idleMinutes);
 const cleanTime = (v: unknown) => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : DEFAULTS.reminderTime);
 const cleanThreshold = (v: unknown) => +clamp(v, 0.5, 0.95, DEFAULTS.aiThreshold, 0.01).toFixed(2);
@@ -78,6 +80,7 @@ function load(): ObservatorySettings {
       dailyGoal: cleanDailyGoal(s.dailyGoal),
       ...(Object.fromEntries(FLAGS.map((f) => [f, typeof s[f] === "boolean" ? s[f] : DEFAULTS[f]])) as Record<Flag, boolean>),
       idleMinutes: cleanIdle(s.idleMinutes),
+      aiChatCap: cleanChatCap(s.aiChatCap),
       reminderTime: cleanTime(s.reminderTime),
       aiProvider: cleanProvider(s.aiProvider),
       aiModel: cleanModel(s.aiModel),
@@ -110,6 +113,7 @@ export const setObservatoryNewPerDay = (newPerDay: number) => update({ newPerDay
 export const setObservatoryDailyGoal = (dailyGoal: number) => update({ dailyGoal: cleanDailyGoal(dailyGoal) });
 export const setObservatoryKeywordSort = (keywordSort: boolean) => update({ keywordSort });
 export const setObservatoryFlag = (flag: Flag, on: boolean) => update({ [flag]: on });
+export const setObservatoryChatCap = (aiChatCap: number) => update({ aiChatCap: cleanChatCap(aiChatCap) });
 export const setObservatoryIdleMinutes = (idleMinutes: number) => update({ idleMinutes: cleanIdle(idleMinutes) });
 export const setObservatoryReminderTime = (reminderTime: string) => update({ reminderTime: cleanTime(reminderTime) });
 export const setObservatoryAiProvider = (aiProvider: AiChoice) => update({ aiProvider: cleanProvider(aiProvider) });

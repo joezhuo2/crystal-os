@@ -6,6 +6,8 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
 export const SETUP_KEYS = [
   { key: "GOOGLE_CLIENT_ID", label: "Google client ID", placeholder: "xxxx.apps.googleusercontent.com", secret: false },
   { key: "GOOGLE_CLIENT_SECRET", label: "Google client secret", placeholder: "GOCSPX-…", secret: true },
+  { key: "PLAID_CLIENT_ID", label: "Plaid client ID", placeholder: "From dashboard.plaid.com, for bank sync", secret: false },
+  { key: "PLAID_SECRET", label: "Plaid secret", placeholder: "Production secret", secret: true },
 ] as const;
 
 export type SetupKey = (typeof SETUP_KEYS)[number]["key"];

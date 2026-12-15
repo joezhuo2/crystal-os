@@ -54,6 +54,11 @@ describe("createApiHandler", () => {
     expect(res.status).toBe(401);
   });
 
+  it("routes /api/plaid through the auth gate", async () => {
+    const res = await call("GET", "/api/plaid/status");
+    expect(res.status).toBe(401);
+  });
+
   it("routes /api/calendar through the auth gate", async () => {
     const res = await call("GET", "/api/calendar/status");
     expect(res.status).toBe(401);

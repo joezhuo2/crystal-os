@@ -40,7 +40,12 @@ vi.mock("@/lib/localDb", () => ({
     }),
   },
 }));
+vi.mock("@/hooks/useBanks", () => ({ useBankAutoSync: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ deliver: h.deliver }));
+vi.mock("@/lib/fx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/fx")>()),
+  useUsdCad: () => 1.4,
+}));
 vi.mock("@/lib/notifySettings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifySettings")>()),
   isQuiet: () => h.quiet,

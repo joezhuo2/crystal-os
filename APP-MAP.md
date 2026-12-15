@@ -186,13 +186,15 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 |---|---|---|---|
 | Page layout | Header and sections | `src/modules/financials/FinancialsPage.tsx` | `FinancialsPage`, `SummaryTiles` |
 | Header buttons | Icon-only Categories, Rules, Recurring, Import CSV, Sync (themed tooltips, press animation); Quick Add stays text | `src/modules/financials/FinancialsPage.tsx`, `src/components/ui/icon-button.tsx` | `IconButton`, `CategoryManagerButton iconOnly` |
-| Mail sync | Sync scans 365 days of Gmail for card alerts and e-Transfers | `src/modules/financials/useMailSync.ts`, `src/modules/financials/mailImport.ts` | `useMailSync`, `importMailTransactions` |
+| Sync | Scans 365 days of Gmail for card alerts and e-Transfers, then fetches connected banks | `src/modules/financials/useMailSync.ts`, `src/modules/financials/mailImport.ts`, `src/hooks/useBanks.ts` | `useMailSync`, `importMailTransactions`, `useBankSync` |
+| Connected banks | Bottom of the Accounts card: connect, sign in again, disconnect (Plaid); synced accounts have no delete button | `src/modules/financials/BankLinks.tsx`, `src/hooks/useBanks.ts`, `src/modules/financials/bankImport.ts`, `src/lib/bank.ts` | `BankLinks`, `useConnectBank`, `importBank`, `planBankImport` |
 | Charts | Cash flow, donut, savings | `src/modules/financials/FinancialsPage.tsx` | `CashFlowChart`, `CategoryDonut`, `SavingsTrend` |
 | Chart primitives | Axes, tooltip | `src/modules/financials/FinanceCharts.tsx` | `LineAreaChart`, `DonutChart`, `ChartFrame` |
-| Transactions | Table and add/edit drawer | `src/modules/financials/FinancialsPage.tsx` | `TransactionList`, `TransactionDrawer` |
-| Panels | Budgets, bills, accounts, goals | `src/modules/financials/VaultPanels.tsx` | `BudgetsCard`, `UpcomingCard`, `AccountsCard`, `GoalsCard` |
+| Currency bar | All / USD / CAD pills beside Period, shown once a USD transaction exists; scopes the summary tiles, charts and list (All converts USD to CAD) | `src/modules/financials/FinancialsPage.tsx`, `src/components/ui/pill-tabs.tsx`, `src/lib/fx.ts` | `FinancialsPage`, `PillTabs`, `inView`, `useUsdCad` |
+| Transactions | Table and add/edit drawer (USD/CAD select); each row's currency badge flips USD/CAD, USD rows show the CAD amount muted | `src/modules/financials/FinancialsPage.tsx` | `TransactionList`, `TransactionDrawer` |
+| Panels | Budgets, bills, accounts, goals (always CAD, USD converted) | `src/modules/financials/VaultPanels.tsx` | `BudgetsCard`, `UpcomingCard`, `AccountsCard`, `GoalsCard` |
 | Dialogs | Recurring, rules, CSV, receipt | `src/modules/financials/VaultDialogs.tsx` | `RecurringDialog`, `RulesDialog`, `CsvImportDialog`, `ReceiptDialog` |
-| Auto-run | Invisible; imports mail purchases and e-Transfers | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
+| Auto-run | Invisible; imports mail purchases and e-Transfers, and syncs banks every 6 hours | `src/modules/financials/VaultAutomation.tsx` | `VaultAutomation` |
 
 ## 8. The Ledger (trades)
 
@@ -211,7 +213,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
-| Page, tabs, stats | Layout, icon-only Sync and Import CSV (`src/components/ui/icon-button.tsx`) | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
+| Page, tabs, stats | Layout, icon-only Sync and Import CSV (`src/components/ui/icon-button.tsx`), tabs from `src/components/ui/pill-tabs.tsx` | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
 | Tables | Closed, open, orders, tags, FX | `src/modules/trades/TradesPage.tsx` | `ClosedTable`, `OpenTable`, `OrdersTable`, `TagsTable`, `FxTable` |
 | Not taken tab | Paper trades skipped or passed on, "Not taken" badge, add/edit/delete | `src/modules/trades/MissedTrades.tsx` | `MissedTrades`, `MissedTradeDialog`, `NotTakenBadge` |
 | Stat tiles and cards | Between the StatsStrip and the section tabs: unit dropdown and 8 tiles above the charts, equal-height (h-60) scrollable cards below the calendar. R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
@@ -271,17 +273,17 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Page, tabs, course grid | Landing | `src/modules/observatory/ObservatoryPage.tsx` | `ObservatoryPage`, `CourseCard`, `StudyHeader`, `GoalRing` |
 | Deep Sky tab | Project ideas | `src/modules/observatory/deepsky/DeepSkyView.tsx` | `DeepSkyView` |
 | Course page | Tabs Overview/Topics/Resources/Grades | `src/modules/observatory/CoursePage.tsx` | `CoursePage` |
-| Resources / grades tabs | Files, marks | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx` | `ResourcesTab`, `GradesTab` |
+| Resources / grades tabs | Files, marks; file search box with PDF file names beside titles; Back from the reader restores the list scroll | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx`, `FileSearch.tsx` | `ResourcesTab`, `GradesTab`, `FileSearch` |
 | Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
-| Inbox / pool | Unsorted PDFs, question pool | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx` | `InboxView`, `PoolView` |
+| Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
-| PDF reader | Reader + AI | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx` | `ReaderView`, `ReaderAi` |
-| AI chat | Ask panel | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx` | file names |
+| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, delete button, toolbar Hide/Show AI marks) | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
+| AI chat | Ask panel; reader chats saved per PDF and restored on reopen | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
 | Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
 | Palette commands | Observatory entries in search | `src/modules/observatory/ObservatoryCommands.tsx` | file |
 | Review reminder | Nag | `src/modules/observatory/ReviewReminder.tsx` | file |
-| Settings block | Observatory settings | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
+| Settings block | Observatory settings, incl. Saved AI chats cap (`ObservatoryChatCapInput`) | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
 
 ## 12. The Nebula (Claude chat client)
 
@@ -304,7 +306,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Embedded CLI | Terminal pane | `src/components/nebula/NebulaCli.tsx` | `NebulaCli` |
 | Token panel, tips, setup | Extras | `src/components/nebula/TokenPanel.tsx`, `NebulaTip.tsx`, `NebulaSetupCard.tsx` | file names |
 | Dialogs | New project, instructions, saved prompts | `src/components/nebula/NewProjectDialog.tsx`, `ProjectInstructionsDialog.tsx`, `SavedPromptsMenu.tsx` | file names |
-| Theme colours | Nebula accent picker | `src/components/nebula/NebulaThemeControls.tsx` | file |
+| Theme colours | Nebula accent picker (themed popover swatches) | `src/components/nebula/NebulaThemeControls.tsx`, `src/components/ui/color-picker.tsx` | `ColorSwatchButton` |
 | Settings block | Nebula settings | `src/components/nebula/NebulaSettingsSection.tsx` | file |
 
 ## 13. The Portal (embedded web apps)
@@ -352,7 +354,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | AI / API keys | Provider settings | `src/components/views/SettingsPage.tsx` | `AiSettings`, `CourierAiSettings`, `SetupKeysRow` |
 | Notifications | Reminders, DND | `src/components/views/SettingsPage.tsx` | `EventLeadInput`, `TestNotificationButton` |
 | Install & update | Updater/installers | `src/components/views/InstallerSection.tsx` | file |
-| Category editor | Finance categories | `src/components/views/CategoryManager.tsx` | file |
+| Category editor | Finance categories; row and new-category colour open the themed picker popover | `src/components/views/CategoryManager.tsx`, `src/components/ui/color-picker.tsx` | `FinancialRow`, `ColorSwatchButton` |
 | Island settings | Island block | `src/modules/island/IslandSettingsSection.tsx` | file |
 | Observatory / Nebula blocks | Own settings | `src/modules/observatory/ObservatorySettingsSection.tsx`, `src/components/nebula/NebulaSettingsSection.tsx` | files |
 | Global shortcut dialog | Open-search hotkey | `src/components/HotkeySettingsDialog.tsx` | file |
@@ -403,7 +405,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Page enter fade | `src/lib/viewFade.ts` |
 | Global CSS, Tailwind layers, per-page roots (`home-root`, `orbit-root`, ...) | `src/index.css`, `src/lite.css` |
 | Theme tokens and themes | `src/theme.css`, `tailwind.config.ts`, `src/lib/themeSettings.ts` |
-| Shared UI primitives (shadcn + custom) | `src/components/ui/` (`button`, `dialog`, `alert-dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `slider`, `input`, `tooltip`, `glass-tooltip`, `toast`/`toaster`/`sonner`, `command`, `calendar`, `color-picker`, `field-controls`, `number-input`, `animated-number`, `dashboard-skeletons`, `modal-dialog`). Home cards open their page through `CardLink` (`src/components/views/CardLink.tsx`) |
+| Shared UI primitives (shadcn + custom) | `src/components/ui/` (`button`, `dialog`, `alert-dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `slider`, `input`, `tooltip`, `glass-tooltip`, `toast`/`toaster`/`sonner`, `command`, `calendar`, `color-picker` (`ColorPicker`, `ColorSwatchButton`: themed HSV popover, conversions in `src/lib/hsv.ts`), `field-controls`, `number-input`, `animated-number`, `dashboard-skeletons`, `modal-dialog`). Home cards open their page through `CardLink` (`src/components/views/CardLink.tsx`) |
 | App data context (tasks, transactions, categories) | `src/contexts/AppContext.tsx` |
 | Auth context | `src/contexts/AuthContext.tsx` |
 | UI state store (quick add open etc.) | `src/lib/appUi.ts` |
@@ -427,4 +429,4 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Portal embedded webviews | `src-tauri/src/portal.rs` |
 | Terminal PTY | `src-tauri/src/terminal.rs` |
 | Main window chrome | `src-tauri/src/window.rs` |
-| Mail, calendar, trades, AI, Obsidian data endpoints | `server/mail/`, `server/calendar/`, `server/trades/`, `server/ai/`, `server/obsidian/` |
+| Mail, calendar, bank, trades, AI, Obsidian data endpoints | `server/mail/`, `server/calendar/`, `server/plaid/`, `server/trades/`, `server/ai/`, `server/obsidian/` |

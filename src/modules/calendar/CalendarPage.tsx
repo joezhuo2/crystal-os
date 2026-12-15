@@ -3,7 +3,6 @@ import { useDialogExit } from "@/hooks/useDialogExit";
 import { TopicChips, TopicLinkControl } from "@/modules/observatory/TopicLinkControl";
 import { TopicNavigateContext } from "@/modules/observatory/topicLinkIndex";
 import type { TabId } from "@/modules/registry";
-import { apiRequest } from "@/lib/apiRequest";
 import { isDesktop, openExternal, usesSidecar } from "@/lib/platform";
 import { useMailDigest, useMailStatus } from "@/hooks/useMail";
 import { deliveryEvents, isDelivery, mailWasConnected } from "@/lib/mail";
@@ -69,6 +68,7 @@ import {
   ALL_CALENDARS,
   useCalendarList,
   useCalendarStatus,
+  useConnectCalendar,
   useCreateEvent,
   useDeferredDeleteEvent,
   useDisconnectCalendar,
@@ -141,26 +141,7 @@ function ConnectPanel({
   message?: string;
   isLoading: boolean;
 }) {
-  const [connectError, setConnectError] = useState<string | null>(null);
-
-  // A top-level <a href> cannot carry the Authorization header, so this route
-  // is fetched rather than navigated to; the server returns the consent URL and
-  // the browser goes there afterwards.
-  async function startConnect() {
-    setConnectError(null);
-    try {
-      const { url } = await apiRequest<{ url: string }>(
-        "/api/calendar/auth/start",
-        undefined,
-        "Calendar API error",
-      );
-      await openExternal(url);
-    } catch (err) {
-      setConnectError(
-        err instanceof Error ? err.message : "Could not start Google sign-in.",
-      );
-    }
-  }
+  const connect = useConnectCalendar();
 
   if (isLoading) {
     return (
@@ -191,15 +172,20 @@ function ConnectPanel({
         <div className="space-y-2">
           <button
             type="button"
-            onClick={startConnect}
+            onClick={() => connect.mutate()}
             className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg px-4 py-2.5 text-sm font-medium transition-colors"
           >
             <CalendarDays className="w-4 h-4" />
             Connect Google Calendar
           </button>
-          {connectError && (
+          {connect.error && (
             <p role="alert" className="text-xs text-destructive">
-              {connectError}
+              {connect.error.message || "Could not start Google sign-in."}
+            </p>
+          )}
+          {connect.isSuccess && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Finish signing in in your browser. Your calendar appears here afterwards.
             </p>
           )}
         </div>
@@ -1410,12 +1396,12 @@ export default function CalendarPage({ onNavigate }: { onNavigate?: (tab: TabId)
       onSuccess: () => toast.success(account ? `${account} disconnected` : "Google Calendar disconnected"),
     });
   };
-  const addAccount = () => {
-    apiRequest<{ url: string }>("/api/calendar/auth/start", undefined, "Calendar API error")
-      .then(({ url }) => openExternal(url))
-      .then(() => toast("Finish signing in in your browser", { description: "The new calendars appear here afterwards." }))
-      .catch((err: Error) => toast.error("Could not start Google sign-in", { description: err.message }));
-  };
+  const connect = useConnectCalendar();
+  const addAccount = () =>
+    connect.mutate(undefined, {
+      onSuccess: () => toast("Finish signing in in your browser", { description: "The new calendars appear here afterwards." }),
+      onError: (err) => toast.error("Could not start Google sign-in", { description: err.message }),
+    });
   useShortcut("horizon.signOut", () => disconnectCalendar(), connected);
   useShortcut("horizon.openToday", () => {
     const now = toLocalDateStr();

@@ -3,7 +3,7 @@ import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { useAppActivity } from "@/lib/appActivity";
 import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
-import { ArrowDown, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -11,6 +11,7 @@ import ObservatoryFolderInput, {
   ObservatoryAiProvider,
   ObservatoryAiThresholdSlider,
   ObservatoryDailyGoalInput,
+  ObservatoryChatCapInput,
   ObservatoryDeepSkyFolders,
   ObservatoryFlagSwitch,
   ObservatoryIdleInput,
@@ -56,6 +57,7 @@ import { MAX_MAIL_AUTO_FETCH_MINUTES, mailAutoFetchSettings, useMailAutoFetchMin
 import { ThemedCombobox, ThemedSelect, TimeField } from "@/components/ui/field-controls";
 import { secondZone, useSecondZone } from "@/lib/homeExtras";
 import { ledgerSettings, useLedgerSettings, type ResultUnit } from "@/lib/ledgerSettings";
+import { useVaultSettings, vaultSettings } from "@/lib/vaultSettings";
 import { AccountSizeInput } from "@/modules/trades/AccountSizeInput";
 
 const ZONE_OPTIONS = [
@@ -611,10 +613,10 @@ function SetupKeysRow() {
       title="Local API keys"
       description={
         !status
-          ? "Google keys for the calendar and mail."
+          ? "Google keys for the calendar and mail, Plaid keys for bank sync."
           : missing.length
-            ? `Missing: ${missing.join(", ")}. The calendar and mail need them.`
-            : "Google keys are saved on this device."
+            ? `Missing: ${missing.join(", ")}. The calendar and mail need the Google keys; bank sync needs the Plaid keys.`
+            : "Google and Plaid keys are saved on this device."
       }
     >
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -867,6 +869,7 @@ export default function SettingsPage() {
   const notifications = useNotifySettings();
   const capacity = useCapacitySettings();
   const ledger = useLedgerSettings();
+  const vault = useVaultSettings();
   const { uninstalled } = useInstalledModules();
   const has = (id: TabId) => !uninstalled.includes(id);
 
@@ -1381,6 +1384,17 @@ export default function SettingsPage() {
           </Section>
         )}
 
+        {has("financials") && (
+          <Section id="financials" icon={Wallet} title="The Vault">
+            <Row title="AI categories" description="Picks a category for mail and bank imports that your rules and past transactions don't match. Only the transaction names and your category names are sent to this provider. None turns it off. Default None.">
+              <AiProviderSelect value={vault.aiProvider} onChange={vaultSettings.setAiProvider} label="Vault AI provider" />
+            </Row>
+            <Row title="AI model" description="Blank uses the provider's default model from the AI section.">
+              <AiModelInput provider={vault.aiProvider} value={vault.aiModel} onCommit={vaultSettings.setAiModel} label="Vault AI model" />
+            </Row>
+          </Section>
+        )}
+
         {has("trades") && (
           <Section id="ledger" icon={CandlestickChart} title="The Ledger">
             <Row title="Show results in" description="Dollars, or R: profit and loss divided by the risk you planned, |entry - stop| x quantity from the journal stop. Trades without a stop are left out of R figures.">
@@ -1453,6 +1467,9 @@ export default function SettingsPage() {
             </Row>
             <Row title="Deep Sky: suggest from my projects" description="Suggest things to learn from the projects in the folders below. Needs a provider. Default off.">
               <ObservatoryFlagSwitch flag="deepSkyProjects" label="Deep Sky: suggest from my projects" needsAi />
+            </Row>
+            <Row title="Saved AI chats" description="How many reader chats are kept and reopened with their PDF, counted across every course. The oldest go first, sooner if their images are large. Default 5.">
+              <ObservatoryChatCapInput />
             </Row>
             <Row title="Deep Sky project folders" description="Vault folders to look at, separated by commas.">
               <ObservatoryDeepSkyFolders />

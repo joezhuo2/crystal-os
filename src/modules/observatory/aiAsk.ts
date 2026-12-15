@@ -185,6 +185,7 @@ export async function askScope(
   onEvent: (e: AiStreamEvent) => void,
   onSources: (sent: AskSource[]) => void,
   signal?: AbortSignal,
+  extraSystem?: string,
 ): Promise<void> {
   const ai = observatoryAi();
   if (!ai) throw new Error("Pick an AI provider in Settings → The Observatory");
@@ -261,7 +262,7 @@ export async function askScope(
     {
       provider: ai.provider,
       model: ai.model || undefined,
-      system: ANSWER_SYSTEM,
+      system: extraSystem ? `${ANSWER_SYSTEM} ${extraSystem}` : ANSWER_SYSTEM,
       messages: [...turns.slice(0, -1).map((t) => ({ role: t.role, content: t.text })), { role: "user", content: parts }],
       maxTokens: 16000,
     },

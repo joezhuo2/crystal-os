@@ -2,14 +2,17 @@ import { useMemo } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiChat } from "./AiChat";
-import { askScope, type AskScope } from "./aiAsk";
+import { askScope, type AskScope, type AskTurn } from "./aiAsk";
 import { imageUrl, type AiImage } from "./aiImages";
 import { streamCapture } from "./aiStudy";
+import { PDF_MARKS_PROMPT, REGION_MARKS_PROMPT } from "./marks";
 import { useObservatoryAi, useObservatorySettings } from "./settings";
 
 const DEFAULT_ASK = "Help me with what I highlighted.";
 
-export function ReaderAi({ image, onClear, scope, onPage }: { image: AiImage | null; onClear: () => void; scope?: AskScope; onPage?: (page: number) => void }) {
+interface Props { image: AiImage | null; onClear: () => void; scope?: AskScope; onPage?: (page: number) => void; turns?: AskTurn[]; onTurns?: (turns: AskTurn[]) => void }
+
+export function ReaderAi({ image, onClear, scope, onPage, turns, onTurns }: Props) {
   const ai = useObservatoryAi();
   const { aiCaptureAsk, aiAskResource } = useObservatorySettings();
   const src = useMemo(() => (image ? imageUrl(image) : ""), [image]);
@@ -18,10 +21,13 @@ export function ReaderAi({ image, onClear, scope, onPage }: { image: AiImage | n
   if (!image && aiAskResource && scope)
     return (
       <AiChat
-        run={(turns, onEvent, onSources, signal) => askScope(scope, turns, onEvent, onSources, signal)}
+        run={(t, onEvent, onSources, signal) => askScope(scope, t, onEvent, onSources, signal, PDF_MARKS_PROMPT)}
         label="Ask about this PDF"
         placeholder="Ask about this PDF, or drag a box over the page to ask about one region"
         finding
+        stripMarks
+        initialTurns={turns}
+        onTurns={onTurns}
         onSource={(s) => s.page && onPage?.(s.page)}
       />
     );
@@ -29,11 +35,14 @@ export function ReaderAi({ image, onClear, scope, onPage }: { image: AiImage | n
 
   return (
     <AiChat
-      run={(turns, onEvent, _onSources, signal) => streamCapture(image, turns, onEvent, signal)}
+      run={(t, onEvent, _onSources, signal) => streamCapture(image, t, onEvent, signal, REGION_MARKS_PROMPT)}
       label="Ask about the captured region"
       placeholder="What do you want to know? Leave blank for a general explanation"
       defaultAsk={DEFAULT_ASK}
       autoAsk={aiCaptureAsk}
+      stripMarks
+      initialTurns={turns}
+      onTurns={onTurns}
     >
       <div className="relative w-fit">
         <img src={src} alt="Captured region" className="max-h-40 rounded-md border border-border/60 bg-white object-contain" />

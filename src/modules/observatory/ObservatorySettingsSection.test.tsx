@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { act } from "react";
 import {
+  ObservatoryChatCapInput,
   ObservatoryDailyGoalInput,
   ObservatoryDeepSkyFolders,
   ObservatoryFlagSwitch,
@@ -29,6 +30,18 @@ describe("Observatory settings", () => {
     fireEvent.blur(goal);
     expect(readObservatorySettings().dailyGoal).toBe(20);
     expect(goal.value).toBe("20");
+  });
+
+  it("saves the Saved AI chats cap on blur, clamped", () => {
+    render(<ObservatoryChatCapInput />);
+    const cap = screen.getByLabelText("Saved AI chats") as HTMLInputElement;
+    expect(cap.value).toBe("5");
+    fireEvent.change(cap, { target: { value: "8" } });
+    fireEvent.blur(cap);
+    expect(readObservatorySettings().aiChatCap).toBe(8);
+    fireEvent.change(cap, { target: { value: "500" } });
+    fireEvent.blur(cap);
+    expect(readObservatorySettings().aiChatCap).toBe(20);
   });
 
   it("saves the target retention from the slider", () => {

@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ColorSwatchButton } from "@/components/ui/color-picker";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useHarness } from "@/hooks/useHarness";
@@ -23,16 +24,15 @@ export default function NebulaThemeControls() {
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Colours</p>
         <div className="flex gap-3">
           {theme.colors.map((color, index) => (
-            <label key={index} className="flex flex-1 flex-col items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="color"
+            <div key={index} className="flex flex-1 flex-col items-center gap-1.5 text-xs text-muted-foreground">
+              <ColorSwatchButton
                 value={color}
-                onChange={(e) => setColor(index, e.target.value)}
-                className="nebula-color-input h-10 w-full cursor-pointer rounded-lg border border-white/10 bg-transparent"
-                aria-label={`${COLOR_LABELS[index]} colour`}
+                onChange={(c) => setColor(index, c)}
+                label={`${COLOR_LABELS[index]} colour`}
+                className="h-10 w-full rounded-lg border border-white/10"
               />
               {COLOR_LABELS[index]}
-            </label>
+            </div>
           ))}
         </div>
       </div>

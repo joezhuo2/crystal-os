@@ -43,7 +43,7 @@ const BENCH = "hsl(239 84% 67%)";
 
 function Card({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={`glass-card h-60 overflow-y-auto overflow-x-hidden scrollbar-thin p-3 space-y-2 min-w-0 ${className}`}>
+    <section aria-label={title} className={`glass-card h-60 overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin p-3 space-y-2 min-w-0 ${className}`}>
       <h3 className="text-xs text-muted-foreground uppercase tracking-widest">{title}</h3>
       {children}
     </section>
@@ -321,7 +321,7 @@ export function LedgerStats({
       {children}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="glass-card h-60 overflow-y-auto overflow-x-hidden scrollbar-thin min-w-0 [&>section]:border-0">
+        <div className="glass-card h-60 overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin min-w-0 [&>section]:border-0">
           <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
         </div>
 

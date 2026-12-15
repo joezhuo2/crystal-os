@@ -111,7 +111,10 @@ export function createCalendarAuth(config: CalendarConfig) {
       tokens.map(async (token) => ({ account: await accountOf(token), client: clientFor(token) })),
     );
     const sources = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    if (sources.length === 0) throw (settled[0] as PromiseRejectedResult).reason;
+    if (sources.length === 0) {
+      const reasons = settled.map((r) => (r as PromiseRejectedResult).reason);
+      throw reasons.find((r) => !isRevoked(r)) ?? reasons[0];
+    }
     return sources;
   }
 
@@ -181,7 +184,12 @@ export function createCalendarAuth(config: CalendarConfig) {
       );
     }
     const account = await accountOf(token);
-    const replaced = tokens.filter((t) => t !== token && accounts.get(t) === account);
+    const others = tokens.filter((t) => t !== token);
+    const checked = await Promise.allSettled(others.map(accountOf));
+    const replaced = others.filter((_, i) => {
+      const r = checked[i];
+      return r.status === "fulfilled" ? r.value === account : isRevoked(r.reason);
+    });
     for (const old of replaced) forget(old);
     tokens = [...tokens.filter((t) => !replaced.includes(t) && t !== token), token];
   }

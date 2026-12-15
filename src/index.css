@@ -977,15 +977,6 @@
     animation: nebula-fallback-swirl 90s linear infinite;
   }
 
-  .nebula-color-input::-webkit-color-swatch-wrapper {
-    padding: 3px;
-  }
-
-  .nebula-color-input::-webkit-color-swatch {
-    border: none;
-    border-radius: 0.4rem;
-  }
-
   @keyframes nebula-attention {
     0%,
     100% {

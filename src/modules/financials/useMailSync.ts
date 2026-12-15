@@ -1,20 +1,21 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAppActions, useTransactions } from "@/contexts/AppContext";
+import { useAppActions, useFinancialCategories, useTransactions } from "@/contexts/AppContext";
 import { useFinance } from "@/hooks/useFinance";
 import { scanMailTransactions } from "@/lib/mail";
 import { importMailTransactions } from "./mailImport";
 import { useKnownSources } from "./shared";
 
 export function useMailSync() {
-  const { addTransaction } = useAppActions();
+  const { addTransaction, updateTransaction } = useAppActions();
   const history = useTransactions();
+  const categories = useFinancialCategories();
   const known = useKnownSources();
   const { rules } = useFinance();
   return useMutation({
     mutationFn: async () => {
       const scan = await scanMailTransactions();
-      const names = await importMailTransactions({ items: scan.items, transfers: scan.transfers, known, rules, history, addTransaction });
+      const names = await importMailTransactions({ items: scan.items, transfers: scan.transfers, known, rules, history, categories, addTransaction, updateTransaction });
       return { names, errors: scan.errors };
     },
     onSuccess: ({ names, errors }) => {

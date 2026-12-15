@@ -25,6 +25,7 @@ import { useAtmosphere } from "@/lib/atmosphereStore";
 import { auroraStrength, pineRidge } from "@/lib/atmosphereScene";
 import { useVaultNotes } from "@/hooks/useVault";
 import { usesSidecar } from "@/lib/platform";
+import { inBase, useUsdCad } from "@/lib/fx";
 import { useImageBackdrop } from "@/lib/imageBackdrop";
 import { useAppActivity } from "@/lib/appActivity";
 import {
@@ -621,12 +622,13 @@ function VaultSticker({ onClick }: { onClick?: () => void }) {
   const financialCategories = useFinancialCategories();
   const loading = useAppLoading();
   const month = toLocalDateStr().slice(0, 7);
+  const rate = useUsdCad();
 
   // Only this month's totals come out of the cache, so editing an older
   // transaction does not re-render the card.
   const selectMonth = useCallback(
     (transactions: Transaction[]) => {
-      const monthTx = transactions.filter((t) => t.date.startsWith(month));
+      const monthTx = inBase(transactions.filter((t) => t.date.startsWith(month)), rate);
       const income = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
       const spent = monthTx.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
       const byCategory = new Map<string, number>();
@@ -636,7 +638,7 @@ function VaultSticker({ onClick }: { onClick?: () => void }) {
       const [topId, topAmount] = [...byCategory].sort((a, b) => b[1] - a[1])[0] ?? [];
       return { count: monthTx.length, income, spent, net: income - spent, topId, topAmount };
     },
-    [month],
+    [month, rate],
   );
   const totals = useTransactions(selectMonth);
 

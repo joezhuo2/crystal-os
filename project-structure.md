@@ -1,0 +1,246 @@
+# Project structure
+
+Back to the [README](README.md). To find the file behind something on screen, use [APP-MAP.md](APP-MAP.md).
+
+```
+server/
+├── obsidian/
+│   ├── plugin.ts               # Vite middleware: /api/obsidian/* routes
+│   ├── vault.ts                # Node vault I/O (fast-glob, gray-matter) over src/lib/vaultCore.ts
+│   └── vault.test.ts           # Unit tests over vault.ts
+├── calendar/
+│   ├── plugin.ts               # Vite middleware: /api/calendar/* routes
+│   ├── oauth.ts                # OAuth2 client, refresh-token store, consent + revoke
+│   ├── events.ts               # Google Calendar calls + event shape mapping
+│   ├── envFile.ts              # Read/upsert a single key in .env.local
+│   ├── errors.ts               # CalendarError (message + HTTP status)
+│   ├── envFile.test.ts         # Unit tests over envFile.ts
+│   └── events.test.ts          # Unit tests over the event mappers
+├── mail/                       # Gmail and Outlook: sign-in, fetch, cache, sorting, e-Transfer and withdrawal parsing (/api/mail/*)
+├── trades/                     # Wealthsimple order emails into trades.json (/api/trades/*)
+├── plaid/                      # Bank connections: Plaid calls, encrypted token store (/api/plaid/*)
+├── ai/                         # Streaming chat through Claude, NVIDIA NIM or OmniRoute (/api/ai/*)
+├── data/                       # The local JSON tables, and the one-time Supabase import (/api/data/*)
+├── auth/
+│   └── requireUser.ts          # Local token check for every /api route
+├── sidecar.ts                  # Node sidecar (crystal-api): serves the APIs on 127.0.0.1:8787
+└── standalone.ts               # Every middleware, shared by dev server, preview, and sidecar
+
+src/
+├── assets/
+│   ├── atmosphere-backdrop.webp # The Atmosphere's default background (a misty forest lake)
+│   ├── engine-backdrop.webp    # The Engine's red black hole background
+│   ├── home-backdrop.webp      # The Pulse (Home) background: a white-gold black hole
+│   ├── settings-backdrop.jpg   # Settings background: a rose and indigo black hole tearing a star apart
+│   ├── horizon-backdrop.webp   # The Horizon's black hole background
+│   └── orbit-backdrop.webp     # The Orbit's pale black hole background
+├── components/
+│   ├── layout/
+│   │   ├── AppSplash.tsx       # "Crystal OS / Loading…" splash while the session restores (Orbit black hole under glass), plus the shared CrystalGem
+│   │   ├── Navigation.tsx      # Sidebar + BottomNav (Terminal/Portal/Nebula/Atmosphere/Archive/Horizon/Engine restyle the sidebar); the sidebar expands over the page
+│   │   ├── BackdropSlot.tsx    # Keeps a left tab's backdrop mounted, hidden and paused, so switching back is instant
+│   │   ├── TerminalStatic.tsx  # Static-noise backdrop for the Terminal tab
+│   │   ├── AtmosphereBackdrop.tsx # Living Sky for The Atmosphere: sky, sun/moon, aurora, clouds, rain/snow/lightning
+│   │   ├── ImageBackdrop.tsx   # Blurred black hole behind Home, Settings, The Horizon, The Engine, The Orbit or The Portal
+│   │   ├── StarCanvas.tsx      # Twinkling star canvas (Atmosphere night sky)
+│   │   └── ObsidianBackdrop.tsx # Crystal backdrop and cursor light for The Archive
+│   ├── portal/
+│   │   ├── PortalNavbar.tsx    # App pills (drag, right-click menu), browser controls
+│   │   ├── PortalSkeleton.tsx  # Themed placeholder shown while an app's page loads
+│   │   └── AddPortalAppDialog.tsx # Presets + custom https app
+│   ├── ui/                     # shadcn/ui components in use, plus app controls (25 files)
+│   │   ├── field-controls.tsx  # ThemedSelect, ThemedCombobox, DateField, TimeField (portalled popups)
+│   │   ├── glass-tooltip.tsx   # GlassTip: gradient-bordered tooltip used in place of `title`, drawn above the page
+│   │   └── dashboard-skeletons.tsx # Per-widget loading skeletons for the home page
+│   ├── views/                  # Core pages and shared view components
+│   │   ├── HomePage.tsx        # Clock, weather, Vault, Engine, today's events, themed weather, Horizon and Archive widgets (the Engine box themed too)
+│   │   ├── HomeGrid.tsx        # Home's rearrangeable grid: drag to move, edit mode to resize, hide and reset
+│   │   ├── HomeSpaces.tsx      # Home's themed Nebula, Portal and Terminal boxes
+│   │   ├── SettingsPage.tsx    # Hotkeys, launch at login, notifications, vault folder, Atmosphere effects and image, page Backgrounds, Install & update
+│   │   ├── InstallerSection.tsx# Check for updates, release picker, installer download, build-from-source log
+│   │   └── CategoryManager.tsx # Category CRUD for tasks/finances
+│   ├── ChangelogDialog.tsx     # Fixed-size, scrollable "What's new" popup
+│   ├── ChangelogNotice.tsx     # Opens ChangelogDialog on the first launch after an update
+│   ├── CommandPalette.tsx      # Search, NL commands, vault note results
+│   ├── NotificationScheduler.tsx # Checks task due times and calendar reminders every 30 s while signed in
+│   └── QuickAddDialog.tsx      # Append a capture to a vault note
+├── modules/                    # One folder per installable section (Settings → Packages)
+│   ├── registry.ts             # Every module in default sidebar order; the source of TabId
+│   ├── types.ts                # ModuleManifest: label, icon, description, page loader, flags
+│   ├── home/, settings/        # Manifests for the two built-in pages (their views stay in components/views)
+│   ├── orbit/                  # manifest.ts + the page and its components
+│   │   ├── OrbitPage.tsx       # The Orbit: weekly/monthly/yearly review cards, reflection and vault export
+│   │   ├── OrbitCharts.tsx     # The Orbit's SVG focus bars, money bars and task rings
+│   │   ├── FocusPie.tsx        # The Orbit's focus-by-task donut chart and legend
+│   │   ├── OrbitAutoExport.tsx # Writes each ready review to the vault when auto-export is on
+│   │   ├── OrbitReadyNotifier.tsx # Toast (and native notification) when a review becomes ready
+│   │   ├── MoodCard.tsx        # The Orbit's mood against habits-done and focus-time correlation card
+│   │   ├── HabitsToday.tsx     # The Today card's habit chips and week/month grid
+│   │   └── HabitManager.tsx    # Add, rename, recolour, reorder and remove habits
+│   ├── tasks/                  # manifest.ts + the page and its components
+│   │   ├── TasksPage.tsx       # Task list, form (with estimates), filtering, Pomodoro
+│   │   ├── TaskViewMenu.tsx    # The Engine's Sort & Filter button and popover
+│   │   ├── TaskCompletion.tsx  # Check and strikethrough animations for ticking a task card
+│   │   ├── CapacityBar.tsx     # Fits today? card for The Engine and the slim strip on Home's Engine card
+│   │   ├── PomodoroTimer.tsx   # Focus timer component
+│   │   └── PomodoroTask.tsx    # "Focusing on" task picker and drop target under Start/Reset
+│   ├── calendar/               # manifest.ts + the page and its components
+│   │   ├── CalendarPage.tsx    # Google Calendar: month, week, day + agenda, event CRUD
+│   │   └── TimeGrid.tsx        # Hour-by-hour columns for the week and day views
+│   ├── financials/             # manifest.ts + the page and its components
+│   │   ├── FinancialsPage.tsx  # Period control, totals, charts, transaction list and form
+│   │   ├── VaultPanels.tsx     # Budgets, Upcoming (recurring, bills and card payments), Accounts and net worth, Goals
+│   │   ├── VaultDialogs.tsx    # Recurring, category rules, CSV import and receipt dialogs
+│   │   ├── VaultAutomation.tsx # Logs recurring items and purchases from mail, syncs banks; budget, bill and card payment alerts
+│   │   ├── mailImport.ts       # Mail purchases, e-Transfers and payouts into transactions, with AI categories
+│   │   ├── bankImport.ts       # Bank transactions and balances into The Vault, matched to what is already there
+│   │   ├── BankLinks.tsx       # Connect, sign in again and disconnect banks, on the Accounts card
+│   │   └── FinanceCharts.tsx   # Cash flow, spending donut and savings trend as plain SVG
+│   ├── weather/                # manifest.ts + the page and its components
+│   │   ├── WeatherPage.tsx     # Detailed weather view
+│   │   └── AirSunCards.tsx     # Atmosphere cards: air quality (AQHI), UV index, daylight bar
+│   ├── archive/                # manifest.ts + the page and its components
+│   │   ├── ArchivePage.tsx     # Vault browser: search, tags, markdown reader, virtualised note list
+│   │   └── NoteEditor.tsx      # CodeMirror note editor with mtime-checked saves (lazy-loaded)
+│   ├── nebula/                 # manifest.ts + the page and its components
+│   │   └── NebulaPage.tsx      # The Nebula: projects, chats, agent runs and diff review (desktop only)
+│   ├── portal/                 # manifest.ts + the page and its components
+│   │   └── PortalPage.tsx      # The Portal: places the active app's webview over its frame
+│   ├── mail/                   # The Courier: mail cards, All mail, accounts, background fetch
+│   ├── trades/                 # The Ledger: trades, journal, stats, trades not taken, AI feedback
+│   ├── observatory/            # The Observatory: courses, review, PDF reader, question pool, AI chats and marks, Deep Sky
+│   ├── fun/                    # The Arcade: daily games, scores and streaks
+│   ├── island/                 # The dynamic island window, its tabs and its settings
+│   └── terminal/               # manifest.ts + the page and its components
+│       └── TerminalPage.tsx    # Up to 5 PowerShell terminals in tabs, up to 4 split on screen (xterm.js, desktop only)
+├── contexts/
+│   └── AppContext.tsx          # Tasks, transactions, categories: loaded into the React Query cache, read with useTasks/useTransactions(select), written via useAppActions
+├── hooks/
+│   ├── useVault.ts             # React Query bindings: /api/obsidian/* on web, Rust on desktop
+│   ├── useGoogleCalendar.ts    # React Query bindings for /api/calendar/*
+│   ├── useGlobalHotkey.ts      # useGlobalHotkeys (settings) + usePaletteHotkey (search) + useHomeHotkey (Home)
+│   ├── usePomodoro.ts          # Pomodoro store bindings (page + tray share src/lib/pomodoro.ts)
+│   ├── useCompletionHold.ts    # Short hold before a ticked task saves, so its animation plays (cancellable)
+│   ├── usePortal.ts            # Portal store bindings, overlay occlusion, session start
+│   ├── useTrayQuickAdd.ts      # Tray Quick Add events
+│   ├── useEscapeKey.ts         # Stacked Escape-to-close for overlays (topmost closes first)
+│   ├── useWeather.ts           # Weather API integration + searchable city list
+│   ├── useAirQuality.ts        # AQHI at the station nearest the city, with its 24 h forecast
+│   ├── useTodayCapacity.ts     # Today's estimates against the work window and calendar, on a minute clock
+│   ├── useSkyScene.ts          # Living Sky state: phase of day, weather look, moon, for the chosen city
+│   └── use-toast.ts            # Toast notifications (Sonner)
+├── lib/
+│   ├── localDb.ts              # Query client for the local JSON store (server/data)
+│   ├── offlineQueue.ts         # Task/transaction writes kept in localStorage while the local API is unreachable, replayed in order
+│   ├── undo.ts                 # 5 s Undo toast and the patch that restores changed task fields
+│   ├── pendingEventDeletes.ts  # Calendar deletes held for the Undo window, hidden from every loaded range until sent
+│   ├── weatherNudge.ts         # One-line weather nudge for the Home weather box, from the hourly forecast
+│   ├── airQuality.ts           # AQHI and UV risk bands and advice, nearest AQHI station, forecast peak, UV outlook
+│   ├── daylight.ts             # Daylight left / time to sunrise, and day length change (sunrise equation)
+│   ├── notifications.ts        # Desktop toasts: what to say and when (tasks, events, Pomodoro, Portal), delivery, Do Not Disturb
+│   ├── notifySettings.ts       # Notification switches and the event reminder lead time (localStorage)
+│   ├── pulse.ts                # Pulse reminders: drive time to an event's location (Nominatim + OSRM), cached
+│   ├── navSettings.ts          # Sidebar layout: page order, hidden pages, top or bottom group (localStorage)
+│   ├── privacySettings.ts      # Privacy mode switch (localStorage, on by default); blurs [data-private] content
+│   ├── appUi.ts                # Transient UI store: open forms, Quick Add draft, selected note, palette jump requests (useAppUi(selector))
+│   ├── recents.ts              # Recently opened tasks, notes and events for the command palette (localStorage, per user)
+│   ├── settingsSections.ts     # Settings sections and their keywords, for the command palette to search and jump to
+│   ├── vaultCore.ts            # Shared vault logic: parsing, search index, tags, quick-add formatting
+│   ├── wikilinks.ts            # Archive reader: wikilink targets mapped once per listing, note connections (links to / linked from)
+│   ├── vaultNative.ts          # Desktop vault client for src-tauri/src/vault.rs
+│   ├── obsidianScene.ts        # Archive backdrop: crystal shapes, edge layout, cursor light maths
+│   ├── terminalNative.ts       # Desktop terminal bridge (terminal_* commands, event routing per shell)
+│   ├── portalApps.ts           # Portal presets, URL/id validation, badge parsing
+│   ├── portalStore.ts          # Module-level Portal store: apps, active app, badges
+│   ├── portalNative.ts         # Desktop Portal bridge (portal_* commands)
+│   ├── changelog.ts            # Last-launched version (localStorage) and CHANGELOG.md sections since it
+│   ├── installerNative.ts      # Desktop installer bridge (installer_* and update_* commands, version helpers)
+│   ├── homeTasks.ts            # Home Engine ordering: priority ranks, upcoming tasks
+│   ├── capacity.ts             # Task estimates, busy intervals from events, today's planned vs free time
+│   ├── freeSlot.ts             # "next 5h" in the palette: the next free block in the work day
+│   ├── capacitySettings.ts     # The Engine's work window (localStorage)
+│   ├── boardColumns.ts         # The Board's columns (every category, Overdue, Done), priority rows, and what a drop does
+│   ├── taskView.ts             # The Engine's sort and filters, applied to List and Board, saved per device in localStorage
+│   ├── homeLayout.ts           # Home grid order, hidden widgets and sizes, saved in localStorage
+│   ├── timeGrid.ts             # Week/day view dates and overlapping-event layout
+│   ├── atmosphereScene.ts      # Living Sky maths: sky phase, weather codes → effects, aurora/star strength, moon, pine ridge
+│   ├── atmosphereStore.ts      # Atmosphere settings: city, weather effects, aurora, background image and its blur
+│   ├── atmosphereImage.ts      # Background image: checks, scaling, baked blur, IndexedDB storage
+│   ├── orbitReview.ts          # Review periods (Mon–Sun, months, ready at 6 PM), stats, trends, estimates vs actual, agenda, markdown export
+│   ├── habits.ts               # Habit active days, streaks, the Today grid and per-period summaries
+│   ├── habitReminders.ts       # Per-habit reminder time and daily count (localStorage)
+│   ├── orbitStore.ts           # The Orbit's per-device state: auto-export, seen reviews, Weekly/Monthly/Yearly choice
+│   ├── imageBackdrop.ts        # Home, Settings, Horizon, Engine, Orbit, Portal and Archive backgrounds: bakes and decodes the page and Home box blurs once per image and blur
+│   ├── backdropSettings.ts     # Per-page background settings: your own image (IndexedDB), page blur (15%), Home box blur (25%) and opacity
+│   ├── backdropSlot.ts         # Whether the surrounding backdrop is on screen; useBackdropStill pauses its loops when not
+│   ├── frameLoop.ts            # fps-capped draw loop for backdrop canvases; sleeps on a timer between frames
+│   ├── pomodoro.ts             # Module-level Pomodoro store (page + tray agree), linked task and run splitting
+│   ├── focusTask.ts            # Keeps the Pomodoro's linked task in step with the task list; the picker's options
+│   ├── tray.ts                 # Tauri tray events → app, app state → tray menu
+│   ├── hotkey.ts               # Hotkey parsing + combo validation
+│   ├── platform.ts             # isDesktop(), apiUrl(), usesSidecar(), openExternal()
+│   ├── apiRequest.ts           # Authenticated fetch wrapper for server routes; starts the desktop sidecar on first use
+│   ├── sidecarNative.ts        # ensureSidecar(): asks src-tauri/src/sidecar.rs to start crystal-api
+│   ├── viewLoader.ts           # Every view as a lazy chunk; preloads the most visited after startup
+│   ├── chartGeometry.ts        # Ticks, scales, monotone curves and donut arcs for the SVG charts
+│   ├── motionFeatures.ts       # framer-motion's domMax features, loaded by App's LazyMotion
+│   ├── seedCategories.ts       # Default task/finance category seeds, only after a successful empty fetch
+│   └── utils.ts                # cn(), useDebouncedValue(), date helpers, formatters
+├── pages/
+│   ├── Index.tsx               # Main layout, view registry, global overlays
+│   └── NotFound.tsx
+├── App.tsx                     # Providers + Router setup
+└── main.tsx                    # Entry point
+
+src-tauri/
+├── src/
+│   ├── main.rs                 # Entry point; single-instance enforcement
+│   ├── lib.rs                  # App setup: plugins, tray, hotkeys, command registration
+│   ├── window.rs               # Show/hide-to-tray close behaviour
+│   ├── tray.rs                 # System tray menu + Pomodoro status updates
+│   ├── hotkey.rs               # RegisterHotKey bindings (Alt+Space, Alt+Shift+Space, Alt+Shift+H, Alt+Shift+D, Alt+Shift+C, Alt+Shift+I)
+│   ├── autostart.rs            # Launch-at-login (--hidden) registration
+│   ├── settings.rs             # settings.json read/write (hotkeys, vaultPath, launchAtLogin, installerSourceDir)
+│   ├── vault.rs                # Native vault I/O: list/read/write/status/watch
+│   ├── terminal.rs             # ConPTY PowerShell shells (up to 5)
+│   ├── portal.rs               # Portal child webviews: show/hide/fade, snapshots, per-app data, sign-out, background memory
+│   ├── portal/webview2.rs      # WebView2 page capture, tab-shortcut forwarding, memory level for Portal apps
+│   ├── installer.rs            # GitHub releases, installer download, build:desktop from a checkout
+│   ├── updater.rs              # Check for updates and install in place (tauri-plugin-updater)
+│   └── sidecar.rs              # Starts crystal-api on the first /api/* request, kills it on exit
+├── capabilities/
+│   └── default.json            # App command allowlist by name
+└── tauri.conf.json             # Window, tray, bundle config
+```
+
+## Data storage
+
+Tasks, transactions, categories, habits and review history are stored on your device, one JSON file per table, in `data/` under the app config directory (`%APPDATA%\com.crystalos.desktop\` on desktop, the project root in development):
+
+```sql
+tasks                (id, name, start_date, start_time, end_date,
+                      end_time, priority, category_id, completed, repeat_days,
+                      repeat_kind, repeat_weekdays, estimate_minutes,
+                      notes, checklist, note_path, parent_id,
+                      snoozed_until, someday, created_at)
+transactions         (id, name, amount, type, category_id, date,
+                      account_id, to_account_id, source_id, linked_id,
+                      currency, receipt_path)
+task_categories      (id, name, color)
+financial_categories (id, name, color, budget)
+task_completions     (id, task_id, title, category_id, completed_at)
+focus_sessions       (id, started_at, ended_at, seconds, task_id, task_title)
+habits               (id, name, color, position, created_at, archived_at)
+habit_checks         (id, habit_id, day)   -- unique (habit_id, day)
+accounts             (id, name, opening_balance,
+                      plaid_id, plaid_item, plaid_name)
+recurring_transactions (id, name, amount, type, category_id, account_id,
+                      interval, start_date, next_date)
+category_rules       (id, keyword, category_id)
+savings_goals        (id, name, target, deadline, account_id, saved)
+import_skips         (id, source_id)       -- unique (source_id)
+```
+
+The local API (`server/data`) reads and writes them. Deleting a category leaves its tasks intact and uncategorised; deleting a task keeps its child tasks, its completion history and its focus runs. Each write replaces the file through a temporary file, so a crash cannot leave half a file. To back up or move your data, copy the `data` folder.
+
+The SQL files in [`supabase/migrations/`](supabase/migrations) describe the Supabase schema used up to v0.16. They are kept for the one-time import (see [First-run setup](README.md#first-run-setup)) and are not needed for a new install.

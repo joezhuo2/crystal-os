@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.16] - 2026-12-15 - Bank connections in The Vault, saved AI chats and page marks in The Observatory, and a Google Calendar sign-in fix.
+
+### Added
+
+- **Bank connections in The Vault.** Connect your banks through Plaid from the bottom of the Accounts card. Accounts, balances and transactions are fetched read-only, every 6 hours and on **Sync**. A purchase already logged by hand, from mail or from a CSV is matched instead of added twice, and card payments and moves between your own accounts become one transfer. Needs your own Plaid keys in **Settings → Startup → Local API keys**, and Windows, which encrypts the access tokens. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **USD and CAD in The Vault.** Each transaction has a currency, flipped from its badge. USD amounts are converted to CAD at the current rate, and an **All / USD / CAD** bar filters the page. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **AI categories.** With a provider picked in **Settings → The Vault** (off by default), imports that no rule or past transaction matches get a category. Only the transaction names and your category names are sent. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **Saved AI chats.** Your last reader chats in The Observatory reopen with their PDF. **Settings → The Observatory → Saved AI chats** sets how many are kept across every course, 5 by default. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **AI marks on the page.** In a reader chat the AI can point at things on the PDF with highlights, boxes, circles, underlines and pins. Hover one for its note, delete it, or hide them all. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **Question pool buttons.** **Accept selected** and **Reject all** (with Undo) join **Accept all** and **Reject selected**. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+
+### Changed
+
+- **Deleting a transaction asks first.** ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **Color picker.** Categories and the Nebula accent use a themed color picker instead of the system one. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **Bank withdrawals** show the alert's description instead of "Withdrawal from" your bank when there is one. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+- **Icon buttons in the question pool.** Every action is an icon with a tooltip. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **Observatory file search** shows each PDF's file name in gray beside its title, and the reader opens and closes full screen with a short animation. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **README.** The README is much shorter. The details moved to [features.md](features.md), [screenshots.md](screenshots.md), [project-structure.md](project-structure.md) and [CONTRIBUTING.md](CONTRIBUTING.md), and the tour is new, at 60 fps.
+
+### Fixed
+
+- **Google Calendar sign-in.** After you finished signing in from the desktop app, The Horizon kept asking you to sign in. It now notices within a few seconds, and an expired sign-in no longer hides a working one. ([#103](https://github.com/joezhuo2/crystal-os/issues/103))
+- **Scrolling in The Ledger.** The mouse wheel scrolls the page again while the cursor is over a card. ([#227](https://github.com/joezhuo2/crystal-os/issues/227))
+- **Accept all** skipped every question marked "AI, unverified". It now accepts the ones with a topic and keeps their mark. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **Back from the PDF reader** returns to where you were in the list. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **Observatory file search** no longer has its focus outline cut off. ([#226](https://github.com/joezhuo2/crystal-os/issues/226))
+- **Vault note link** uses the app's tooltip.
+- **Quotes in the main window.** The exchange rate and The Ledger's benchmark line can load in the desktop app again. ([#203](https://github.com/joezhuo2/crystal-os/issues/203))
+
 ## [v0.21.15] - 2026-12-13 - Bank withdrawals, PayPal payouts and BMO card alerts in The Vault.
 
 ### Added

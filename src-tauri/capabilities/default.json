@@ -89,6 +89,7 @@
     "allow-island-claude",
     "allow-island-claude-hooks",
     "allow-island-stocks",
-    "allow-island-set-stocks"
+    "allow-island-set-stocks",
+    "allow-island-quote"
   ]
 }

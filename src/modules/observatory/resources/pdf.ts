@@ -132,6 +132,10 @@ async function readPage(page: PDFPageProxy): Promise<PdfPage> {
   return { index: page.pageNumber, width: viewport.width, height: viewport.height, items, text: buildLines(items) };
 }
 
+export async function readPageItems(doc: PDFDocumentProxy, n: number): Promise<PdfPage | null> {
+  return n >= 1 && n <= doc.numPages ? readPage(await doc.getPage(n)) : null;
+}
+
 export async function readOutline(doc: PDFDocumentProxy): Promise<PdfBookmark[]> {
   const raw = ((await doc.getOutline()) ?? []) as RawOutlineNode[];
   return resolveOutline(raw, (dest) => pageNumberOf(doc, dest));

@@ -4,6 +4,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { GLASS_ICON_BUTTON, IconButton } from "@/components/ui/icon-button";
 import { NumberInput } from "@/components/ui/number-input";
+import { ColorSwatchButton } from "@/components/ui/color-picker";
 import { useDebouncedValue } from "@/lib/utils";
 import { AnimatePresence } from "framer-motion";
 import { X, Plus, Trash2, Settings } from "lucide-react";
@@ -52,16 +53,13 @@ function FinancialRow({ cat, onRemove }: { cat: FinancialCategory; onRemove: () 
 
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30 group">
-      <label className="relative shrink-0">
-        <input
-          type="color"
-          aria-label={`Colour for ${cat.name}`}
-          value={colorDraft.startsWith("#") ? colorDraft : "#6366f1"}
-          onChange={(e) => setColorDraft(e.target.value)}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-        />
-        <div className="w-3 h-3 rounded-full cursor-pointer" style={{ background: colorDraft }} />
-      </label>
+      <ColorSwatchButton
+        value={colorDraft}
+        onChange={setColorDraft}
+        label={`Colour for ${cat.name}`}
+        swatches={presetColors}
+        className="w-3 h-3 rounded-full"
+      />
       <input
         value={nameDraft}
         aria-label={`Name of ${cat.name}`}
@@ -179,18 +177,12 @@ export default function CategoryManager({ mode, onClose }: CategoryManagerProps)
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <label className="relative shrink-0">
-                <input
-                  type="color"
-                  value={color.startsWith("#") ? color : "#6366f1"}
-                  onChange={(e) => { setColor(e.target.value); setHexInput(e.target.value); }}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-                <div
-                  className="w-8 h-8 rounded-lg border border-white/10 cursor-pointer"
-                  style={{ background: hexInput || color }}
-                />
-              </label>
+              <ColorSwatchButton
+                value={color}
+                onChange={(c) => { setColor(c); setHexInput(c); }}
+                label="Pick any colour"
+                className="w-8 h-8 rounded-lg border border-white/10"
+              />
               <input
                 value={hexInput}
                 onChange={(e) => {

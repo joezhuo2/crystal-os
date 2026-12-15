@@ -12,24 +12,27 @@ const FORMS: { pattern: RegExp; type: MailTransfer["type"]; prefix: string }[] =
   { pattern: new RegExp(String.raw`^the request for ${AMOUNT} transfer to (.+?) was (?:successfully )?deposited`, "i"), type: "expense", prefix: "to" },
 ];
 const ACCEPTED = new RegExp(String.raw`^(.+?) has accepted your transfer of ${AMOUNT}`, "i");
-const PAYPAL_SENT = new RegExp(String.raw`^(.+?) (?:has )?sent you (?:US|CA|C|AU)?${AMOUNT}`, "im");
+const PAYPAL_SENT = new RegExp(String.raw`^(.+?) (?:has )?sent you (US|CA|C|AU)?${AMOUNT}(\s*USD)?`, "im");
+const DESCRIPTION = /\b(?:description|details|merchant|payee|paid to)\s*:\s*([^\n]{2,80})/i;
 const WITHDRAWAL = new RegExp(String.raw`\bwithdrawal from your (.{0,30}?)\s*account\b[\s\S]{0,40}?\bamount\s*:\s*${AMOUNT}(?:[\s\S]{0,40}?\bending in (\d+))?`, "i");
 
 export const transferId = (accountId: string, messageId: string) => `${accountId}:${messageId}`;
 
 export function parseTransfer(accountId: string, m: FetchedMessage): MailTransfer | null {
-  const build = (name: string, raw: string, type: MailTransfer["type"]): MailTransfer | null => {
+  const build = (name: string, raw: string, type: MailTransfer["type"], extra: Partial<MailTransfer> = {}): MailTransfer | null => {
     const amount = Number(raw.replace(/,/g, ""));
-    return amount > 0 ? { id: transferId(accountId, m.messageId), name: name.replace(/\s+/g, " ").trim(), amount, type, receivedAt: m.receivedAt } : null;
+    return amount > 0 ? { id: transferId(accountId, m.messageId), name: name.replace(/\s+/g, " ").trim(), amount, type, receivedAt: m.receivedAt, ...extra } : null;
   };
   const text = m.text ?? m.snippet;
   if (PAYPAL.test(m.fromAddress)) {
     const sent = text.match(PAYPAL_SENT);
-    return sent ? build(`PayPal from ${sent[1]}`, sent[2], "income") : null;
+    return sent ? build(`PayPal from ${sent[1]}`, sent[3], "income", sent[2] === "US" || sent[4] ? { currency: "USD" } : {}) : null;
   }
   if (!INTERAC.test(m.fromAddress)) {
     const w = text.match(WITHDRAWAL);
-    return w ? build(`Withdrawal from ${w[1]} account${w[3] ? ` ending ${w[3]}` : ""}`, w[2], "expense") : null;
+    if (!w) return null;
+    const description = text.match(DESCRIPTION)?.[1].trim();
+    return build(description || `${w[1].trim() || "Bank"} withdrawal`, w[2], "expense", { withdrawal: true });
   }
   const subject = m.subject.replace(/^\s*interac e-transfer:\s*/i, "").trim();
   for (const { pattern, type, prefix } of FORMS) {

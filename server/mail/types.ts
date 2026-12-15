@@ -69,6 +69,8 @@ export interface MailTransfer {
   amount: number;
   type: "income" | "expense";
   receivedAt: string;
+  currency?: "USD";
+  withdrawal?: boolean;
 }
 
 export interface MailDigest {

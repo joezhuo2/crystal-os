@@ -44,13 +44,13 @@ const [WORK, PERSONAL, HEALTH, LEARNING] = taskCategories.map((c) => c.id);
 
 export const financialCategories = [
   { id: uuid(2, 1), name: "Salary", color: "hsl(160 84% 39%)" },
-  { id: uuid(2, 2), name: "Food & Dining", color: "hsl(25 95% 53%)" },
-  { id: uuid(2, 3), name: "Transport", color: "hsl(239 84% 67%)" },
+  { id: uuid(2, 2), name: "Food & Dining", color: "hsl(25 95% 53%)", budget: 900 },
+  { id: uuid(2, 3), name: "Transport", color: "hsl(239 84% 67%)", budget: 220 },
   { id: uuid(2, 4), name: "Entertainment", color: "hsl(340 82% 52%)" },
-  { id: uuid(2, 5), name: "Utilities", color: "hsl(45 93% 47%)" },
-  { id: uuid(2, 6), name: "Coffee", color: "hsl(30 60% 40%)" },
+  { id: uuid(2, 5), name: "Utilities", color: "hsl(45 93% 47%)", budget: 260 },
+  { id: uuid(2, 6), name: "Coffee", color: "hsl(30 60% 40%)", budget: 60 },
   { id: uuid(2, 7), name: "Housing", color: "hsl(200 70% 50%)" },
-].map((c) => ({ ...c, user_id: SAMPLE_USER_ID, created_at: created }));
+].map((c) => ({ budget: null, ...c, user_id: SAMPLE_USER_ID, created_at: created }));
 
 const [SALARY, FOOD, TRANSPORT, FUN, UTILITIES, COFFEE, HOUSING] = financialCategories.map((c) => c.id);
 
@@ -221,11 +221,26 @@ function buildCompletions() {
 
 export const taskCompletions = buildCompletions();
 
+const accounts = [
+  { id: uuid(8, 1), name: "Chequing", opening_balance: 4820.55, plaid_id: "sample-chequing", plaid_item: "sample-bank", plaid_name: "Chequing ••4821" },
+  { id: uuid(8, 2), name: "Savings", opening_balance: 12650, plaid_id: "sample-savings", plaid_item: "sample-bank", plaid_name: "Savings ••7730" },
+  { id: uuid(8, 3), name: "Visa", opening_balance: -412.3, due_day: 21 },
+];
+
+const savingsGoals = [
+  { id: uuid(9, 1), name: "Emergency fund", target: 15000, deadline: null, account_id: uuid(8, 2), saved: 0 },
+  { id: uuid(9, 2), name: "Summer trip", target: 2400, deadline: day(190), account_id: null, saved: 960 },
+];
+
+export const bankStatus = { configured: true, banks: [{ id: "sample-bank", institution: "Sample Bank", needsLogin: false }] };
+
 export const dataTables: Record<string, Record<string, unknown>[]> = {
   tasks,
   transactions,
   task_categories: taskCategories,
   financial_categories: financialCategories,
+  accounts,
+  savings_goals: savingsGoals,
   habits,
   habit_checks: habitChecks,
   focus_sessions: focusSessions,
@@ -344,6 +359,10 @@ export function mailDigest(): MailDigest {
   };
 }
 
+export const mailMessages = () => ({
+  items: mailDigest().items.map(({ id, accountId, account, provider, from, fromAddress, subject, snippet, receivedAt, url }) => ({ id, accountId, account, provider, from, fromAddress, subject, snippet, receivedAt, url })),
+});
+
 const TFSA = "Sample TFSA";
 const CASH = "Sample Cash";
 
@@ -399,7 +418,7 @@ export const tradeFx: FxConversion[] = [
 ];
 
 export function tradesData(): TradesData {
-  return { events: tradeEvents, fx: tradeFx, journal: tradeJournal, missed: [], sectors: {}, lastSync: NOW.toISOString(), errors: [], connected: true };
+  return { events: tradeEvents, fx: tradeFx, dividends: [], journal: tradeJournal, missed: [], sectors: {}, lastSync: NOW.toISOString(), errors: [], connected: true };
 }
 
 type NoteSeed = { path: string; tags: string[]; offset: number; body: string; extra?: Record<string, unknown> };

@@ -1,9 +1,10 @@
 import { useCallback, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiRequest, shouldRetry } from "@/lib/apiRequest";
 import { deletesEvent, isPendingDelete, scheduleDelete } from "@/lib/pendingEventDeletes";
 import { perfSettings } from "@/lib/perfSettings";
+import { isDesktop, openExternal } from "@/lib/platform";
 
 const API_BASE = "/api/calendar";
 
@@ -206,15 +207,53 @@ export function clearCalendarCache() {
   }
 }
 
+const STATUS_KEY = ["gcal", "status"] as const;
+
+async function fetchCalendarStatus(): Promise<CalendarStatus> {
+  const status = await request<CalendarStatus>(`${API_BASE}/status`);
+  rememberConnected(status.connected);
+  return status;
+}
+
+const SIGN_IN_POLL_MS = 3_000;
+const SIGN_IN_WAIT_MS = 10 * 60_000;
+const accountsOf = (s?: CalendarStatus) => (s?.connected ? (s.accounts ?? []).join() : null);
+
+let signIn = 0;
+
+async function waitForSignIn(queryClient: QueryClient) {
+  const turn = ++signIn;
+  const before = accountsOf(queryClient.getQueryData<CalendarStatus>(STATUS_KEY));
+  const until = Date.now() + SIGN_IN_WAIT_MS;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, SIGN_IN_POLL_MS));
+    if (turn !== signIn) return;
+    const status = await fetchCalendarStatus().catch(() => null);
+    if (turn !== signIn) return;
+    if (!status?.connected || accountsOf(status) === before) continue;
+    queryClient.setQueryData(STATUS_KEY, status);
+    await queryClient.invalidateQueries({ queryKey: ["gcal"] });
+    toast.success("Google Calendar connected");
+    return;
+  }
+}
+
+export function useConnectCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error>({
+    mutationFn: async () => {
+      const { url } = await request<{ url: string }>(`${API_BASE}/auth/start`);
+      await openExternal(url);
+      if (isDesktop()) void waitForSignIn(queryClient);
+    },
+  });
+}
+
 /** Whether the integration is configured and connected. Drives the whole tab. */
 export function useCalendarStatus(enabled = true) {
   return useQuery<CalendarStatus>({
-    queryKey: ["gcal", "status"],
-    queryFn: async () => {
-      const status = await request<CalendarStatus>(`${API_BASE}/status`);
-      rememberConnected(status.connected);
-      return status;
-    },
+    queryKey: STATUS_KEY,
+    queryFn: fetchCalendarStatus,
     // With cached events, assume the last known connection so they show before the sidecar answers.
     placeholderData: () =>
       perfSettings.getState().cacheCalendar && calendarWasConnected() ? { configured: true, connected: true } : undefined,

@@ -20,6 +20,9 @@ import { NumberInput } from "@/components/ui/number-input";
 import { useFinance, useFinanceActions } from "@/hooks/useFinance";
 import { PERIODS, UNCATEGORISED, amountLabel, cashFlow, categorise, money, netTrend, periodStart, since, spendingSlices, totals, type Period } from "@/lib/finance";
 import { attachmentPath } from "@/lib/attachments";
+import { convert, inView, txCurrency, useUsdCad, type Currency, type CurrencyView } from "@/lib/fx";
+import { PillTabs } from "@/components/ui/pill-tabs";
+import { GlassTip } from "@/components/ui/glass-tooltip";
 import { isDesktop } from "@/lib/platform";
 import { writeVaultBinary } from "@/lib/vaultNative";
 import { ChartFrame, DonutChart, LineAreaChart, type Series } from "./FinanceCharts";
@@ -27,6 +30,10 @@ import { AccountsCard, BudgetsCard, GoalsCard, UpcomingCard } from "./VaultPanel
 import { CsvImportDialog, ReceiptDialog, RecurringDialog, RulesDialog } from "./VaultDialogs";
 import { CARD_TITLE, FIELD, ICON_BUTTON, useAccountOptions, useCategoryOptions } from "./shared";
 import { useMailSync } from "./useMailSync";
+import { useBankStatus, useBankSync } from "@/hooks/useBanks";
+import { isImported, learnedRule } from "./mailImport";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { buttonVariants } from "@/components/ui/button";
 
 const CASH_FLOW_SERIES: Series<"income" | "expense" | "net">[] = [
   { key: "income", name: "Income", color: "hsl(160 84% 39%)", fillOpacity: 0.4 },
@@ -38,10 +45,12 @@ const SAVINGS_SERIES: Series<"savings">[] = [{ key: "savings", name: "Savings", 
 
 const GLASS_BUTTON = "glass-card-hover px-3 py-1.5 rounded-lg text-xs font-medium text-primary hover:text-primary-foreground hover:bg-primary hover:bg-none transition-colors flex items-center gap-1";
 const PAGE_SIZE = 100;
+const anyUsd = (txs: Transaction[]) => txs.some((t) => txCurrency(t) === "USD");
 const ALL = "__all";
 
-function CashFlowChart({ start, today }: { start: string | null; today: string }) {
-  const select = useCallback((txs: Transaction[]) => cashFlow(since(txs, start), start, today), [start, today]);
+function CashFlowChart({ start, today, view }: { start: string | null; today: string; view: CurrencyView }) {
+  const rate = useUsdCad();
+  const select = useCallback((txs: Transaction[]) => cashFlow(since(inView(txs, view, rate), start), start, today), [start, today, view, rate]);
   const data = useTransactions(select);
 
   return (
@@ -75,9 +84,10 @@ function CashFlowChart({ start, today }: { start: string | null; today: string }
   );
 }
 
-function CategoryDonut({ start }: { start: string | null }) {
+function CategoryDonut({ start, view }: { start: string | null; view: CurrencyView }) {
   const categories = useFinancialCategories();
-  const select = useCallback((txs: Transaction[]) => spendingSlices(since(txs, start), categories), [start, categories]);
+  const rate = useUsdCad();
+  const select = useCallback((txs: Transaction[]) => spendingSlices(since(inView(txs, view, rate), start), categories), [start, categories, view, rate]);
   const data = useTransactions(select);
 
   return (
@@ -107,8 +117,9 @@ function CategoryDonut({ start }: { start: string | null }) {
   );
 }
 
-function SavingsTrend({ start }: { start: string | null }) {
-  const select = useCallback((txs: Transaction[]) => netTrend(since(txs, start)), [start]);
+function SavingsTrend({ start, view }: { start: string | null; view: CurrencyView }) {
+  const rate = useUsdCad();
+  const select = useCallback((txs: Transaction[]) => netTrend(since(inView(txs, view, rate), start)), [start, view, rate]);
   const data = useTransactions(select);
 
   return (
@@ -131,8 +142,9 @@ function SavingsTrend({ start }: { start: string | null }) {
   );
 }
 
-function SummaryTiles({ start }: { start: string | null }) {
-  const select = useCallback((txs: Transaction[]) => totals(since(txs, start)), [start]);
+function SummaryTiles({ start, view }: { start: string | null; view: CurrencyView }) {
+  const rate = useUsdCad();
+  const select = useCallback((txs: Transaction[]) => totals(since(inView(txs, view, rate), start)), [start, view, rate]);
   const t = useTransactions(select);
   const tiles = [
     { label: "Income", value: t.income, format: money, tone: "text-accent" },
@@ -161,6 +173,7 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
   const financialCategories = useFinancialCategories();
   const categoryOptions = useCategoryOptions();
   const { accounts, rules } = useFinance();
+  const { save } = useFinanceActions();
   const accountOptions = useAccountOptions();
   const transactions = useTransactions();
   const today = toLocalDateStr();
@@ -175,6 +188,7 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
     accountId: editingTransaction ? editingTransaction.accountId || "" : accounts[0]?.id || "",
     toAccountId: editingTransaction?.toAccountId || "",
     receiptPath: editingTransaction?.receiptPath || "",
+    currency: editingTransaction ? txCurrency(editingTransaction) : ("CAD" as Currency),
   });
   const transfer = form.type === "transfer";
   const amount = Number(form.amount);
@@ -200,9 +214,13 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
       accountId: form.accountId || null,
       toAccountId: transfer ? form.toAccountId || null : null,
       receiptPath: form.receiptPath || null,
+      currency: form.currency,
     };
-    if (editingTransaction) updateTransaction(editingTransaction.id, payload);
-    else addTransaction(payload);
+    if (editingTransaction) {
+      updateTransaction(editingTransaction.id, payload);
+      const rule = learnedRule(editingTransaction, payload.categoryId, rules);
+      if (rule) void save("rules", rule);
+    } else addTransaction(payload);
     onClose();
   };
 
@@ -234,10 +252,13 @@ export function TransactionDrawer({ onClose, editingTransaction }: { onClose: ()
           className="w-full bg-secondary/50 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/50"
           onBlur={guessCategory}
           onKeyDown={(e) => e.key === "Enter" && submit()} />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <NumberInput unstyled step="0.01" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} placeholder="Amount"
             aria-label="Amount"
             className="w-full bg-secondary/50 rounded-lg px-3 py-2.5 text-sm outline-none" />
+          <ThemedSelect value={form.currency} aria-label="Currency"
+            onChange={(v) => setForm((f) => ({ ...f, currency: v as Currency }))}
+            options={[{ value: "CAD", label: "CAD" }, { value: "USD", label: "USD" }]} />
           <ThemedSelect value={form.type} aria-label="Transaction type"
             onChange={(v) => setForm((f) => ({ ...f, type: v as TxType }))}
             options={typeOptions} />
@@ -302,8 +323,10 @@ function SourceIcon({ sourceId }: { sourceId?: string | null }) {
   return null;
 }
 
-function TransactionList({ start, period }: { start: string | null; period: Period }) {
+function TransactionList({ start, period, view }: { start: string | null; period: Period; view: CurrencyView }) {
   const transactions = useTransactions();
+  const rate = useUsdCad();
+  const { updateTransaction } = useAppActions();
   const categories = useFinancialCategories();
   const categoryOptions = useCategoryOptions();
   const { accounts } = useFinance();
@@ -313,8 +336,9 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(ALL);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [shown, setShown] = useState({ key: "", count: PAGE_SIZE });
-  const key = `${period}|${search}|${filter}`;
+  const key = `${period}|${search}|${filter}|${view}`;
   const limit = shown.key === key ? shown.count : PAGE_SIZE;
 
   const matches = useMemo(() => {
@@ -323,17 +347,20 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
     return since(transactions, start)
       .filter((t) => {
         if (needle && !t.name.toLowerCase().includes(needle)) return false;
+        if (view !== "ALL" && txCurrency(t) !== view) return false;
         if (filter === ALL) return true;
         return t.type !== "transfer" && (known.has(t.categoryId) ? t.categoryId : "") === filter;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [transactions, categories, start, search, filter]);
+  }, [transactions, categories, start, search, filter, view]);
 
   const accountName = (id?: string | null) => accounts.find((a) => a.id === id)?.name;
 
-  const remove = (tx: Transaction) => {
+  const remove = async (tx: Transaction) => {
+    for (const id of [tx.sourceId, tx.linkedId]) {
+      if (isImported(id) && !(await skip(id!))) return;
+    }
     deleteTransaction(tx.id);
-    if (tx.sourceId && (tx.sourceId.startsWith("mail:") || tx.sourceId.startsWith("order:"))) void skip(tx.sourceId);
   };
 
   return (
@@ -367,6 +394,8 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
           const cat = categories.find((c) => c.id === tx.categoryId);
           const isTransfer = tx.type === "transfer";
           const account = accountName(tx.accountId);
+          const currency = txCurrency(tx);
+          const other: Currency = currency === "USD" ? "CAD" : "USD";
           return (
             <div key={tx.id} className="glass-card p-3 flex items-center gap-3 group">
               <div className="w-2 h-2 rounded-full shrink-0" style={{ background: (cat ?? UNCATEGORISED).color }} />
@@ -381,6 +410,20 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
               <span data-private className={`text-sm font-semibold tabular-nums ${tx.type === "income" ? "text-accent" : "text-foreground"}`}>
                 {amountLabel(tx)}
               </span>
+              <GlassTip label={`Switch to ${other}`} hint={`This transaction is in ${currency}`}>
+                <button
+                  aria-label={`Switch ${tx.name} to ${other}`}
+                  onClick={() => updateTransaction(tx.id, { currency: other })}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide transition-opacity ${currency === "USD" ? "bg-primary/15 text-primary" : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
+                >
+                  {currency}
+                </button>
+              </GlassTip>
+              {currency === "USD" && (
+                <span data-private className="text-xs text-muted-foreground tabular-nums">
+                  ≈ {money(convert(tx.amount, "USD", "CAD", rate))} CAD
+                </span>
+              )}
               {tx.receiptPath && (
                 <button aria-label={`View receipt for ${tx.name}`} onClick={() => setReceipt(tx.receiptPath ?? null)} className={ICON_BUTTON}>
                   <Paperclip className="w-3.5 h-3.5" />
@@ -390,7 +433,7 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
               <button aria-label={`Edit ${tx.name}`} onClick={() => { setEditingTransaction(tx); setShowTransactionForm(true); }} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-primary">
                 <Pencil className="w-3.5 h-3.5" />
               </button>
-              <button aria-label={`Delete ${tx.name}`} onClick={() => remove(tx)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive">
+              <button aria-label={`Delete ${tx.name}`} onClick={() => setDeleting(tx)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -403,6 +446,22 @@ function TransactionList({ start, period }: { start: string | null; period: Peri
         </button>
       )}
       <ReceiptDialog path={receipt} onClose={() => setReceipt(null)} />
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {isImported(deleting?.sourceId) || isImported(deleting?.linkedId) ? "Sync will not add it again." : "This removes the transaction from The Vault."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => deleting && void remove(deleting)}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -415,34 +474,63 @@ export default function FinancialsPage() {
   const start = periodStart(period, today);
   const close = () => setDialog(null);
   const scan = useMailSync();
+  const banks = useBankStatus().data?.banks.length ?? 0;
+  const bankSync = useBankSync();
+  const syncing = scan.isPending || bankSync.isPending;
+  const sync = () => {
+    scan.mutate();
+    if (banks > 0) bankSync.mutate();
+  };
+  const [picked, setView] = useState<CurrencyView>("ALL");
+  const hasUsd = useTransactions(anyUsd);
+  const view = hasUsd ? picked : "ALL";
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <ThemedSelect
-          aria-label="Period"
-          value={period}
-          onChange={(v) => setPeriod(v as Period)}
-          options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
-          className="w-44"
-        />
+        <div className="flex items-center gap-2 flex-wrap">
+          <ThemedSelect
+            aria-label="Period"
+            value={period}
+            onChange={(v) => setPeriod(v as Period)}
+            options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
+            className="w-44"
+          />
+          {hasUsd && (
+            <PillTabs<CurrencyView>
+              radio
+              className="flex-nowrap shrink-0"
+              label="Currency"
+              pillId="vault-currency-pill"
+              value={view}
+              onChange={setView}
+              items={[
+                { id: "ALL", label: "All" },
+                { id: "USD", label: "USD" },
+                { id: "CAD", label: "CAD" },
+              ]}
+            />
+          )}
+        </div>
         <div className="flex items-center gap-2 flex-wrap">
           <CategoryManagerButton mode="financial" iconOnly />
           <IconButton icon={Wand2} label="Rules" onClick={() => setDialog("rules")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={Repeat} label="Recurring" onClick={() => setDialog("recurring")} className={GLASS_ICON_BUTTON} />
           <IconButton icon={FileSpreadsheet} label="Import CSV" onClick={() => setDialog("csv")} className={GLASS_ICON_BUTTON} />
-          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases, e-Transfers, withdrawals and PayPal payouts" spinning={scan.isPending} disabled={scan.isPending} onClick={() => scan.mutate()} className={GLASS_ICON_BUTTON} />
-          <button onClick={() => setShowTransactionForm(true)} className={GLASS_BUTTON}>
-            <Plus className="w-3.5 h-3.5" /> Quick Add
-          </button>
+          <IconButton icon={RefreshCw} label="Sync" hint="Scan the past year of Gmail for card purchases, e-Transfers, withdrawals and PayPal payouts, and fetch your connected banks" spinning={syncing} disabled={syncing} onClick={sync} className={GLASS_ICON_BUTTON} />
+          <GlassTip label="Quick Add" hint="Log a transaction by hand">
+            <button onClick={() => setShowTransactionForm(true)} className={`${GLASS_BUTTON} [&>svg]:transition-transform [&>svg]:duration-150 motion-safe:active:scale-95 motion-safe:active:[&>svg]:scale-75 motion-safe:active:[&>svg]:-rotate-12`}>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Quick Add
+            </button>
+          </GlassTip>
         </div>
       </div>
-      <SummaryTiles start={start} />
+      <SummaryTiles start={start} view={view} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <CashFlowChart start={start} today={today} />
-        <CategoryDonut start={start} />
+        <CashFlowChart start={start} today={today} view={view} />
+        <CategoryDonut start={start} view={view} />
       </div>
-      <SavingsTrend start={start} />
+      <SavingsTrend start={start} view={view} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <BudgetsCard />
         <UpcomingCard onManage={() => setDialog("recurring")} />
@@ -451,7 +539,7 @@ export default function FinancialsPage() {
         <AccountsCard />
         <GoalsCard />
       </div>
-      <TransactionList start={start} period={period} />
+      <TransactionList start={start} period={period} view={view} />
       <RulesDialog open={dialog === "rules"} onClose={close} />
       <RecurringDialog open={dialog === "recurring"} onClose={close} />
       <CsvImportDialog open={dialog === "csv"} onClose={close} />

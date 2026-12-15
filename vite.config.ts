@@ -8,6 +8,7 @@ import { obsidianApi } from "./server/obsidian/plugin";
 import { calendarApi } from "./server/calendar/plugin";
 import { mailApi } from "./server/mail/plugin";
 import { tradesApi } from "./server/trades/plugin";
+import { plaidApi } from "./server/plaid/plugin";
 import { aiApi } from "./server/ai/plugin";
 import { createAiConfig } from "./server/ai/config";
 import { dataApi } from "./server/data/plugin";
@@ -86,6 +87,7 @@ export default defineConfig(({ mode }) => {
       aiApi(ai, requireUser),
       mailApi(mailConfig, requireUser, ai),
       tradesApi(mailConfig, requireUser),
+      plaidApi({ clientId: env.PLAID_CLIENT_ID, secret: env.PLAID_SECRET, env: env.PLAID_ENV }, requireUser),
       localSessionApi(apiToken),
       dataApi(
         { rootDir: env.CRYSTAL_DATA_ROOT, supabaseUrl: env.VITE_SUPABASE_URL, supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY },

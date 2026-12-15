@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { useAppActivity } from "@/lib/appActivity";
 import { ThemedSelect } from "@/components/ui/field-controls";
+import { PillTabs } from "@/components/ui/pill-tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
@@ -521,49 +522,6 @@ function FxTable({ fx }: { fx: TradesData["fx"] }) {
   );
 }
 
-function PillTabs<T extends string>({
-  items,
-  value,
-  onChange,
-  label,
-  pillId,
-  radio,
-  className = "flex-wrap",
-}: {
-  items: { id: T; label: string; count?: number }[];
-  value: T;
-  onChange: (id: T) => void;
-  label: string;
-  pillId: string;
-  radio?: boolean;
-  className?: string;
-}) {
-  return (
-    <div role={radio ? "radiogroup" : "tablist"} aria-label={label} className={`inline-flex max-w-full glass-card p-1 gap-1 self-start ${className}`}>
-      {items.map((s) => {
-        const active = s.id === value;
-        return (
-          <button
-            key={s.id}
-            type="button"
-            role={radio ? "radio" : "tab"}
-            aria-selected={radio ? undefined : active}
-            aria-checked={radio ? active : undefined}
-            onClick={() => onChange(s.id)}
-            className={`relative rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            {active && <m.span layoutId={pillId} className="absolute inset-0 rounded-lg bg-primary" transition={{ type: "spring", bounce: 0, duration: 0.3 }} />}
-            <span className="relative z-10">
-              {s.label}
-              {!!s.count && <span className="ml-1.5 text-xs opacity-70">{s.count}</span>}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType<typeof useTradesSync>; onNavigate?: (tab: TabId) => void }) {
   const importCsv = useImportTradesCsv();
   const remove = useDeleteTradeEvent();
@@ -851,7 +809,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
           {chartsView}
 
           <PillTabs<Section> label="Ledger sections" pillId="ledger-section-pill" value={section} onChange={setSection} items={SECTIONS.map((s) => ({ ...s, count: counts[s.id] }))} />
-          <div role="tabpanel" aria-label={SECTIONS.find((s) => s.id === section)?.label} aria-busy={section !== shownSection} className="glass-card h-[26rem] overflow-y-auto overflow-x-hidden scrollbar-thin pb-8">
+          <div role="tabpanel" aria-label={SECTIONS.find((s) => s.id === section)?.label} aria-busy={section !== shownSection} className="glass-card h-[26rem] overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin pb-8">
             {section !== shownSection ? (
               <div className="p-4">
                 <SkeletonLines count={8} />
