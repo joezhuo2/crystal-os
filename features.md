@@ -411,10 +411,11 @@ Study courses stored as Obsidian vault markdown: one folder per course with a `_
 - Drop PDFs to file them automatically (PowerPoint, Word and HTML files are saved as PDFs first: slides and documents need PowerPoint, Word or LibreOffice, web pages use Edge or Chrome), then **Process all** to pull questions from textbooks, question sheets and slides (with on-device OCR) into Review.
 - With an AI provider set, optional **Ask** chats answer questions from every course, one course or the open PDF, sending only the few pages the AI picks and linking each answer to its pages.
 - Search file names, titles and optionally PDF text across every course or within one, open a course folder in File Explorer, and show any file in its folder.
-- **Reader chats are kept.** Your last AI chats reopen with their PDF, 5 across every course by default (**Settings → The Observatory → Saved AI chats**). Closing a chat deletes it.
+- **Reader chats are kept.** Your last AI chats reopen with their PDF, 5 across every course by default (**Settings → The Observatory → Saved AI chats**). The chat you used last is shown first, and an answer you left midway is kept as far as it got. Closing a chat deletes it.
 - **AI marks.** In a reader chat the AI can point at things on the page with highlights, boxes, circles, underlines and pins. Hover one for its note, delete it, or hide them all from the toolbar.
 - **Question pool.** Edit, accept or reject each question, or use **Accept all**, **Accept selected**, **Reject selected** and **Reject all** (with Undo). Questions an AI wrote keep their "AI, unverified" mark after you accept them.
-- **Back** from the reader returns to the place you left in the list, and the reader opens and closes full screen with a short animation.
+- **Back** (Backspace) returns to the place you left in the list, and **Forward** (right arrow) reopens what you went back from. Leaving The Observatory for another page and coming back reopens the same course, tab or PDF at the same scroll position, until the app closes.
+- The reader opens and closes full screen with a short animation.
 - Its own indigo backdrop, a **Settings** section, **N** for a new course and **R** to review.
 - Phases 1 to 3 of 5: integrations and Claude features are still to come.
 

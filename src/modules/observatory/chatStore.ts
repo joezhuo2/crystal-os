@@ -71,6 +71,8 @@ export function deleteChat(id: string) {
 
 export function restoreChats(resource: string): SavedChat[] {
   const now = Date.now();
-  const kept = writeChats(readChats().map((c) => (c.resource === resource ? { ...c, used: now } : c)));
+  const all = readChats();
+  const order = all.filter((c) => c.resource === resource).sort((a, b) => a.used - b.used);
+  const kept = writeChats(all.map((c) => (c.resource === resource ? { ...c, used: now + order.indexOf(c) } : c)));
   return kept.filter((c) => c.resource === resource).sort((a, b) => a.created - b.created);
 }

@@ -37,7 +37,7 @@ function Reply({ turn, live, finding, onSource, stripMarks }: { turn: AskTurn; l
           {live && <span aria-hidden="true" className="inline-block h-4 w-1.5 rounded-sm bg-foreground/70 motion-safe:animate-pulse" />}
         </div>
       )}
-      {turn.truncated && <p className="text-xs text-amber-300">The reply hit the length limit and was cut off.</p>}
+      {turn.truncated && <p className="text-xs text-amber-300">The reply was cut off before it finished.</p>}
       {listed.length > 0 && (
         <ol aria-label={cited.length ? "Sources" : "Pages read"} className="space-y-0.5 text-xs">
           {listed.map((s, i) => (
@@ -69,15 +69,26 @@ interface Props {
 }
 
 export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding = false, onSource, initialTurns, onTurns, stripMarks = false, children }: Props) {
-  const [turns, setTurns] = useState<AskTurn[]>(initialTurns ?? []);
+  const [unanswered] = useState(() => {
+    const last = initialTurns?.[initialTurns.length - 1];
+    return last?.role === "user" ? last.text : "";
+  });
+  const [turns, setTurns] = useState<AskTurn[]>(() => (unanswered ? initialTurns!.slice(0, -1) : (initialTurns ?? [])));
   const [live, setLive] = useState<AskTurn | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(unanswered);
   const started = useRef(!!initialTurns?.length);
   const stop = useRef<AbortController | null>(null);
+  const saveUnfinished = useRef<(() => void) | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const [stick] = useState(() => stickBottom());
 
-  useEffect(() => () => stop.current?.abort(), []);
+  useEffect(
+    () => () => {
+      stop.current?.abort();
+      saveUnfinished.current?.();
+    },
+    [],
+  );
 
   const visibleBox = () => (end.current?.offsetParent ? end.current.closest("section, [role=dialog]") : null);
 
@@ -107,6 +118,10 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
       }, PAINT_MS);
     };
     stop.current = ctl;
+    saveUnfinished.current = () => {
+      const partial = reply.text.trim();
+      onTurns?.(partial ? [...next, { ...reply, text: partial, truncated: true }] : next);
+    };
     stick.reset();
     setTurns(next);
     setDraft("");
@@ -136,6 +151,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
       toast.error("Could not ask the AI", { description: errorText(err) });
     } finally {
       window.clearTimeout(timer);
+      saveUnfinished.current = null;
       if (!ctl.signal.aborted) setLive(null);
     }
   };

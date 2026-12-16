@@ -277,7 +277,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
 | Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
-| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, delete button, toolbar Hide/Show AI marks) | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
+| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, delete button, toolbar Hide/Show AI marks); half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
 | AI chat | Ask panel; reader chats saved per PDF and restored on reopen | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
 | Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |

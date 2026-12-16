@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { m } from "framer-motion";
 import { Flame, FolderOpen, GraduationCap, Inbox, Plus } from "lucide-react";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useShortcut } from "@/hooks/useShortcut";
 import { useAppActivity } from "@/lib/appActivity";
-import { appUi, useAppUi, type ObservatoryTarget } from "@/lib/appUi";
+import { appUi, useAppUi } from "@/lib/appUi";
 import { HABIT_COLORS } from "@/lib/habits";
 import { isDesktop } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
@@ -32,6 +32,7 @@ import { outlineToCourse, type Course, type Topic } from "./model";
 import type { ParsedOutline } from "./outline";
 import { OutlineButton } from "./OutlineButton";
 import { OutlineMergeDialog } from "./OutlineMergeDialog";
+import { enterPlace, goBack, goForward, here, keepScroll, replacePlace, resetPlaces, restoreScroll, useCanGoForward, type Place } from "./places";
 import { ProcessAllButton } from "./ProcessAllButton";
 import { useResources } from "./resources/ingest";
 import { ReviewView } from "./ReviewView";
@@ -50,7 +51,6 @@ const TABS = [
   { id: "courses", label: "Courses" },
   { id: "deepsky", label: "Deep Sky" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
 
 function nextExamLabel(course: Course): string | null {
   const exam = course.exams.find((x) => !x.done && x.date);
@@ -132,12 +132,15 @@ export default function ObservatoryPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [merge, setMerge] = useState<{ course: Course; outline: ParsedOutline } | null>(null);
-  const [openCode, setOpenCode] = useState<string | null>(null);
-  const [reviewing, setReviewing] = useState(false);
-  const [inbox, setInbox] = useState(false);
-  const [tab, setTab] = useState<Tab>("courses");
-  const [reviewCode, setReviewCode] = useState<string | undefined>();
-  const [jump, setJump] = useState<{ tab?: ObservatoryTarget["tab"]; topic?: string; resource?: { pdf: string; page?: number }; n: number }>({ n: 0 });
+  const [{ place, visit }, setPlace] = useState(() => ({ place: here(), visit: 0 }));
+  const show = (next: Place) => setPlace((p) => ({ place: next, visit: p.visit + 1 }));
+  const back = () => show(goBack());
+  const openView = (view: "inbox" | "review") => show(enterPlace({ section: here().section, view }));
+  const reviewing = place.view === "review";
+  const inbox = place.view === "inbox";
+  const tab = place.section;
+  const canGoForward = useCanGoForward();
+  const root = useRef<HTMLDivElement>(null);
   const { resources: unsorted } = useResources(null);
   const target = useAppUi((s) => s.observatoryTarget);
 
@@ -153,26 +156,31 @@ export default function ObservatoryPage() {
   useEffect(() => {
     if (!target) return;
     appUi.setObservatoryTarget(null);
-    setInbox(target.view === "inbox");
-    setReviewing(target.view === "review");
-    setReviewCode(target.view === "review" ? target.code : undefined);
-    setTab(target.view === "deepsky" || target.code === DEEP_SKY ? "deepsky" : "courses");
-    if (!target.view && target.code && target.code !== DEEP_SKY) {
-      setOpenCode(target.code);
-      setJump((j) => ({ tab: target.tab, topic: target.topic, resource: target.resource ? { pdf: target.resource, page: target.page } : undefined, n: j.n + 1 }));
+    while (here().view && here().from) goBack();
+    if (here().view) resetPlaces();
+    const { view, code, tab: courseTab, topic, resource, page } = target;
+    if (view === "inbox") enterPlace({ section: "courses", view });
+    else if (view === "review") enterPlace({ section: "courses", view, reviewCode: code });
+    else if (view === "deepsky" || code === DEEP_SKY) replacePlace({ section: "deepsky", scroll: undefined });
+    else if (!code) replacePlace({ section: "courses", scroll: undefined });
+    else {
+      resetPlaces();
+      enterPlace({ section: "courses", code, tab: courseTab, topic });
+      if (resource) enterPlace({ section: "courses", code, tab: courseTab, pdf: resource, spot: { page } });
     }
+    show(here());
   }, [target]);
+
+  useLayoutEffect(() => keepScroll(root.current!), []);
+  useLayoutEffect(() => restoreScroll(root.current!), [visit]);
 
   const used = new Set(courses.map((e) => e.course.color));
   const nextColor = () => HABIT_COLORS.find((c) => !used.has(c)) ?? HABIT_COLORS[0];
   const openNewCourse = () => setDialog({ initial: { color: nextColor() } });
   useShortcut("observatory.newCourse", openNewCourse, !dialog && !reviewing);
-  useShortcut("observatory.review", () => setReviewing(true), !dialog && !merge && !reviewing);
-  useShortcut("observatory.back", () => {
-    setReviewing(false);
-    setReviewCode(undefined);
-    setInbox(false);
-  }, reviewing || inbox);
+  useShortcut("observatory.review", () => openView("review"), !dialog && !merge && !reviewing);
+  useShortcut("observatory.back", back, reviewing || inbox);
+  useShortcut("observatory.forward", () => show(goForward()), canGoForward && !dialog && !merge);
 
   const importOutline = (outline: ParsedOutline) => {
     const existing = courses.find((e) => e.course.code === outline.code);
@@ -199,11 +207,11 @@ export default function ObservatoryPage() {
     await queryClient.invalidateQueries({ queryKey: ["vault"] });
   };
 
-  const open = courses.find((e) => e.course.code === openCode);
+  const open = courses.find((e) => e.course.code === place.code);
   const visible = courses.filter((e) => showArchived || !e.course.archived);
 
   return (
-    <div className="observatory-page space-y-5" onPointerDownCapture={studyActivity} onPointerMoveCapture={studyActivity} onWheelCapture={studyActivity} onKeyDownCapture={studyActivity}>
+    <div ref={root} className="observatory-page space-y-5" onPointerDownCapture={studyActivity} onPointerMoveCapture={studyActivity} onWheelCapture={studyActivity} onKeyDownCapture={studyActivity}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
@@ -224,7 +232,7 @@ export default function ObservatoryPage() {
               icon={Inbox}
               label={`_inbox, ${unsorted.length} unsorted`}
               hint="PDFs that still need a course"
-              action={() => setInbox(true)}
+              action={() => openView("inbox")}
               badge={<span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums"><AnimatedNumber value={unsorted.length} /></span>}
             />
           )}
@@ -247,7 +255,7 @@ export default function ObservatoryPage() {
               }}
             />
           )}
-          <IconAction icon={GraduationCap} label="Review" hint="Due and new cards (R)" action={() => setReviewing(true)} />
+          <IconAction icon={GraduationCap} label="Review" hint="Due and new cards (R)" action={() => (reviewing ? undefined : openView("review"))} />
           <IconAction icon={Plus} label="New course" hint="N" variant="default" action={openNewCourse} />
         </div>
       </header>
@@ -264,7 +272,7 @@ export default function ObservatoryPage() {
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => t.id !== tab && show(replacePlace({ section: t.id, scroll: undefined }))}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === t.id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               {t.label}
@@ -279,18 +287,15 @@ export default function ObservatoryPage() {
         {reviewing ? (
           <ReviewView
             courses={courses.map((e) => e.course)}
-            initialFilter={reviewCode}
-            onClose={() => {
-              setReviewing(false);
-              setReviewCode(undefined);
-            }}
+            initialFilter={place.reviewCode}
+            onClose={back}
           />
         ) : inbox ? (
-          <InboxView courses={courses.map((e) => e.course)} onClose={() => setInbox(false)} />
+          <InboxView courses={courses.map((e) => e.course)} onClose={back} />
         ) : tab === "deepsky" ? (
           <DeepSkyView courses={courses.map((e) => e.course)} />
         ) : open ? (
-          <CoursePage key={`${open.course.code}-${jump.n}`} entry={open} initialTab={jump.tab} initialTopic={jump.topic} initialResource={jump.resource} onBack={() => setOpenCode(null)} />
+          <CoursePage key={`${open.course.code}-${visit}`} entry={open} initialTab={place.tab} initialTopic={place.topic} initialResource={place.pdf ? { ...place.spot, pdf: place.pdf } : undefined} onBack={back} />
         ) : loading ? (
           <div role="status" aria-label="Loading courses" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
@@ -321,10 +326,7 @@ export default function ObservatoryPage() {
           <FileSearch codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Search files in every course" />
           <div className="observatory-panel grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((e) => (
-              <CourseCard key={e.course.code} entry={e} onOpen={() => {
-                  setJump((j) => ({ n: j.n }));
-                  setOpenCode(e.course.code);
-                }} />
+              <CourseCard key={e.course.code} entry={e} onOpen={() => show(enterPlace({ section: "courses", code: e.course.code }))} />
             ))}
           </div>
           </div>

@@ -19,6 +19,7 @@ import { anchorPdfMarks, cleanCapture, loadMarks, mergeMarks, parseMarkBlocks, r
 import type { Topic } from "./model";
 import { FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
+import { here, type Place, type Spot } from "./places";
 import { PoolView } from "./PoolView";
 import { ReaderAi } from "./ReaderAi";
 import type { Resource } from "./resources/ingest";
@@ -40,11 +41,11 @@ const chaptersOf = (v: unknown): BookChapter[] =>
 const NO_OBSERVER = typeof IntersectionObserver === "undefined";
 
 const SHAPE_CLASS = {
-  highlight: "rounded-sm bg-yellow-300/30",
-  box: "rounded-sm border-2 border-primary",
-  circle: "rounded-[50%] border-2 border-primary",
-  underline: "border-b-2 border-primary",
-  pin: "-left-2 -top-2 h-4 w-4 rounded-full border-2 border-background bg-primary",
+  highlight: "rounded-sm bg-amber-400/40",
+  box: "rounded-sm border-[3px] border-rose-600 ring-1 ring-white/80",
+  circle: "rounded-[50%] border-[3px] border-rose-600 ring-1 ring-white/80",
+  underline: "border-b-[3px] border-rose-600",
+  pin: "-left-2 -top-2 h-4 w-4 rounded-full border-2 border-white bg-rose-600",
 } as const;
 
 const NO_MARKS: Mark[] = [];
@@ -199,9 +200,9 @@ function Fold({ title, open, onToggle, label, children }: { title: string; open:
   );
 }
 
-interface Props { resource: Resource; code: string; topics: Topic[]; onBack: () => void; initialPage?: number }
+interface Props { resource: Resource; code: string; topics: Topic[]; onBack: () => void; spot?: Spot }
 
-export function ReaderView({ resource, code, topics, onBack, initialPage }: Props) {
+export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
   const { still } = useAppActivity();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -237,15 +238,25 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
     };
   }, [resource.pdf]);
 
+  const toPage = (n: number | undefined, at = 0) => {
+    const pane = pagesRef.current;
+    const page = pane?.querySelector<HTMLElement>(`[data-page="${n}"]`);
+    if (pane && page) pane.scrollTop = page.offsetTop + at * page.offsetHeight;
+  };
+  const pageNow = (): Spot | null => {
+    const pane = pagesRef.current;
+    const page = pane && Array.from(pane.querySelectorAll<HTMLElement>("[data-page]")).find((p) => p.offsetTop + p.offsetHeight > pane.scrollTop);
+    return page ? { page: Number(page.dataset.page), at: (pane.scrollTop - page.offsetTop) / page.offsetHeight, left: pane.scrollLeft } : null;
+  };
+
   const [full, setFull] = useState(false);
-  const keepPage = useRef<Element | null>(null);
+  const keepPage = useRef<Spot | null>(null);
   const toggleFull = () => {
-    const top = pagesRef.current?.getBoundingClientRect().top ?? 0;
-    keepPage.current = Array.from(pagesRef.current?.querySelectorAll("[data-page]") ?? []).find((p) => p.getBoundingClientRect().bottom > top) ?? null;
+    keepPage.current = pageNow();
     setFull((f) => !f);
   };
   useEffect(() => {
-    keepPage.current?.scrollIntoView({ block: "start" });
+    if (keepPage.current) toPage(keepPage.current.page, keepPage.current.at);
     keepPage.current = null;
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
@@ -254,12 +265,12 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [full]);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(spot?.zoom ?? 1);
   const [sharp, setSharp] = useState(1.5);
   const [ratio, setRatio] = useState<number | null>(null);
   const onRatio = useRef((r: number) => setRatio((old) => old ?? r)).current;
-  const zoomNow = useRef(1);
-  const zoomTarget = useRef(1);
+  const zoomNow = useRef(zoom);
+  const zoomTarget = useRef(zoom);
   const zoomFrame = useRef(0);
   const zoomAt = useRef<{ x: number; y: number } | undefined>(undefined);
   const anchor = useRef<{ page: Element; fx: number; fy: number; x: number; y: number } | null>(null);
@@ -319,14 +330,30 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
   const [chats, setChats] = useState<{ id: number; key: string; image: AiImage; url: string; capture?: Capture; turns?: AskTurn[] }[]>(() =>
     restored.flatMap((c, i) => (c.image ? [{ id: i + 1, key: c.id, image: c.image, url: imageUrl(c.image), capture: c.capture, turns: c.turns }] : [])),
   );
-  const [activeChat, setActiveChat] = useState(() => (readObservatorySettings().aiAskResource ? 0 : (chats[chats.length - 1]?.id ?? 0)));
+  const [activeChat, setActiveChat] = useState(() => {
+    const key = spot?.chat ?? [...restored].sort((a, b) => b.used - a.used)[0]?.id;
+    return chats.find((c) => c.key === key)?.id ?? (readObservatorySettings().aiAskResource ? 0 : (chats[chats.length - 1]?.id ?? 0));
+  });
   const nextChat = useRef(restored.length + 1);
+  const closed = useRef(new Set<string>());
   const pdfKey = pdfChatId(resource.pdf);
+  const rememberSpot = useRef<(place: Place) => void>(() => {});
+  rememberSpot.current = (place) => {
+    const left: Spot = { ...(pageNow() ?? spot), zoom: zoomTarget.current, chat: chats.find((c) => c.id === activeChat)?.key ?? pdfKey };
+    for (const p of [place, here()]) if (p.pdf === resource.pdf) p.spot = left;
+  };
+  useLayoutEffect(() => {
+    const place = here();
+    return () => rememberSpot.current(place);
+  }, []);
   const pdfTurns = useMemo(() => restored.find((c) => c.id === pdfKey)?.turns, [restored, pdfKey]);
   const closeChat = (id: number) => {
     const rest = chats.filter((c) => c.id !== id);
     const gone = chats.find((c) => c.id === id);
-    if (gone) deleteChat(gone.key);
+    if (gone) {
+      closed.current.add(gone.key);
+      deleteChat(gone.key);
+    }
     setChats(rest);
     if (id === activeChat) setActiveChat(rest[rest.length - 1]?.id ?? 0);
   };
@@ -348,9 +375,10 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
   const onPdfTurns = (turns: AskTurn[]) => {
     saveChat({ id: pdfKey, resource: resource.pdf, turns });
     const raw = lastReply(turns);
-    if (doc && raw.length) void anchorPdfMarks(raw, (n) => readPageItems(doc, n)).then(addMarks);
+    if (doc && raw.length) void anchorPdfMarks(raw, (n) => readPageItems(doc, n)).then(addMarks, () => undefined);
   };
   const onRegionTurns = (c: { key: string; image: AiImage; capture?: Capture }) => (turns: AskTurn[]) => {
+    if (closed.current.has(c.key)) return;
     saveChat({ id: c.key, resource: resource.pdf, image: c.image, capture: c.capture, turns });
     const raw = lastReply(turns);
     if (c.capture && raw.length) addMarks(regionMarks(raw, c.capture));
@@ -397,9 +425,10 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
   useShortcut("observatory.fullScreen", toggleFull);
   const paneHeight = full ? "h-[calc(100vh-5rem)]" : "h-[75vh]";
 
-  const toPage = (n: number | undefined) => pagesRef.current?.querySelector(`[data-page="${n}"]`)?.scrollIntoView({ block: "start" });
   useEffect(() => {
-    if (initialPage) toPage(initialPage);
+    if (!spot?.page) return;
+    toPage(spot.page, spot.at);
+    if (pagesRef.current) pagesRef.current.scrollLeft = spot.left ?? 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, ratio]);
   const { aiAskResource } = useObservatorySettings();
@@ -511,6 +540,7 @@ export function ReaderView({ resource, code, topics, onBack, initialPage }: Prop
             {!doc && !error && <SkeletonLines count={6} />}
             {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} />)}
           </div>
+          {doc && <div aria-hidden="true" className="h-[50vh]" />}
           {box && <div className="pointer-events-none absolute rounded-sm border-2 border-sky-500 bg-sky-500/15" style={boxStyle(box)} />}
         </div>
         <aside

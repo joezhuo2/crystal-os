@@ -28,6 +28,7 @@ import type { ParsedOutline } from "./outline";
 import { IconAction } from "./IconAction";
 import { OutlineButton } from "./OutlineButton";
 import { OutlineMergeDialog } from "./OutlineMergeDialog";
+import { goBack, here, replacePlace, type CourseTab, type Spot } from "./places";
 import { PriorityMap } from "./PriorityMap";
 import { ResourcesTab, ResourceToolbar } from "./ResourcesTab";
 import { TopicDrafts } from "./TopicDrafts";
@@ -35,17 +36,25 @@ import { useObservatorySettings } from "./settings";
 import { deleteCourse, restoreCourse, saveCourse } from "./store";
 import { useTopics, type CourseEntry } from "./useObservatory";
 
-const TABS = ["Overview", "Topics", "Resources", "Grades"] as const;
+const TABS: CourseTab[] = ["Overview", "Topics", "Resources", "Grades"];
 
 const EXPAND_TRANSITION = { type: "tween", duration: 0.2, ease: [0.4, 0, 0.2, 1] } as const;
 
-export function CoursePage({ entry, onBack, initialTab, initialTopic, initialResource }: { entry: CourseEntry; onBack: () => void; initialTab?: (typeof TABS)[number]; initialTopic?: string; initialResource?: { pdf: string; page?: number } }) {
+export function CoursePage({ entry, onBack, initialTab, initialTopic, initialResource }: { entry: CourseEntry; onBack: () => void; initialTab?: CourseTab; initialTopic?: string; initialResource?: Spot & { pdf: string } }) {
   const { course, path } = entry;
   const { folder } = useObservatorySettings();
   const { still } = useAppActivity();
   const queryClient = useQueryClient();
   const { topics } = useTopics(course.code);
-  const [tab, setTab] = useState<(typeof TABS)[number]>(initialTab ?? "Overview");
+  const [tab, setTab] = useState<CourseTab>(initialTab ?? "Overview");
+  const [moved, setMoved] = useState(false);
+  const openTab = (next: CourseTab) => {
+    if (next === tab) return;
+    if (here().pdf) goBack();
+    replacePlace({ code: course.code, tab: next, topic: undefined, scroll: undefined });
+    setMoved(true);
+    setTab(next);
+  };
   const [editing, setEditing] = useState(false);
   const [outcomesOpen, setOutcomesOpen] = useState(true);
   const [outline, setOutline] = useState<ParsedOutline | null>(null);
@@ -85,7 +94,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
 
   const keys = !reading && !editing && !outline;
   useShortcut("observatory.back", () => guard(onBack), keys);
-  useShortcut("observatory.cycleTab", () => guard(() => setTab(TABS[(TABS.indexOf(tab) + 1) % TABS.length]!)), keys);
+  useShortcut("observatory.cycleTab", () => guard(() => openTab(TABS[(TABS.indexOf(tab) + 1) % TABS.length]!)), keys);
   useShortcut("observatory.editCourse", () => guard(() => setEditing(true)), keys);
   useShortcut("observatory.archiveCourse", () => void toggleArchive(), keys);
   useShortcut("observatory.deleteCourse", () => setConfirmDelete(true), keys && isDesktop());
@@ -127,7 +136,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
             type="button"
             role="tab"
             aria-selected={tab === t}
-            onClick={() => guard(() => setTab(t))}
+            onClick={() => guard(() => openTab(t))}
             className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === t ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
             {t === "Topics" ? `Topics (${topics.length})` : t}
@@ -218,10 +227,10 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
           {tab === "Topics" && (
             <>
               <TopicDrafts course={course} topics={topics} />
-              <PriorityMap code={course.code} courseName={course.name} topics={topics} initialOpen={initialTopic} />
+              <PriorityMap code={course.code} courseName={course.name} topics={topics} initialOpen={moved ? undefined : initialTopic} />
             </>
           )}
-          {tab === "Resources" && <ResourcesTab course={course} topics={topics} onReading={setReading} initialResource={initialResource} />}
+          {tab === "Resources" && <ResourcesTab course={course} topics={topics} onReading={setReading} initialResource={moved ? undefined : initialResource} />}
           {tab === "Grades" && <GradesTab ref={grades} key={course.code} course={course} onDirty={setGradesDirty} onEdit={() => guard(() => setEditing(true))} />}
         </m.div>
       </AnimatePresence>
