@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.17] - 2026-12-16 - The Observatory keeps your place, shows your last chat, and draws AI marks you can see.
+
+### Added
+
+- **Forward in The Observatory.** The right arrow key reopens the PDF, course or view you just went back from, where you left it. You can rebind it in Settings. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+- **Space after the last page.** The PDF reader scrolls half a screen past the end. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+
+### Changed
+
+- **The Observatory keeps your place.** Switching to another page and back reopens the same course, tab or PDF at the same scroll position, page and zoom. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+- **AI marks** are red with a white edge, and highlights are stronger, so they show on white and black slides. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+
+### Fixed
+
+- **Saved chats missing from the reader.** Reopening a PDF shows the chat you used last instead of an empty one, and a question or answer you left midway is kept. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+- **The reader opened scrolled down**, with the AI panel's header out of view. It now opens at the top. ([#229](https://github.com/joezhuo2/crystal-os/issues/229))
+
 ## [v0.21.16] - 2026-12-15 - Bank connections in The Vault, saved AI chats and page marks in The Observatory, and a Google Calendar sign-in fix.
 
 ### Added
