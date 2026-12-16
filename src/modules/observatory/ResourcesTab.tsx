@@ -23,6 +23,7 @@ import { FileSearch } from "./FileSearch";
 import { FindAllQuestionsButton, FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
 import type { Course, Topic } from "./model";
+import { enterPlace, goBack, here, scrollersOf, type Spot } from "./places";
 import { ProcessAllButton } from "./ProcessAllButton";
 import { ReaderView } from "./ReaderView";
 import { deleteResource, fileDrop, filedTitle, moveResource, restoreResource, useResources, type Resource } from "./resources/ingest";
@@ -149,38 +150,38 @@ function Suggestions({ code, resource, onDone }: { code: string; resource: Resou
   );
 }
 
-const scrollersOf = (el: HTMLElement | null) => {
-  const out: HTMLElement[] = [];
-  for (let p = el?.parentElement; p; p = p.parentElement) {
-    const o = getComputedStyle(p).overflowY;
-    if (o === "auto" || o === "scroll") out.push(p);
-  }
-  return out;
-};
-
-export function ResourcesTab({ course, topics, onReading, initialResource }: { course: Course; topics: Topic[]; onReading?: (open: boolean) => void; initialResource?: { pdf: string; page?: number } }) {
+export function ResourcesTab({ course, topics, onReading, initialResource }: { course: Course; topics: Topic[]; onReading?: (open: boolean) => void; initialResource?: Spot & { pdf: string } }) {
   const { resources, loading } = useResources(course.code);
   const { courses } = useCourses();
   const queryClient = useQueryClient();
   const [progress, setProgress] = useState<Record<string, ProcessProgress>>({});
-  const [reading, setReading] = useState<Resource | null>(null);
+  const [reading, setReading] = useState<{ resource: Resource; spot?: Spot } | null>(null);
   const opened = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const scrolls = useRef<[HTMLElement, number][]>([]);
+  const readerTop = useRef<number[]>([]);
   const openResource = (r: Resource) => {
     scrolls.current = scrollersOf(listRef.current).map((el) => [el, el.scrollTop]);
-    setReading(r);
+    readerTop.current = [];
+    enterPlace({ section: "courses", code: course.code, tab: "Resources", pdf: r.pdf });
+    setReading({ resource: r });
+  };
+  const closeResource = () => {
+    goBack();
+    setReading(null);
   };
   useLayoutEffect(() => {
-    if (reading) return;
-    for (const [el, top] of scrolls.current) el.scrollTop = top;
-    scrolls.current = [];
+    scrolls.current.forEach(([el, top], i) => (el.scrollTop = reading ? (readerTop.current[i] ?? 0) : top));
+    if (!reading) scrolls.current = [];
   }, [reading]);
   useEffect(() => {
     const r = !opened.current && initialResource && resources.find((x) => x.pdf === initialResource.pdf);
     if (!r) return;
     opened.current = true;
-    openResource(r);
+    const { scroll, from } = here();
+    scrolls.current = scrollersOf(listRef.current).map((el, i) => [el, from?.scroll?.[i] ?? el.scrollTop]);
+    readerTop.current = scroll ?? [];
+    setReading({ resource: r, spot: initialResource });
   }, [resources, initialResource]);
   const [moving, setMoving] = useState<Resource | null>(null);
   const [deleting, setDeleting] = useState<Resource | null>(null);
@@ -231,7 +232,7 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
   };
 
   if (reading)
-    return <ReaderView resource={reading} code={course.code} topics={topics} onBack={() => setReading(null)} initialPage={reading.pdf === initialResource?.pdf ? initialResource.page : undefined} />;
+    return <ReaderView resource={reading.resource} code={course.code} topics={topics} onBack={closeResource} spot={reading.spot} />;
 
   return (
     <div ref={listRef} className="space-y-4">

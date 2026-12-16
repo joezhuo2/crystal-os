@@ -4,6 +4,7 @@ export const OBSERVATORY_KEYS: KeymapAction[] = [
   { id: "observatory.newCourse", category: "observatory", title: "New course", defaultKey: "KeyN" },
   { id: "observatory.review", category: "observatory", title: "Start review", defaultKey: "KeyR" },
   { id: "observatory.back", category: "observatory", title: "Back", defaultKey: "Backspace" },
+  { id: "observatory.forward", category: "observatory", title: "Forward to what you went back from", defaultKey: "ArrowRight" },
   { id: "observatory.cycleTab", category: "observatory", title: "Cycle Overview, Topics, Resources and Grades", defaultKey: "KeyV" },
   { id: "observatory.editCourse", category: "observatory", title: "Edit course", defaultKey: "KeyE" },
   { id: "observatory.archiveCourse", category: "observatory", title: "Archive or unarchive course", defaultKey: "KeyA" },

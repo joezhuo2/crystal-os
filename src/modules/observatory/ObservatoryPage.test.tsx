@@ -48,6 +48,7 @@ vi.mock("@/hooks/useVault", () => ({ fetchRawNote: vi.fn(), vaultErrorCode: () =
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }));
 
 const { default: ObservatoryPage } = await import("./ObservatoryPage");
+const { goForward, here, resetPlaces } = await import("./places");
 
 const course = (code: string, archived = false): CourseEntry => ({
   path: `Observatory/${code}/_course.md`,
@@ -70,6 +71,7 @@ beforeEach(() => {
   courses = [];
   state = { loading: false, error: null };
   vaultNotes = [];
+  resetPlaces();
   vi.clearAllMocks();
 });
 
@@ -207,6 +209,31 @@ describe("ObservatoryPage", () => {
     expect(screen.queryByText("MATH117 name")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Courses" }));
     expect(screen.getByText("MATH117 name")).toBeTruthy();
+  });
+
+  it("reopens the course tab and scroll you left when the page mounts again", () => {
+    courses = [course("MATH117")];
+    const page = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <main>
+          <ObservatoryPage />
+        </main>
+      </QueryClientProvider>
+    );
+    const first = render(page());
+    fireEvent.click(screen.getByText("MATH117"));
+    fireEvent.click(screen.getByRole("tab", { name: "Resources" }));
+    const panel = first.container.querySelector(".observatory-panel")!;
+    panel.scrollTop = 240;
+    fireEvent.scroll(panel);
+    first.unmount();
+    const second = render(page());
+    expect(screen.getByRole("tab", { name: "Resources" })).toHaveAttribute("aria-selected", "true");
+    expect(second.container.querySelector(".observatory-panel")!.scrollTop).toBe(240);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("tab", { name: "Resources" })).toBeNull();
+    expect(goForward()).toMatchObject({ code: "MATH117", tab: "Resources" });
+    expect(here().from?.code).toBeUndefined();
   });
 
   it("opens Deep Sky from a target", async () => {
