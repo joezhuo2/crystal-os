@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { m } from "framer-motion";
-import { Flame, FolderOpen, GraduationCap, Inbox, Plus } from "lucide-react";
+import { ArrowLeft, Flame, FolderOpen, GraduationCap, Inbox, Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
@@ -16,7 +16,9 @@ import { HABIT_COLORS } from "@/lib/habits";
 import { isDesktop } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
 import { revealVaultPath } from "@/lib/vaultNative";
+import { ALL_TOPICS } from "./askChats";
 import { AskButton } from "./AskButton";
+import { AskWorkspace } from "./AskWorkspace";
 import { CourseDialog, type CourseDraft } from "./CourseDialog";
 import { CoursePage } from "./CoursePage";
 import { DEEP_SKY } from "./deepsky/deepsky";
@@ -28,7 +30,7 @@ import { IconAction } from "./IconAction";
 import { checkIdle, releaseFocus, startFocusLogging, studyActivity } from "./focus";
 import { FindAllQuestionsButton } from "./FindQuestions";
 import { InboxView } from "./InboxView";
-import { outlineToCourse, type Course, type Topic } from "./model";
+import { isCourse, outlineToCourse, plural, type Course, type Topic } from "./model";
 import type { ParsedOutline } from "./outline";
 import { OutlineButton } from "./OutlineButton";
 import { OutlineMergeDialog } from "./OutlineMergeDialog";
@@ -48,11 +50,12 @@ interface DialogState {
 
 const DAY = 86_400_000;
 const TABS = [
-  { id: "courses", label: "Courses" },
+  { id: "courses", label: "Topics" },
   { id: "deepsky", label: "Deep Sky" },
 ] as const;
 
 function nextExamLabel(course: Course): string | null {
+  if (!isCourse(course)) return null;
   const exam = course.exams.find((x) => !x.done && x.date);
   if (!exam?.date) return null;
   const days = Math.round((Date.parse(exam.date) - Date.parse(toLocalDateStr())) / DAY);
@@ -65,15 +68,15 @@ function CourseCard({ entry, onOpen }: { entry: CourseEntry; onOpen: () => void 
   const { topics } = useTopics(course.code);
   const exam = nextExamLabel(course);
   return (
-    <button type="button" onClick={onOpen} className="glass-card glass-card-hover p-4 text-left space-y-1.5 w-full">
+    <button type="button" onClick={onOpen} className={`glass-card glass-card-hover p-4 text-left space-y-1.5 w-full ${course.archived ? "!border-2 !border-dotted !border-muted-foreground/60" : ""}`}>
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: course.color }} aria-hidden="true" />
         <span className="font-semibold">{course.code}</span>
-        <span className="text-xs text-muted-foreground ml-auto">{course.term}</span>
+        <span className="text-xs text-muted-foreground ml-auto">{course.archived ? "Archived" : isCourse(course) && course.term}</span>
       </div>
       <p className="text-sm truncate">{course.name}</p>
       <p className="text-xs text-muted-foreground">
-        {topics.length} topic{topics.length === 1 ? "" : "s"}
+        {plural(topics.length, "subtopic")}
         {exam && ` · ${exam}`}
       </p>
     </button>
@@ -135,9 +138,11 @@ export default function ObservatoryPage() {
   const [{ place, visit }, setPlace] = useState(() => ({ place: here(), visit: 0 }));
   const show = (next: Place) => setPlace((p) => ({ place: next, visit: p.visit + 1 }));
   const back = () => show(goBack());
-  const openView = (view: "inbox" | "review") => show(enterPlace({ section: here().section, view }));
+  const openView = (view: "inbox" | "review" | "ask") => show(enterPlace({ section: here().section, view }));
   const reviewing = place.view === "review";
   const inbox = place.view === "inbox";
+  const asking = place.view === "ask";
+  const browsing = !reviewing && !inbox && !asking;
   const tab = place.section;
   const canGoForward = useCanGoForward();
   const root = useRef<HTMLDivElement>(null);
@@ -156,6 +161,7 @@ export default function ObservatoryPage() {
   useEffect(() => {
     if (!target) return;
     appUi.setObservatoryTarget(null);
+    if (target.here) return show(here());
     while (here().view && here().from) goBack();
     if (here().view) resetPlaces();
     const { view, code, tab: courseTab, topic, resource, page } = target;
@@ -179,7 +185,7 @@ export default function ObservatoryPage() {
   const openNewCourse = () => setDialog({ initial: { color: nextColor() } });
   useShortcut("observatory.newCourse", openNewCourse, !dialog && !reviewing);
   useShortcut("observatory.review", () => openView("review"), !dialog && !merge && !reviewing);
-  useShortcut("observatory.back", back, reviewing || inbox);
+  useShortcut("observatory.back", back, reviewing || inbox || asking);
   useShortcut("observatory.forward", () => show(goForward()), canGoForward && !dialog && !merge);
 
   const importOutline = (outline: ParsedOutline) => {
@@ -202,12 +208,13 @@ export default function ObservatoryPage() {
         }
       }
     } catch (err) {
-      toast.error("Could not add starter courses", { description: err instanceof Error ? err.message : String(err) });
+      toast.error("Could not add starter topics", { description: err instanceof Error ? err.message : String(err) });
     }
     await queryClient.invalidateQueries({ queryKey: ["vault"] });
   };
 
   const open = courses.find((e) => e.course.code === place.code);
+  const live = useMemo(() => courses.filter((e) => !e.course.archived).map((e) => e.course), [courses]);
   const visible = courses.filter((e) => showArchived || !e.course.archived);
 
   return (
@@ -231,17 +238,17 @@ export default function ObservatoryPage() {
             <IconAction
               icon={Inbox}
               label={`_inbox, ${unsorted.length} unsorted`}
-              hint="PDFs that still need a course"
+              hint="PDFs that still need a topic"
               action={() => openView("inbox")}
               badge={<span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums"><AnimatedNumber value={unsorted.length} /></span>}
             />
           )}
-          {!open && !reviewing && !inbox && tab === "courses" && <ProcessAllButton codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} />}
-          {!open && !reviewing && !inbox && tab === "courses" && (
-            <FindAllQuestionsButton codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Find questions in every course with AI" />
+          {!open && browsing && tab === "courses" && <ProcessAllButton codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} />}
+          {!open && browsing && tab === "courses" && (
+            <FindAllQuestionsButton codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Find questions in every topic with AI" />
           )}
-          {!open && !reviewing && !inbox && tab === "courses" && (
-            <AskButton courses={courses.filter((e) => !e.course.archived).map((e) => e.course)} flag="aiAskAll" label="Ask about every course" />
+          {!open && browsing && tab === "courses" && (
+            <AskButton disabled={!live.length} label="Ask about every topic" onOpen={() => openView("ask")} />
           )}
           {isDesktop() && (
             <IconAction
@@ -256,11 +263,11 @@ export default function ObservatoryPage() {
             />
           )}
           <IconAction icon={GraduationCap} label="Review" hint="Due and new cards (R)" action={() => (reviewing ? undefined : openView("review"))} />
-          <IconAction icon={Plus} label="New course" hint="N" variant="default" action={openNewCourse} />
+          <IconAction icon={Plus} label="New topic" hint="N" variant="default" action={openNewCourse} />
         </div>
       </header>
 
-      {!reviewing && !inbox && (
+      {browsing && (
         <GlideEffect
           role="tablist"
           aria-label="Observatory sections"
@@ -281,9 +288,9 @@ export default function ObservatoryPage() {
         </GlideEffect>
       )}
 
-      <DropZone courseHint={open && !reviewing && !inbox && tab === "courses" ? open.course.code : undefined} box={!open && !reviewing && !inbox && tab === "courses"} />
+      <DropZone courseHint={open && browsing && tab === "courses" ? open.course.code : undefined} box={!open && browsing && tab === "courses"} />
 
-      <m.div key={reviewing ? "review" : inbox ? "inbox" : tab === "deepsky" ? "deepsky" : open ? "course" : "grid"} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+      <m.div key={reviewing ? "review" : inbox ? "inbox" : asking ? "ask" : tab === "deepsky" ? "deepsky" : open ? "course" : "grid"} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
         {reviewing ? (
           <ReviewView
             courses={courses.map((e) => e.course)}
@@ -292,12 +299,21 @@ export default function ObservatoryPage() {
           />
         ) : inbox ? (
           <InboxView courses={courses.map((e) => e.course)} onClose={back} />
+        ) : asking ? (
+          <div className="space-y-3">
+            <Button variant="ghost" size="sm" onClick={back}>
+              <ArrowLeft className="mr-1 h-4 w-4" /> Back
+            </Button>
+            <div className="observatory-panel">
+              <AskWorkspace scopeId={ALL_TOPICS} courses={live} label="Ask about every topic" />
+            </div>
+          </div>
         ) : tab === "deepsky" ? (
           <DeepSkyView courses={courses.map((e) => e.course)} />
         ) : open ? (
           <CoursePage key={`${open.course.code}-${visit}`} entry={open} initialTab={place.tab} initialTopic={place.topic} initialResource={place.pdf ? { ...place.spot, pdf: place.pdf } : undefined} onBack={back} />
         ) : loading ? (
-          <div role="status" aria-label="Loading courses" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div role="status" aria-label="Loading topics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div key={i} className="glass-card p-4">
                 <SkeletonLines count={3} />
@@ -305,25 +321,25 @@ export default function ObservatoryPage() {
             ))}
           </div>
         ) : error ? (
-          <div className="glass-card p-8 text-center text-sm text-destructive">Could not load courses: {error.message}</div>
+          <div className="glass-card p-8 text-center text-sm text-destructive">Could not load topics: {error.message}</div>
         ) : courses.length === 0 ? (
           <div className="glass-card p-8 text-center space-y-4">
-            <p className="text-muted-foreground">No courses yet. Create one, import a UW outline, or start from the usual four.</p>
+            <p className="text-muted-foreground">No topics yet. Create one, import a UW outline, or start from the usual four.</p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={openNewCourse}>New course</Button>
+              <Button onClick={openNewCourse}>New topic</Button>
               <OutlineButton variant="outline" onOutline={importOutline}>
                 Import outline
               </OutlineButton>
               <Button variant="outline" onClick={() => void addStarters()}>
-                Add starter courses
+                Add starter topics
               </Button>
             </div>
           </div>
         ) : visible.length === 0 ? (
-          <div className="glass-card p-8 text-center text-muted-foreground">All courses are archived</div>
+          <div className="glass-card p-8 text-center text-muted-foreground">All topics are archived</div>
         ) : (
           <div className="space-y-3">
-          <FileSearch codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Search files in every course" />
+          <FileSearch codes={courses.filter((e) => !e.course.archived).map((e) => e.course.code)} label="Search files in every topic" />
           <div className="observatory-panel grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((e) => (
               <CourseCard key={e.course.code} entry={e} onOpen={() => show(enterPlace({ section: "courses", code: e.course.code }))} />

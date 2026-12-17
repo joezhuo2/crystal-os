@@ -73,7 +73,7 @@ test("with a provider an outline with no topics or outcomes offers Read with AI 
   const file = new File(["%PDF-1.4"], "outline.pdf", { type: "application/pdf" });
   Object.defineProperty(file, "arrayBuffer", { value: async () => new ArrayBuffer(8) });
   pick(file);
-  await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("No topics or outcomes found in this outline", expect.objectContaining({ action: expect.objectContaining({ label: "Read with AI" }) })));
+  await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("No subtopics or outcomes found in this outline", expect.objectContaining({ action: expect.objectContaining({ label: "Read with AI" }) })));
   expect(onOutline).not.toHaveBeenCalled();
   const { cancel } = vi.mocked(toast.warning).mock.calls[0]![1] as unknown as { cancel: { onClick: () => void } };
   cancel.onClick();

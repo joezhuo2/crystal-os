@@ -336,7 +336,7 @@ export function ReviewView({ courses, onClose, initialFilter, compact, source }:
 
   const total = session?.reduce((n, o) => n + o.items.length, 0) ?? 0;
   const answered = (session?.slice(0, pos.obs).reduce((n, o) => n + o.items.length, 0) ?? 0) + Math.max(0, observation ? pos.item : 0);
-  const options = [{ value: "all", label: "All courses" }, ...courses.filter((c) => !c.archived).map((c) => ({ value: c.code, label: c.code, color: c.color }))];
+  const options = [{ value: "all", label: "All topics" }, ...courses.filter((c) => !c.archived).map((c) => ({ value: c.code, label: c.code, color: c.color }))];
 
   return (
     <div
@@ -349,12 +349,12 @@ export function ReviewView({ courses, onClose, initialFilter, compact, source }:
     >
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" /> {compact ? "Back" : source ?? "Courses"}
+          <ArrowLeft className="h-3.5 w-3.5 mr-1" /> {compact ? "Back" : source ?? "Topics"}
         </Button>
         {!compact && <h2 className="text-lg font-semibold">Review</h2>}
         {!compact && !source && <ThemedSelect
           className="w-44 ml-auto"
-          aria-label="Course filter"
+          aria-label="Topic filter"
           value={filter}
           options={options}
           onChange={(v) => {
@@ -388,7 +388,7 @@ export function ReviewView({ courses, onClose, initialFilter, compact, source }:
         <div className="glass-card p-8 text-center space-y-2">
           <p className="font-semibold">All caught up</p>
           <p className="text-sm text-muted-foreground">
-            Nothing is due right now. Add questions to a topic note with the Add question editor on a course page, or write a callout like{" "}
+            Nothing is due right now. Add questions to a subtopic note with the Add question editor on a topic page, or write a callout like{" "}
             <code className="font-mono text-xs">&gt; [!question] q-1 type=mc</code> in Obsidian.
           </p>
         </div>
@@ -401,7 +401,7 @@ export function ReviewView({ courses, onClose, initialFilter, compact, source }:
           <div className="flex justify-center gap-2">
             <Button onClick={restart}>Check for more</Button>
             <Button variant="outline" onClick={onClose}>
-              {compact ? "Done" : source ? `Back to ${source}` : "Back to courses"}
+              {compact ? "Done" : source ? `Back to ${source}` : "Back to topics"}
             </Button>
           </div>
         </div>

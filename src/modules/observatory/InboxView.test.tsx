@@ -41,7 +41,7 @@ describe("InboxView", () => {
   it("files an unsorted PDF through the popup, likely course first, with Undo", async () => {
     renderInbox();
     fireEvent.click(screen.getByRole("button", { name: "File…" }));
-    const list = await screen.findByRole("list", { name: "Courses" });
+    const list = await screen.findByRole("list", { name: "Topics" });
     expect(list.textContent!.indexOf("MATH117")).toBeLessThan(list.textContent!.indexOf("ECE150"));
     fireEvent.click(screen.getByRole("button", { name: /MATH117/ }));
     await waitFor(() => expect(moveResource).toHaveBeenCalledWith(resource.sidecar, "MATH117", "other"));

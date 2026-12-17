@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 
-export type CourseTab = "Overview" | "Topics" | "Resources" | "Grades";
+export type CourseTab = "Overview" | "Topics" | "Resources" | "Grades" | "AI";
 
 export interface Spot { page?: number; at?: number; left?: number; zoom?: number; chat?: string }
 
 export interface Place {
   section: "courses" | "deepsky";
-  view?: "inbox" | "review";
+  view?: "inbox" | "review" | "ask";
   reviewCode?: string;
   code?: string;
   tab?: CourseTab;

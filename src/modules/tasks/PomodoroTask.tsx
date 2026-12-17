@@ -43,7 +43,7 @@ export default function PomodoroTask() {
         label: t.name,
         hint: t.startDate < today ? "Overdue" : t.startDate === today ? "Today" : shortDate(t.startDate),
       })),
-      ...topics.map((t) => ({ value: topicKey(t), label: t.title, hint: `Topic · ${t.course}` })),
+      ...topics.map((t) => ({ value: topicKey(t), label: t.title, hint: `Subtopic · ${t.course}` })),
     ],
     [open, today, topics],
   );

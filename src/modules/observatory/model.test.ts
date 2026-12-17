@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  ProgressError, courseFromData, emptyProgress, mergeOutline, normalizeCode, outlineToCourse, patchNote, parseCourse, parseProgress, parseTopic,
-  serializeCourse, serializeProgress, serializeTopic, slugify, type Course, type Progress, type Topic,
+  ProgressError, courseFromData, emptyProgress, isCourse, mergeOutline, normalizeCode, outlineToCourse, patchNote, parseCourse, parseProgress, parseTopic,
+  serializeCourse, serializeProgress, serializeTopic, slugify, topicName, validName, type Course, type Progress, type Topic,
 } from "./model";
 import { parseUwOutline } from "./outline";
 
@@ -24,6 +24,14 @@ const p: Progress = { version: 1, cards: { a: { due: "2026-11-16" } }, mastery: 
 
 describe("model", () => {
   it("normalizes codes", () => { expect(normalizeCode(" math 117 ")).toBe("MATH117"); expect(normalizeCode("ECE150")).toBe("ECE150"); expect(normalizeCode("../x")).toBeNull(); });
+  it("tells topics from courses and keeps unsafe names out of paths", () => {
+    expect(topicName("  Guitar /  practice: ")).toBe("Guitar practice");
+    expect(topicName("../..")).toBeNull();
+    expect([validName("MATH117"), validName("Guitar practice"), validName("a/b"), validName("_chats")]).toEqual([true, true, false, false]);
+    expect(isCourse(parseCourse("---\ncode: MATH117\n---\n"))).toBe(true);
+    const topic = { ...course, code: "Guitar practice", kind: "topic" as const };
+    expect(parseCourse(serializeCourse(topic))).toEqual(topic);
+  });
   it("slugifies uniquely", () => { const taken = new Set(["review"]); expect(slugify("Review", taken)).toBe("review-2"); expect(slugify("FTC1 & FTC2")).toBe("ftc1-ftc2"); expect(slugify("L'Hopital's Rule (LHR)")).toBe("lhopitals-rule-lhr"); });
   it("round-trips a course", () => expect(parseCourse(serializeCourse(course))).toEqual(course));
   it("round-trips scores and excused targets", () => {

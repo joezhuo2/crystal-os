@@ -47,7 +47,7 @@ export function requestFocus(trigger: FocusTrigger, target: FocusTarget) {
       owned = { task, target, trigger };
       return;
     }
-    toast(`Focus is running${p.task ? ` on ${p.task.title}` : ""}`, { id: TOAST, action: { label: "Switch to this topic", onClick: () => focusTopic(target) } });
+    toast(`Focus is running${p.task ? ` on ${p.task.title}` : ""}`, { id: TOAST, action: { label: "Switch to this subtopic", onClick: () => focusTopic(target) } });
     return;
   }
   if (p.running) return;

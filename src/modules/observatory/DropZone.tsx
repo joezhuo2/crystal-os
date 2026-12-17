@@ -49,7 +49,7 @@ export function DropZone({ courseHint, typeHint, box }: { courseHint?: string; t
           <span>
             <span className="block font-medium">{reading ? `Reading ${reading} file${reading === 1 ? "" : "s"}…` : "Drop PDFs, slides, Word documents or web pages here or click to choose"}</span>
             <span className="block text-xs text-muted-foreground">
-              {desktop ? "Slides, textbooks and question sheets are sorted into the right course and type automatically. PowerPoint, Word and HTML files are saved as PDFs." : "Filing PDFs needs the desktop app."}
+              {desktop ? "Slides, textbooks and question sheets are sorted into the right topic and type automatically. PowerPoint, Word and HTML files are saved as PDFs." : "Filing PDFs needs the desktop app."}
             </span>
           </span>
           <input

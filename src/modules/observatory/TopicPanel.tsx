@@ -46,7 +46,7 @@ export function TopicPanel({ topic, due = 0, courseName = "" }: { topic: Topic; 
       await saveQuestion(folder, topic.course, topic.slug, { ...draft, id });
       setEditing(null);
     } catch (err) {
-      if (vaultErrorCode(err) === "conflict") toast.error("The topic note changed while saving", { description: "It has been reloaded. Save again to keep your question." });
+      if (vaultErrorCode(err) === "conflict") toast.error("The subtopic note changed while saving", { description: "It has been reloaded. Save again to keep your question." });
       else toast.error("Could not save the question", { description: err instanceof Error ? err.message : String(err) });
     } finally {
       setPending(false);
@@ -69,7 +69,7 @@ export function TopicPanel({ topic, due = 0, courseName = "" }: { topic: Topic; 
       await task();
       return true;
     } catch (err) {
-      toast.error("Could not save to the topic note", { description: errorText(err) });
+      toast.error("Could not save to the subtopic note", { description: errorText(err) });
       return false;
     } finally {
       await queryClient.invalidateQueries({ queryKey: ["vault"] });

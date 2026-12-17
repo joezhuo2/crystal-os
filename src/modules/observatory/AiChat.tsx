@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/Markdown";
@@ -15,7 +15,7 @@ import { selectedText, splitQuote, withQuote } from "./quote";
 const PAINT_MS = 60;
 const SELECT_MS = 120;
 
-export type ChatRun =(turns: AskTurn[], onEvent: (e: AiStreamEvent) => void, onSources: (sent: AskSource[]) => void, signal: AbortSignal) => Promise<void>;
+export type ChatRun = (turns: AskTurn[], onEvent: (e: AiStreamEvent) => void, onSources: (sent: AskSource[]) => void, signal: AbortSignal) => Promise<void>;
 
 function Reply({ turn, live, finding, onSource, stripMarks }: { turn: AskTurn; live: boolean; finding: boolean; onSource?: (s: AskSource) => void; stripMarks: boolean }) {
   const shown = stripMarks ? splitMarks(turn.text, live).text : turn.text;
@@ -77,10 +77,13 @@ interface Props {
   initialTurns?: AskTurn[];
   onTurns?: (turns: AskTurn[]) => void;
   stripMarks?: boolean;
+  fill?: boolean;
+  quotes?: boolean;
+  quoteFrom?: RefObject<HTMLElement>;
   children?: ReactNode;
 }
 
-export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding = false, onSource, initialTurns, onTurns, stripMarks = false, children }: Props) {
+export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding = false, onSource, initialTurns, onTurns, stripMarks = false, fill = false, quotes = true, quoteFrom, children }: Props) {
   const [unanswered] = useState(() => {
     const last = initialTurns?.[initialTurns.length - 1];
     return last?.role === "user" ? splitQuote(last.text) : null;
@@ -121,19 +124,22 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
   }, [live, stick]);
 
   useEffect(() => {
+    if (!quotes) return;
     let timer = 0;
+    const areas = () => [log.current, quoteFrom?.current ?? null];
+    const selected = () => areas().map(selectedText).find(Boolean) ?? "";
     const onSelect = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const anchor = window.getSelection()?.anchorNode;
-        const text = selectedText(log.current);
-        if (text || (anchor && log.current?.contains(anchor))) setQuote(text);
+        const text = selected();
+        if (text || (anchor && areas().some((a) => a?.contains(anchor)))) setQuote(text);
       }, SELECT_MS);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      const text = selectedText(log.current);
+      const text = selected();
       if (!text) return;
       e.stopPropagation();
       window.clearTimeout(timer);
@@ -147,7 +153,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
       document.removeEventListener("selectionchange", onSelect);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, []);
+  }, [quotes, quoteFrom]);
 
   const send = async (ask: string) => {
     if (live || !ask) return;
@@ -177,7 +183,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
         next,
         (e) => {
           if (e.type === "done") reply.truncated = e.truncated;
-          else reply[e.type] = (reply[e.type] ?? "") + e.text;
+          else if (e.type !== "usage") reply[e.type] = (reply[e.type] ?? "") + e.text;
           paint();
         },
         (sent) => {
@@ -211,9 +217,9 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
   }, []);
 
   return (
-    <div className="space-y-3 p-1">
+    <div className={`space-y-3 p-1 ${fill ? "flex min-h-full flex-col" : ""}`}>
       {children}
-      <div ref={log} className="space-y-3 empty:hidden">
+      <div ref={log} className={`space-y-3 ${fill ? "flex-1" : "empty:hidden"}`}>
         {turns.map((t, i) =>
           t.role === "user" ? <Asked key={i} turn={t.text} /> : <Reply key={i} turn={t} live={false} finding={finding} onSource={onSource} stripMarks={stripMarks} />,
         )}
@@ -227,7 +233,7 @@ export function AiChat({ run, label, placeholder, defaultAsk, autoAsk, finding =
         }}
       >
         {quote && (
-          <div className="flex w-full items-start gap-2 rounded-md border-l-2 border-primary/60 bg-primary/10 px-2 py-1 text-xs text-muted-foreground">
+          <div className="flex w-full items-start gap-2 rounded-md bg-primary/10 px-2 py-1 text-xs text-muted-foreground">
             <p className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap">{quote}</p>
             <button type="button" aria-label="Do not ask about the highlighted text" className="shrink-0 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setQuote("")}>
               <X className="h-3.5 w-3.5" aria-hidden="true" />

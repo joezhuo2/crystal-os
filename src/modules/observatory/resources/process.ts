@@ -178,7 +178,7 @@ async function recordDeck(deck: AiDeck, pdfPath: string, title: string) {
     ? await recordAi({
         ...base,
         kind: "course-suggestions",
-        title: `Course changes suggested by ${title}`,
+        title: `Topic changes suggested by ${title}`,
         markdown: deck.logistics.map((s) => `- ${s.kind} "${s.name}"${s.weight !== undefined ? `, weight ${s.weight}%` : ""}${s.date ? `, date ${s.date}` : ""}${s.quote ? `\n  > ${s.quote}` : ""}`).join("\n"),
       })
     : undefined;

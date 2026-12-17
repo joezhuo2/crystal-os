@@ -171,7 +171,7 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
     });
 
   const setTopic = (id: string, slug: string) =>
-    run("Could not change the topic", () =>
+    run("Could not change the subtopic", () =>
       update((items) =>
         items.map((i) => {
           if (i.id !== id) return i;
@@ -188,7 +188,7 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
   const acceptSelected = async () => {
     const ok = await accept(chosenReady);
     const skipped = chosen.length - chosenReady.length;
-    if (skipped) toast.warning(`${skipped} selected ${skipped === 1 ? "question was" : "questions were"} skipped: no topic`, { description: "Pick a topic, then accept them." });
+    if (skipped) toast.warning(`${skipped} selected ${skipped === 1 ? "question was" : "questions were"} skipped: no subtopic`, { description: "Pick a subtopic, then accept them." });
     return ok;
   };
   const rejectAll = async () => {
@@ -198,18 +198,18 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
     return ok;
   };
   const acceptAllHint = ready.length
-    ? `Accepts the ${ready.length} with a topic. AI, unverified ones keep their mark.`
+    ? `Accepts the ${ready.length} with a subtopic. AI, unverified ones keep their mark.`
     : !open.length
       ? "No questions to review"
       : open.some((i) => !i.topic)
-        ? "Nothing to accept yet: pick a topic for the questions first"
+        ? "Nothing to accept yet: pick a subtopic for the questions first"
         : "Nothing to accept yet: confirm each Unclear question on its own";
   const acceptSelectedHint = !selected.size
     ? "Tick questions to accept them together"
     : !chosenReady.length
-      ? "None of the selected have a topic yet"
+      ? "None of the selected have a subtopic yet"
       : chosenReady.length < chosen.length
-        ? `Accepts ${chosenReady.length}; ${chosen.length - chosenReady.length} without a topic are skipped`
+        ? `Accepts ${chosenReady.length}; ${chosen.length - chosenReady.length} without a subtopic are skipped`
         : "Accepts the selected questions";
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -293,7 +293,7 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
               {item.state === "pool" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <ThemedSelect
-                    aria-label={`Topic for ${item.number}`}
+                    aria-label={`Subtopic for ${item.number}`}
                     className="w-44 h-8"
                     value={item.topic ?? UNSORTED}
                     options={topicOptions}
@@ -316,7 +316,7 @@ export const PoolView = memo(function PoolView({ path, code, topics, doc, type =
                   <PoolAction
                     icon={Check}
                     label={`${unclear ? "Confirm and accept" : "Accept"} ${item.number}`}
-                    hint={item.topic ? (unclear ? "You checked it: adds it to the topic" : "Adds it to the topic") : "Pick a topic first"}
+                    hint={item.topic ? (unclear ? "You checked it: adds it to the subtopic" : "Adds it to the subtopic") : "Pick a subtopic first"}
                     off={busy || !item.topic}
                     action={() => accept([item])}
                   />

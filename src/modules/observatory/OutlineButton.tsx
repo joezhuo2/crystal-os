@@ -71,7 +71,7 @@ export function OutlineButton({ onOutline, code, children, disabled, iconOnly, .
       }
       const { outline } = parsed;
       if (ai && !outline.topics.length && !outline.outcomes.length) {
-        toast.warning("No topics or outcomes found in this outline", {
+        toast.warning("No subtopics or outcomes found in this outline", {
           action: { label: "Read with AI", onClick: () => void readWithAi(text) },
           cancel: {
             label: "Use as is",

@@ -192,7 +192,7 @@ export const GradesTab = forwardRef<GradesHandle, { course: Course; onEdit: () =
       <p className="text-sm text-muted-foreground">
         No exams or assessments yet. Add them in{" "}
         <button type="button" className="text-primary hover:underline" onClick={onEdit}>
-          Edit course
+          Edit topic
         </button>
         .
       </p>
@@ -252,7 +252,7 @@ export const GradesTab = forwardRef<GradesHandle, { course: Course; onEdit: () =
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             The outline had no numeric weights, so every item counts equally. Set the weights in
             <Button variant="outline" size="sm" className="h-7" onClick={onEdit}>
-              Edit course
+              Edit topic
             </Button>
           </p>
         ) : (

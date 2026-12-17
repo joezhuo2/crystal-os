@@ -136,7 +136,7 @@ describe("DropZone", () => {
     outcome = { analysis: analysis(), filed: null };
     renderZone();
     drop(pdf("L07.pdf"));
-    const list = await screen.findByRole("list", { name: "Courses" });
+    const list = await screen.findByRole("list", { name: "Topics" });
     expect(list.textContent?.indexOf("MATH117")).toBeLessThan(list.textContent!.indexOf("ECE150"));
     fireEvent.click(screen.getByRole("button", { name: /MATH117/ }));
     await waitFor(() => expect(fileTo).toHaveBeenCalledWith(outcome.analysis, "MATH117", "slides"));
@@ -159,7 +159,7 @@ describe("DropZone", () => {
     outcome = { analysis: analysis(), filed: null };
     renderZone();
     drop(pdf("L07.pdf"));
-    fireEvent.click(await screen.findByRole("button", { name: /New course/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /New topic/ }));
     fireEvent.click(screen.getByRole("button", { name: "course dialog" }));
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
     await waitFor(() => expect(fileTo).toHaveBeenCalledWith(outcome.analysis, null, "slides"));

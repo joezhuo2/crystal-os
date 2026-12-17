@@ -78,9 +78,9 @@ beforeEach(() => {
 describe("ObservatoryPage", () => {
   it("offers starter courses on an empty page", async () => {
     renderPage();
-    expect(screen.getAllByRole("button", { name: /new course/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /new topic/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /import outline/i }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Add starter courses" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add starter topics" }));
     await waitFor(() => expect(createCourse).toHaveBeenCalledTimes(4));
     const codes = createCourse.mock.calls.map((c) => (c as unknown as [string, Course])[1].code);
     expect(codes).toEqual(["MATH117", "MATH115", "ECE105", "ECE150"]);
@@ -92,14 +92,15 @@ describe("ObservatoryPage", () => {
     expect(screen.getByText("MATH117")).toBeTruthy();
     expect(screen.queryByText("ECE105")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Show archived" }));
-    expect(screen.getByText("ECE105")).toBeTruthy();
+    expect(screen.getByText("ECE105").closest("button")!.className).toContain("border-dotted");
+    expect(screen.getByText("MATH117").closest("button")!.className).not.toContain("border-dotted");
   });
 
   it("imports an outline into a prefilled dialog and saves its topics", async () => {
     renderPage();
     importFile(outlineHtml);
-    expect(await screen.findByText(/^32 topics, \d+ outcomes? and \d+ assessments? will be created$/)).toBeTruthy();
-    expect((screen.getByLabelText("Code") as HTMLInputElement).value).toBe("MATH117");
+    expect(await screen.findByText(/^32 subtopics, \d+ outcomes? and \d+ assessments? will be created$/)).toBeTruthy();
+    expect((screen.getByLabelText("Topic name or course code") as HTMLInputElement).value).toBe("MATH117");
     expect((screen.getByLabelText("Exam 2 weight percent") as HTMLInputElement).value).toBe("53");
     fireEvent.change(screen.getByLabelText("Exam 2 weight percent"), { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -120,18 +121,18 @@ describe("ObservatoryPage", () => {
   it("shows a skeleton while loading and the error when loading fails", () => {
     state = { loading: true, error: null };
     const { unmount } = renderPage();
-    expect(screen.getByRole("status", { name: "Loading courses" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading topics" })).toBeTruthy();
     expect(screen.queryByText(/No courses yet/)).toBeNull();
     unmount();
     state = { loading: false, error: new Error("vault offline") };
     renderPage();
-    expect(screen.getByText("Could not load courses: vault offline")).toBeTruthy();
+    expect(screen.getByText("Could not load topics: vault offline")).toBeTruthy();
   });
 
   it("says when every course is archived", () => {
     courses = [course("ECE105", true)];
     renderPage();
-    expect(screen.getByText("All courses are archived")).toBeTruthy();
+    expect(screen.getByText("All topics are archived")).toBeTruthy();
   });
 
   it("shows the _inbox entry with a count only when files wait there", () => {
@@ -159,10 +160,10 @@ describe("ObservatoryPage", () => {
     renderPage();
     importFile(outlineHtml);
     expect(await screen.findByText("Update MATH117 from outline?")).toBeTruthy();
-    expect(screen.getByText("Your topic notes, questions and review progress are kept.")).toBeTruthy();
-    expect(screen.getByText("32 topics added")).toBeTruthy();
+    expect(screen.getByText("Your subtopic notes, questions and review progress are kept.")).toBeTruthy();
+    expect(screen.getByText("32 subtopics added")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Update course" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update topic" }));
     await waitFor(() => expect(applyOutlineMerge).toHaveBeenCalledTimes(1));
     const [folder, code, merge] = applyOutlineMerge.mock.calls[0] as unknown as [string, string, { added: unknown[] }];
     expect([folder, code, merge.added.length]).toEqual(["Observatory", "MATH117", 32]);
@@ -173,7 +174,7 @@ describe("ObservatoryPage", () => {
     courses = [course("MATH117")];
     renderPage();
     fireEvent.click(screen.getByText("MATH117"));
-    fireEvent.click(screen.getByRole("button", { name: "Delete course" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
     expect(screen.getByText("Delete MATH117?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(undoToast).toHaveBeenCalledTimes(1));
@@ -194,20 +195,31 @@ describe("ObservatoryPage", () => {
 
   it("shows an inline error for an invalid code", () => {
     renderPage();
-    fireEvent.click(screen.getAllByRole("button", { name: /new course/i })[0]!);
-    fireEvent.change(screen.getByLabelText("Code"), { target: { value: "12AB" } });
+    fireEvent.click(screen.getAllByRole("button", { name: /new topic/i })[0]!);
+    fireEvent.change(screen.getByLabelText("Topic name or course code"), { target: { value: "12AB" } });
+    fireEvent.click(screen.getByRole("switch", { name: "This is a course" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText("Use a code like MATH117")).toBeTruthy();
+    expect(screen.getByText("Use a course code like MATH117")).toBeTruthy();
     expect(createCourse).not.toHaveBeenCalled();
   });
 
-  it("switches between Courses and Deep Sky", async () => {
+  it("creates a topic that is not a course from a plain name, without the course fields", async () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: /new topic/i })[0]!);
+    fireEvent.change(screen.getByLabelText("Topic name or course code"), { target: { value: "Guitar practice" } });
+    expect(screen.getByRole("switch", { name: "This is a course" })).not.toBeChecked();
+    expect(screen.queryByLabelText("Term")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(createCourse).toHaveBeenCalledWith("Observatory", expect.objectContaining({ code: "Guitar practice", kind: "topic", exams: [], assessments: [] }), undefined));
+  });
+
+  it("switches between Topics and Deep Sky", async () => {
     courses = [course("MATH117")];
     renderPage();
     fireEvent.click(screen.getByRole("tab", { name: "Deep Sky" }));
     expect(await screen.findByText("No Deep Sky topics yet")).toBeTruthy();
     expect(screen.queryByText("MATH117 name")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Courses" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Topics" }));
     expect(screen.getByText("MATH117 name")).toBeTruthy();
   });
 

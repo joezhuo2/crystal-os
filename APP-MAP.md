@@ -255,35 +255,37 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Reader and links | Rendered note, backlinks | `src/modules/archive/ArchivePage.tsx` | `NoteReader`, `NoteConnectionsPanel` |
 | Editor | Edit note | `src/modules/archive/NoteEditor.tsx` | `NoteEditor` |
 | No vault | Empty state | `src/modules/archive/ArchivePage.tsx` | `VaultUnavailable` |
-| Markdown render | Note body | `src/components/Markdown.tsx` | `Markdown` |
+| Markdown render | Note body, mermaid diagrams, embedded PDFs and single PDF pages | `src/components/Markdown.tsx`, `Diagram.tsx`, `VaultPdf.tsx` | `Markdown`, `Diagram`, `VaultPdf` |
 
 ## 11. The Observatory (study)
 
 ```
 +----------------------------------------------+
-| StudyHeader (goal ring) | tabs Courses | Deep Sky |
+| StudyHeader (goal ring) | tabs Topics | Deep Sky  |
 | CourseCard grid  /  DeepSkyView               |
 +----------------------------------------------+
- CoursePage: Overview | Topics | Resources | Grades
- plus Inbox / Pool / Review / Reader views
+ CoursePage: Overview | Subtopics | Resources | Grades (courses only) | AI
+ AI tab: past chats | chat + AI picker | usage and files / side chat
+ plus Inbox / Pool / Review / Reader / Ask about every topic views
 ```
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
-| Page, tabs, course grid | Landing | `src/modules/observatory/ObservatoryPage.tsx` | `ObservatoryPage`, `CourseCard`, `StudyHeader`, `GoalRing` |
+| Page, tabs, topic grid (archived cards have a dotted border) | Landing | `src/modules/observatory/ObservatoryPage.tsx` | `ObservatoryPage`, `CourseCard`, `StudyHeader`, `GoalRing` |
 | Deep Sky tab | Project ideas | `src/modules/observatory/deepsky/DeepSkyView.tsx` | `DeepSkyView` |
-| Course page | Tabs Overview/Topics/Resources/Grades | `src/modules/observatory/CoursePage.tsx` | `CoursePage` |
+| Topic page (a course is one kind of topic) | Tabs Overview/Subtopics/Resources/Grades/AI | `src/modules/observatory/CoursePage.tsx` | `CoursePage` |
 | Resources / grades tabs | Files, marks; file search box with PDF file names beside titles; Back from the reader restores the list scroll | `src/modules/observatory/ResourcesTab.tsx`, `GradesTab.tsx`, `FileSearch.tsx` | `ResourcesTab`, `GradesTab`, `FileSearch` |
-| Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
+| Subtopic panel | Subtopic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
 | Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
 | PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, drag to move, drag an edge to resize, delete button, toolbar Hide/Show AI marks); toolbar Show in File Explorer; half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
-| AI chat | Ask panel; reader chats saved per PDF and restored on reopen; highlighted answer text quoted above the question box | `src/modules/observatory/AiChat.tsx`, `quote.ts`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
+| AI tab and Ask about every topic | Past chats (new, search, pin, rename, delete); the chat with diagrams and embedded PDF pages, and its provider, model and effort under it; tokens, context window and file list; side chat about highlighted text; drag the dividers to resize | `src/modules/observatory/AskWorkspace.tsx`, `AskDivider.tsx`, `askChats.ts`, `AskButton.tsx` (home button) | `AskWorkspace`, `AskDivider`, `AskButton` |
+| AI chat | Ask panel; reader chats saved per PDF and restored on reopen; highlighted answer text quoted above the question box | `src/modules/observatory/AiChat.tsx`, `quote.ts`, `AiHistory.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
-| Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
+| Dialogs | New/edit topic with its course switch, outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
 | Palette commands | Observatory entries in search | `src/modules/observatory/ObservatoryCommands.tsx` | file |
 | Review reminder | Nag | `src/modules/observatory/ReviewReminder.tsx` | file |
-| Settings block | Observatory settings, incl. Saved AI chats cap (`ObservatoryChatCapInput`) | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
+| Settings block | Observatory settings, incl. Saved AI chats cap (`ObservatoryChatCapInput`), Keep a topic map and Save AI chats in (`ObservatoryChatStoreSelect`) | `src/modules/observatory/ObservatorySettingsSection.tsx` | file |
 
 ## 12. The Nebula (Claude chat client)
 

@@ -104,7 +104,7 @@ export async function findQuestions(
     title: `Questions in ${resource.name}`,
     source: resource.pdf,
     markdown: `Found ${found.length} question${found.length === 1 ? "" : "s"}; ${fresh.size} new went to the review pool.\n\n${questionsMarkdown(
-      found.map((q) => ({ number: q.number, page: q.page, text: q.question, answer: q.answer, type: q.type, topic: q.topic, note: fresh.has(q) ? undefined : "already in the pool or a topic note, skipped" })),
+      found.map((q) => ({ number: q.number, page: q.page, text: q.question, answer: q.answer, type: q.type, topic: q.topic, note: fresh.has(q) ? undefined : "already in the pool or a subtopic note, skipped" })),
     )}`,
   });
 

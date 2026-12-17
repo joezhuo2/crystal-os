@@ -937,7 +937,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                       )}
                       {on("observatory") && (
                         <CommandItem
-                          value="observatory-study-courses-flashcards-spaced-repetition-fsrs"
+                          value="observatory-study-topics-courses-flashcards-spaced-repetition-fsrs"
                           onSelect={() => handleNavigate("observatory")}
                           className={ITEM}
                         >
@@ -945,7 +945,7 @@ function SearchOverlay({ onClose, onNavigate }: Omit<CommandPaletteProps, "open"
                             <Telescope className="w-4 h-4" />
                           </div>
                           <span className="text-sm font-medium">Open The Observatory</span>
-                          <span className="ml-auto text-xs text-muted-foreground">courses, study</span>
+                          <span className="ml-auto text-xs text-muted-foreground">topics, study</span>
                         </CommandItem>
                       )}
                       {isDesktop() && on("terminal") && (

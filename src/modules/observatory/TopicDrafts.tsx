@@ -27,13 +27,13 @@ export function TopicDrafts({ course, topics }: { course: Course; topics: Topic[
   const draft = async () => {
     try {
       const next = await draftTopics(course, topics);
-      if (!next.length) toast.error("The AI did not suggest any new topics");
+      if (!next.length) toast.error("The AI did not suggest any new subtopics");
       if (log.current.path && !log.current.accepted && drafts.length) void markAi(log.current.path, "dismissed");
       log.current = { path: next.length ? await recordAi({ code: course.code, kind: "draft topics", title: course.code, markdown: topicsMarkdown(next) }) : undefined, accepted: false };
       setDrafts(next);
       return true;
     } catch (err) {
-      toast.error("Could not draft topics", { description: errorText(err) });
+      toast.error("Could not draft subtopics", { description: errorText(err) });
       return false;
     }
   };
@@ -58,10 +58,10 @@ export function TopicDrafts({ course, topics }: { course: Course; topics: Topic[
   return (
     <section className="space-y-2">
       <ActionButton variant="outline" size="sm" pending="Drafting" done="Drafted" action={draft}>
-        <Sparkles className="h-3.5 w-3.5 mr-1" /> Draft topics
+        <Sparkles className="h-3.5 w-3.5 mr-1" /> Draft subtopics
       </ActionButton>
       {drafts.map((d) => (
-        <DraftCard key={d.title} label={`Drafted topic ${d.title}`} onAccept={() => accept(d)} onDiscard={() => {
+        <DraftCard key={d.title} label={`Drafted subtopic ${d.title}`} onAccept={() => accept(d)} onDiscard={() => {
           const rest = drafts.filter((x) => x !== d);
           setDrafts(rest);
           if (!rest.length && !log.current.accepted) void markAi(log.current.path, "dismissed");

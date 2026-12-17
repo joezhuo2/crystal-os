@@ -50,7 +50,7 @@ export function WorkReview({ topic, courseName }: { topic: Topic; courseName: st
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Review my work: {topic.title}</DialogTitle>
-            <DialogDescription>Add an assignment, notes or a solution. The AI checks it against this topic's summary, key points and questions.</DialogDescription>
+            <DialogDescription>Add an assignment, notes or a solution. The AI checks it against this subtopic's summary, key points and questions.</DialogDescription>
           </DialogHeader>
           <WorkInput pdf work={work} onChange={setWork} label="Your work" placeholder="Paste your work here, or attach a PDF or images" />
           <ActionButton size="sm" disabled={!hasWork(work)} pending="Reviewing" done="Reviewed" action={review}>

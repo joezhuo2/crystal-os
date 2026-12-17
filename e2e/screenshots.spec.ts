@@ -34,9 +34,9 @@ const SHOTS: Shot[] = [
     file: "observatory-course",
     page: "The Observatory",
     then: async (p) => {
-      await p.getByRole("tab", { name: "Courses" }).click();
-      await p.getByRole("button", { name: /MATH201/ }).click();
       await p.getByRole("tab", { name: "Topics" }).click();
+      await p.getByRole("button", { name: /MATH201/ }).click();
+      await p.getByRole("tab", { name: /Subtopics/ }).click();
       await p.getByRole("button", { name: "Taylor Series", exact: true }).click();
       // Opening the topic scrolls it into view; scroll back so the course header stays in the shot.
       await p.mouse.wheel(0, -2000);
