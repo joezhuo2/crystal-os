@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { anchorPdfMarks, anchorQuote, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark } from "./marks";
+import { anchorPdfMarks, anchorQuote, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark } from "./marks";
 
 const page = {
   width: 600,
@@ -134,5 +134,29 @@ describe("mark storage", () => {
     expect(many).toHaveLength(200);
     expect(many[199]!.id).toBe("c");
     expect(many[0]!.id).toBe("o2");
+  });
+});
+
+describe("dragging a mark", () => {
+  const from = { x: 0.2, y: 0.2, w: 0.4, h: 0.2 };
+  const near = (r: object, want: Record<string, number>) => Object.entries(want).forEach(([k, v]) => expect((r as Record<string, number>)[k]).toBeCloseTo(v, 6));
+
+  it("moves it and keeps it on the page", () => {
+    near(dragRect(from, {}, 0.1, -0.1), { x: 0.3, y: 0.1, w: 0.4, h: 0.2 });
+    near(dragRect(from, {}, 5, -5), { x: 0.6, y: 0, w: 0.4, h: 0.2 });
+  });
+
+  it("resizes from the grabbed edge without turning inside out", () => {
+    near(dragRect(from, { r: true, b: true }, 0.1, 0.1), { x: 0.2, y: 0.2, w: 0.5, h: 0.3 });
+    near(dragRect(from, { l: true }, 5, 0), { x: 0.59, y: 0.2, w: 0.01, h: 0.2 });
+    near(dragRect(from, { t: true }, 0, -5), { x: 0.2, y: 0, w: 0.4, h: 0.4 });
+    near(dragRect(from, { r: true }, 5, 0), { x: 0.2, w: 0.8 });
+  });
+
+  it("finds edges near the border and leaves room to move a thin mark", () => {
+    const box = { left: 0, top: 0, width: 100, height: 8 };
+    expect(edgeCursor(edgesAt(box, 50, 4))).toBe("move");
+    expect(edgeCursor(edgesAt(box, 99, 4))).toBe("ew-resize");
+    expect(edgeCursor(edgesAt(box, 1, 1))).toBe("nwse-resize");
   });
 });

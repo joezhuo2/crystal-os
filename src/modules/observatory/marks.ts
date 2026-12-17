@@ -37,6 +37,34 @@ const fit = (r: Rect): Rect => {
   return { x, y, w: Math.min(Math.max(0, r.w), 1 - x), h: Math.min(Math.max(0, r.h), 1 - y) };
 };
 
+export interface Edges { l?: boolean; r?: boolean; t?: boolean; b?: boolean }
+const MIN_SIDE = 0.01;
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(hi, lo), Math.max(lo, v));
+
+export function edgesAt(box: { left: number; top: number; width: number; height: number }, x: number, y: number): Edges {
+  const zx = Math.min(7, box.width / 4);
+  const zy = Math.min(7, box.height / 4);
+  return { l: x - box.left < zx, r: box.left + box.width - x < zx, t: y - box.top < zy, b: box.top + box.height - y < zy };
+}
+
+export function edgeCursor({ l, r, t, b }: Edges): string {
+  if ((l && t) || (r && b)) return "nwse-resize";
+  if ((r && t) || (l && b)) return "nesw-resize";
+  if (l || r) return "ew-resize";
+  return t || b ? "ns-resize" : "move";
+}
+
+export function dragRect(from: Rect, { l, r, t, b }: Edges, dx: number, dy: number): Rect {
+  if (!l && !r && !t && !b) return { ...from, x: clamp(from.x + dx, 0, 1 - from.w), y: clamp(from.y + dy, 0, 1 - from.h) };
+  const right = from.x + from.w;
+  const bottom = from.y + from.h;
+  const x0 = l ? clamp(from.x + dx, 0, right - MIN_SIDE) : from.x;
+  const y0 = t ? clamp(from.y + dy, 0, bottom - MIN_SIDE) : from.y;
+  const x1 = r ? clamp(right + dx, from.x + MIN_SIDE, 1) : right;
+  const y1 = b ? clamp(bottom + dy, from.y + MIN_SIDE, 1) : bottom;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 export function parseMarkBlocks(blocks: string[]): unknown[] {
