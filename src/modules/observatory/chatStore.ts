@@ -17,7 +17,7 @@ const str = (v: unknown) => typeof v === "string";
 const sourceOf = (s: unknown): AskSource[] =>
   isObj(s) && str(s.key) && str(s.label) && str(s.code) ? [{ key: s.key as string, label: s.label as string, code: s.code as string, ...(typeof s.pdf === "string" && { pdf: s.pdf }), ...(typeof s.page === "number" && { page: s.page }), ...(typeof s.topic === "string" && { topic: s.topic }) }] : [];
 
-const turnOf = (t: unknown): AskTurn[] =>
+export const turnOf = (t: unknown): AskTurn[] =>
   isObj(t) && (t.role === "user" || t.role === "assistant") && str(t.text)
     ? [{ role: t.role, text: t.text as string, ...(str(t.thinking) && { thinking: t.thinking as string }), ...(t.truncated === true && { truncated: true }), ...(Array.isArray(t.sources) && { sources: t.sources.flatMap(sourceOf) }) }]
     : [];

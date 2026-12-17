@@ -1,8 +1,27 @@
-import { describe, expect, it } from "vitest";
-import { buildMap, MAP_BUDGET, parseCitations, parsePicks, rankPages, summarizePages, type AskSource, type MapResource } from "./aiAsk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AiStreamEvent } from "@/lib/ai";
+import type { AskSource, MapResource } from "./aiAsk";
 import { detectChapters } from "./resources/chapters";
 import { doc, filler, page } from "./resources/fixtures/build";
 import { bookmarkedBook, courseNotes } from "./resources/fixtures/samples";
+
+const vault = new Map<string, string>();
+vi.mock("./resources/process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./resources/process")>()),
+  readOrNull: async (path: string) => (vault.has(path) ? { content: vault.get(path)!, mtime: 1 } : null),
+}));
+vi.mock("@/hooks/useVault", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useVault")>()),
+  createVaultNote: async ({ path, content }: { path: string; content: string }) => void vault.set(path, content),
+  saveVaultNote: async ({ path, content }: { path: string; content: string }) => void vault.set(path, content),
+}));
+vi.mock("@/lib/vaultNative", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/vaultNative")>()), readVaultBinary: async () => new ArrayBuffer(1) }));
+vi.mock("./resources/pdf", () => ({ openPdf: async () => ({ loadingTask: { destroy: async () => {} } }), readPdf: async () => courseNotes, renderPage: vi.fn() }));
+const askAiWithUsage = vi.fn();
+const streamAi = vi.fn();
+vi.mock("@/lib/ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/ai")>()), askAiWithUsage, streamAi }));
+
+const { askScope, buildMap, buildNotes, MAP_BUDGET, parseCitations, parsePicks, parseSearches, rankPages, searchPages, summarizePages } = await import("./aiAsk");
 
 const resource = (id: string, d: Parameters<typeof summarizePages>[0], chapters = detectChapters(d).value): MapResource => ({
   id, course: "MATH117", title: `Book ${id}`, type: "textbook", pages: summarizePages(d), chapters,
@@ -89,5 +108,92 @@ describe("parseCitations", () => {
     const { text, cited } = parseCitations("A limit {{r1:12}}. Also {{topic:MATH117/limits}} and {{ r1 : 12 }} but not {{r1:99}}.", sent);
     expect(text).toBe("A limit [1]. Also [2] and [1] but not.");
     expect(cited.map((c) => c.key)).toEqual(["r1:12", "topic:MATH117/limits"]);
+  });
+
+  it("turns a shown page into an embed and still numbers it", () => {
+    const { text, cited } = parseCitations("See {{r1:12}}.\n{{show:r1:12}}\n{{show:topic:MATH117/limits}} {{show:r9:1}}", sent);
+    expect(text).toContain("See [1].");
+    expect(text).toContain("![[a.pdf#page=12|Book, p. 12]]");
+    expect(text).not.toContain("show");
+    expect(cited).toHaveLength(2);
+  });
+});
+
+describe("searchPages", () => {
+  it("finds words inside a page and returns the text around them", () => {
+    const hits = searchPages("absolute value", [resource("r1", courseNotes)]);
+    expect(hits[0]).toMatchObject({ id: "r1", page: 3 });
+    expect(hits[0]!.excerpt.toLowerCase()).toContain("absolute");
+    expect(searchPages("zebra", [resource("r1", courseNotes)])).toEqual([]);
+  });
+
+  it("reads the AI's searches and caps them", () => {
+    expect(parseSearches({ search: ["a", " a ", "", 3, "b", "c", "d", "e"] })).toEqual(["a", "b", "c", "d"]);
+    expect(parseSearches({ picks: [] })).toEqual([]);
+    expect(parseSearches(null)).toEqual([]);
+  });
+
+  it("keeps earlier notes within the budget", () => {
+    const entry = { path: "a.pdf", title: "A", type: "textbook", overview: "Covers limits", pages: new Map([["3", "Absolute value"], ["4", "x".repeat(300)]]) };
+    const notes = buildNotes([{ id: "r1", entry }, { id: "r2" }], 80);
+    expect(notes).toBe("- r1: Covers limits\n  - p. 3: Absolute value");
+  });
+});
+
+describe("askScope", () => {
+  const pdf = "Observatory/MATH117/resources/textbooks/notes.pdf";
+  const other = "Observatory/MATH117/resources/slides/w1.pdf";
+  const scope = {
+    courses: [{ code: "MATH117", name: "Calculus 1" }],
+    topics: [],
+    resources: [
+      { pdf: other, sidecar: "w1.md", title: "Week 1", type: "slides", code: "MATH117" },
+      { pdf, sidecar: "notes.md", title: "Notes", type: "textbook", code: "MATH117" },
+    ],
+  };
+  const turns = [{ role: "user" as const, text: "How does it handle negatives?" }];
+  const ai = { provider: "claude" as const, model: "", effort: "max" as const };
+
+  beforeEach(() => {
+    vault.clear();
+    askAiWithUsage.mockReset();
+    streamAi.mockReset();
+  });
+
+  it("searches inside the chosen files, answers from the picked page, and writes the topic map", async () => {
+    askAiWithUsage
+      .mockResolvedValueOnce({ text: '{"search":["absolute value"]}', usage: { input: 5, output: 1 } })
+      .mockResolvedValueOnce({ text: '{"picks":[{"resource":"r2","pages":"3"},{"resource":"r1","pages":"1"}]}' });
+    streamAi.mockImplementation(async (_input: unknown, emit: (e: AiStreamEvent) => void) => {
+      emit({ type: "text", text: 'It flips them {{r2:3}}\n<topic-map>{"r2":{"overview":"Course notes","pages":{"3":"Absolute value"}}}</topic-map>' });
+      emit({ type: "done", truncated: false });
+    });
+    const events: AiStreamEvent[] = [];
+    let sent: AskSource[] = [];
+    await askScope(scope, turns, (e) => events.push(e), (s) => (sent = s), undefined, { ai, files: [pdf], map: true, visuals: true });
+
+    const results = askAiWithUsage.mock.calls[1]![0].messages.at(-1).content as string;
+    expect(results).toContain("- r2 p3:");
+    expect(askAiWithUsage.mock.calls[0]![0].messages[0].content).not.toContain("Week 1");
+    expect(sent.map((s) => s.key)).toEqual(["r2:3"]);
+    expect(streamAi.mock.calls[0]![0]).toMatchObject({ provider: "claude", effort: "max" });
+    expect(events).toContainEqual({ type: "usage", input: 5, output: 1 });
+    expect(events.map((e) => (e.type === "text" ? e.text : "")).join("")).toBe("It flips them {{r2:3}}\n");
+    const path = "Observatory/MATH117/_map.md";
+    await vi.waitFor(() => expect(vault.get(path)).toContain("- p. 3: Absolute value"));
+    expect(vault.get(path)).toContain("## Week 1");
+
+    askAiWithUsage.mockResolvedValueOnce({ text: '{"picks":[{"resource":"r2","pages":"3"}]}' });
+    await askScope(scope, turns, () => {}, () => {}, undefined, { ai, map: true });
+    expect(askAiWithUsage.mock.lastCall![0].messages[0].content).toContain("- r2: Course notes\n  - p. 3: Absolute value");
+  });
+
+  it("stops after three searches and falls back to the best matching pages", async () => {
+    askAiWithUsage.mockResolvedValue({ text: '{"search":["absolute value"]}' });
+    let sent: AskSource[] = [];
+    await askScope(scope, turns, () => {}, (s) => (sent = s), undefined, { ai });
+    expect(askAiWithUsage).toHaveBeenCalledTimes(4);
+    expect(sent.some((s) => s.page === 3)).toBe(true);
+    expect(streamAi.mock.calls[0]![0].system).not.toContain("<topic-map>");
   });
 });
