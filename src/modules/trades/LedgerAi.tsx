@@ -44,7 +44,7 @@ function useAiStream() {
         input,
         (e) => {
           if (e.type === "done") out.truncated = e.truncated;
-          else out[e.type] += e.text;
+          else if (e.type !== "usage") out[e.type] += e.text;
           paint();
         },
         abort.signal,

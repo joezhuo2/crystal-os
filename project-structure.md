@@ -108,7 +108,7 @@ src/
 │   │   └── PortalPage.tsx      # The Portal: places the active app's webview over its frame
 │   ├── mail/                   # The Courier: mail cards, All mail, accounts, background fetch
 │   ├── trades/                 # The Ledger: trades, journal, stats, trades not taken, AI feedback
-│   ├── observatory/            # The Observatory: courses, review, PDF reader, question pool, AI chats and marks, Deep Sky
+│   ├── observatory/            # The Observatory: topics and courses, review, PDF reader, question pool, AI chats and marks, Deep Sky
 │   ├── fun/                    # The Arcade: daily games, scores and streaks
 │   ├── island/                 # The dynamic island window, its tabs and its settings
 │   └── terminal/               # manifest.ts + the page and its components

@@ -404,20 +404,24 @@ Code that behaves differently on desktop goes through `src/lib/platform.ts` (`is
 
 ## The Observatory (study)
 
-Study courses stored as Obsidian vault markdown: one folder per course with a `_course.md`, topic notes and a `progress.md`.
+Study topics stored as Obsidian vault markdown: one folder per topic with a `_course.md`, subtopic notes and a `progress.md`. A topic is any set of related files and notes; mark it as a course to add a term, exams, assessments and the **Grades** tab.
 
-- Create, edit, archive and rename courses, or import a University of Waterloo course outline to fill in the learning outcomes, the weekly plan as topics, and the assessments with exam weights, or start from a starter course.
+- Create, edit, archive and rename topics, or import a University of Waterloo course outline to fill in the learning outcomes, the weekly plan as subtopics, and the assessments with exam weights, or start from a starter course.
 - Review questions with FSRS spaced repetition in short, priority-ordered observations, and track grades with a calculator per course.
 - Drop PDFs to file them automatically (PowerPoint, Word and HTML files are saved as PDFs first: slides and documents need PowerPoint, Word or LibreOffice, web pages use Edge or Chrome), then **Process all** to pull questions from textbooks, question sheets and slides (with on-device OCR) into Review.
-- With an AI provider set, optional **Ask** chats answer questions from every course, one course or the open PDF, sending only the few pages the AI picks and linking each answer to its pages.
-- Search file names, titles and optionally PDF text across every course or within one, open a course folder in File Explorer, and show any file in its folder, from the list or from the open PDF.
-- **Reader chats are kept.** Your last AI chats reopen with their PDF, 5 across every course by default (**Settings → The Observatory → Saved AI chats**). The chat you used last is shown first, and an answer you left midway is kept as far as it got. Closing a chat deletes it.
+- With an AI provider set, optional **Ask** chats answer questions from every topic (a button on the home), one topic (its **AI** tab) or the open PDF. The AI first searches the text of every page, then gets only the few pages it picks, and each answer links to its pages.
+- **AI tab.** Past chats are on the left (search, pin, rename, delete with Undo), the chat is in the middle, and tokens used, how full the context window is and the files are on the right. Tick files to limit a chat to them. Highlight something in the chat to ask about it in the side chat below the files. Each chat has its own provider, model and effort, and the dividers resize every part.
+- Answers can show LaTeX, tables, code, mermaid diagrams and pages from your PDFs.
+- **Topic map.** While it answers, the AI keeps `_map.md` in the topic's folder, a short overview of each file it has read, so later chats know where to look. On by default, with a switch in Settings. Your own sections in that note are kept.
+- Chats are saved in your vault (`chats/` in the topic's folder, `_chats/` for every topic) when one is connected, else in app storage (about 2.5 MB; the oldest go first). **Settings → The Observatory → Save AI chats in** changes it for new chats.
+- Search file names, titles and optionally PDF text across every topic or within one, open a topic folder in File Explorer, and show any file in its folder, from the list or from the open PDF.
+- **Reader chats are kept.** Your last AI chats reopen with their PDF, 5 across every topic by default (**Settings → The Observatory → Saved AI chats**). The chat you used last is shown first, and an answer you left midway is kept as far as it got. Closing a chat deletes it.
 - **AI marks.** In a reader chat the AI can point at things on the page with highlights, boxes, circles, underlines and pins. Hover one for its note, drag it to move it, drag an edge or corner to resize it, delete it, or hide them all from the toolbar.
 - **Ask about part of an answer.** Highlight some of an AI answer and start typing to ask about just that text.
 - **Question pool.** Edit, accept or reject each question, or use **Accept all**, **Accept selected**, **Reject selected** and **Reject all** (with Undo). Questions an AI wrote keep their "AI, unverified" mark after you accept them.
 - **Back** (Backspace) returns to the place you left in the list, and **Forward** (right arrow) reopens what you went back from. Leaving The Observatory for another page and coming back reopens the same course, tab or PDF at the same scroll position, until the app closes.
 - The reader opens and closes full screen with a short animation.
-- Its own indigo backdrop, a **Settings** section, **N** for a new course and **R** to review.
+- Its own indigo backdrop, a **Settings** section, **N** for a new topic and **R** to review.
 - Phases 1 to 3 of 5: integrations and Claude features are still to come.
 
 ---

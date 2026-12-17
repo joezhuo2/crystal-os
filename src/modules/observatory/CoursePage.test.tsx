@@ -3,6 +3,7 @@ import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testin
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { askAi } from "@/lib/ai";
 import { createVaultNote } from "@/hooks/useVault";
+import { here, type CourseTab } from "./places";
 import { AI_UNVERIFIED, parseQuestions } from "./questions";
 import { setObservatoryAiProvider, setObservatoryFlag } from "./settings";
 import { emptyProgress, parseCourse, parseTopic, serializeCourse, serializeTopic, type Course, type Progress, type Topic } from "./model";
@@ -47,6 +48,7 @@ vi.mock("@/lib/appActivity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/appActivity")>()),
   useAppActivity: () => ({ visible: true, still: true }),
 }));
+vi.mock("./AskWorkspace", () => ({ AskWorkspace: ({ scopeId }: { scopeId: string }) => <p>Workspace {scopeId}</p> }));
 vi.mock("./TopicLinks", () => ({ TopicLinks: () => null }));
 vi.mock("./focus", () => ({ requestFocus: vi.fn(), releaseFocus: vi.fn() }));
 vi.mock("./ExamEventLink", () => ({ ExamEventLink: () => null }));
@@ -80,10 +82,10 @@ const topic = (slug: string, extra: Partial<Topic> = {}): Topic => ({
 
 const put = (path: string, content: string) => files.set(path, { content, mtime: ++clock });
 
-const renderPage = () =>
+const renderPage = (shown: Course = course, initialTab?: CourseTab) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CoursePage entry={{ course, path: coursePath }} onBack={() => {}} />
+      <CoursePage entry={{ course: shown, path: coursePath }} initialTab={initialTab} onBack={() => {}} />
     </QueryClientProvider>,
   );
 
@@ -115,7 +117,7 @@ describe("CoursePage resources", () => {
 });
 
 describe("CoursePage ask", () => {
-  const button = () => screen.queryByRole("button", { name: "Ask about MATH117" });
+  const button = () => screen.queryByRole("tab", { name: "AI" });
   beforeEach(() => Object.assign(window, { __TAURI_INTERNALS__: {} }));
   afterEach(() => {
     delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -123,7 +125,7 @@ describe("CoursePage ask", () => {
     setObservatoryFlag("aiAskCourse", false);
   });
 
-  it("shows the ask icon on every tab only while the flag is on and a provider is set", () => {
+  it("shows the AI tab only while the flag is on and a provider is set", () => {
     setObservatoryFlag("aiAskCourse", true);
     const first = renderPage();
     expect(button()).toBeNull();
@@ -137,9 +139,18 @@ describe("CoursePage ask", () => {
 
     setObservatoryFlag("aiAskCourse", true);
     renderPage();
-    expect(button()).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Grades" }));
-    expect(button()).toBeInTheDocument();
+    fireEvent.click(button()!);
+    expect(screen.getByText("Workspace MATH117")).toBeInTheDocument();
+    expect(here()).toMatchObject({ code: "MATH117", tab: "AI" });
+  });
+
+  it("has no Grades tab, outline import or assessments for a topic that is not a course", () => {
+    setObservatoryAiProvider("claude");
+    setObservatoryFlag("aiAskCourse", true);
+    renderPage({ ...course, code: "Guitar", kind: "topic" }, "Grades");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Subtopics (2)", "Resources", "AI"]);
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("button", { name: /outline/i })).toBeNull();
   });
 });
 
@@ -148,7 +159,7 @@ describe("CoursePage topics", () => {
     topics[0]!.body += "\n> [!question] q-1\n> a\n>> [!answer]-\n>> b\n";
     progress = { ...emptyProgress(), cards: { "limits/q-1": { dueAt: "2020-01-01T00:00:00.000Z", lastReviewAt: null, stability: 21 } } };
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
     const titles = screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent);
     expect(titles).toEqual(["Series", "Limits"]);
     expect(screen.getByText("1 due")).toBeTruthy();
@@ -161,7 +172,7 @@ describe("CoursePage topics", () => {
 
   it("adds a multiple choice question as a callout in the topic note", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
     fireEvent.click(screen.getByRole("button", { name: "Limits" }));
     expect(screen.getByText("Limits are about approaching.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add question" }));
@@ -179,14 +190,14 @@ describe("CoursePage topics", () => {
 
   it("toasts a conflict and keeps the editor open", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
     fireEvent.click(screen.getByRole("button", { name: "Limits" }));
     fireEvent.click(screen.getByRole("button", { name: "Add question" }));
     fireEvent.change(screen.getByLabelText("Front"), { target: { value: "Front" } });
     fireEvent.change(screen.getByLabelText("Back"), { target: { value: "Back" } });
     conflicts = 1;
     fireEvent.click(screen.getByRole("button", { name: "Save question" }));
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith("The topic note changed while saving", expect.anything()));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("The subtopic note changed while saving", expect.anything()));
     expect(screen.getByRole("button", { name: "Save question" })).toBeTruthy();
     expect(files.get(limitsPath)!.content).not.toContain("[!question]");
   });
@@ -208,7 +219,7 @@ describe("CoursePage grades", () => {
     fireEvent.blur(input);
     expect(parseCourse(files.get(coursePath)!.content).exams[0]!.scores).toBeUndefined();
     const save = screen.getByRole("button", { name: "Save grades" });
-    expect(screen.getByRole("tablist", { name: "Course sections" }).parentElement).toContainElement(save);
+    expect(screen.getByRole("tablist", { name: "Topic sections" }).parentElement).toContainElement(save);
     expect(save).toBeEnabled();
     fireEvent.click(save);
     await waitFor(() => expect(parseCourse(files.get(coursePath)!.content).exams[0]!.scores).toEqual([{ label: "#1", score: 80 }]));
@@ -248,7 +259,7 @@ describe("CoursePage drafting", () => {
   const group = (name: string) => screen.findByRole("group", { name });
   const openTopic = (title: string) => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
     fireEvent.click(screen.getByRole("button", { name: title }));
   };
   beforeEach(() => {
@@ -304,10 +315,10 @@ describe("CoursePage drafting", () => {
   it("creates an accepted drafted topic as a tagged topic note", async () => {
     ask.mockResolvedValueOnce(JSON.stringify({ topics: [{ title: "Series", summary: "dup" }, { title: "Derivatives", summary: "Rates of change.", keyPoints: ["Power rule"] }] }));
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
-    fireEvent.click(screen.getByRole("button", { name: /Draft topics/ }));
-    const card = await group("Drafted topic Derivatives");
-    expect(screen.queryByRole("group", { name: "Drafted topic Series" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: /Draft subtopics/ }));
+    const card = await group("Drafted subtopic Derivatives");
+    expect(screen.queryByRole("group", { name: "Drafted subtopic Series" })).toBeNull();
     const topicCalls = () => vi.mocked(createVaultNote).mock.calls.filter(([c]) => c.path.includes("/topics/"));
     expect(topicCalls()).toHaveLength(0);
     expect(files.get(aiFile("draft-topics-math117")!)!.content).toContain("## Derivatives");
@@ -324,7 +335,7 @@ describe("CoursePage review my work", () => {
   const ask = vi.mocked(askAi);
   const openLimits = () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Topics (2)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Subtopics (2)" }));
     fireEvent.click(screen.getByRole("button", { name: "Limits" }));
   };
   afterEach(() => setObservatoryAiProvider("none"));

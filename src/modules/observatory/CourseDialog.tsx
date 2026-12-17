@@ -13,7 +13,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { HABIT_COLORS } from "@/lib/habits";
 import { isDesktop } from "@/lib/platform";
-import { normalizeCode, plural, type Course, type Graded, type GradedAssessment, type GradedExam, type Topic } from "./model";
+import { isCourse, normalizeCode, plural, topicName, type Course, type Graded, type GradedAssessment, type GradedExam, type Topic } from "./model";
 import { useObservatorySettings } from "./settings";
 import { createCourse, renameCourse, saveCourse } from "./store";
 
@@ -63,6 +63,8 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
   const [exams, setExams] = useState<GradedExam[]>(base.exams);
   const [assessments, setAssessments] = useState<GradedAssessment[]>(base.assessments);
   const [archived, setArchived] = useState(base.archived);
+  const [picked, setPicked] = useState<boolean | null>(editing ? isCourse(base) : null);
+  const course = picked ?? !!normalizeCode(code);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -71,14 +73,14 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
     setAssessments((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   const submit = async () => {
-    const normalized = normalizeCode(code);
+    const normalized = course ? normalizeCode(code) : topicName(code);
     if (!normalized) {
-      setError("Use a code like MATH117");
+      setError(course ? "Use a course code like MATH117" : "Give the topic a name with letters or numbers");
       return;
     }
     setError(null);
-    const { learn_url: _old, ...rest } = base;
-    const course: Course = {
+    const { learn_url: _old, kind: _kind, ...rest } = base;
+    const saved: Course = {
       ...rest,
       code: normalized,
       name: name.trim(),
@@ -89,19 +91,20 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
       exams: exams.map((x) => withLatestGrades(x, base.exams)),
       assessments: assessments.map((x) => withLatestGrades(x, base.assessments)),
       archived,
+      ...(!course && { kind: "topic" }),
     };
 
     setPending(true);
     try {
-      if (!path) await createCourse(folder, course, topics);
+      if (!path) await createCourse(folder, saved, topics);
       else if (normalized !== base.code) {
-        const skipped = await renameCourse(folder, base.code, course);
-        if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "topic note")}`);
-      } else await saveCourse(folder, course);
+        const skipped = await renameCourse(folder, base.code, saved);
+        if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "subtopic note")}`);
+      } else await saveCourse(folder, saved);
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
       close();
     } catch (err) {
-      toast.error("Could not save the course", { description: err instanceof Error ? err.message : String(err) });
+      toast.error("Could not save the topic", { description: err instanceof Error ? err.message : String(err) });
     } finally {
       setPending(false);
     }
@@ -111,11 +114,11 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit course" : "New course"}</DialogTitle>
+          <DialogTitle>{editing ? "Edit topic" : "New topic"}</DialogTitle>
           <DialogDescription>
             {!editing && topics
-              ? `${plural(topics.length, "topic")}, ${plural(base.outcomes.length, "outcome")} and ${plural(base.assessments.length, "assessment")} will be created`
-              : "Course details, exams and assessment weights."}
+              ? `${plural(topics.length, "subtopic")}, ${plural(base.outcomes.length, "outcome")} and ${plural(base.assessments.length, "assessment")} will be created`
+              : "A topic holds related files and notes. A course also has a term, exams and grades."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -126,41 +129,52 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
             void submit();
           }}
         >
-          <Field label="Code" htmlFor={`${id}-code`}>
+          <div className={course ? undefined : "col-span-2"}>
+          <Field label="Topic name or course code" htmlFor={`${id}-code`}>
             <Input
               id={`${id}-code`}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="MATH117"
+              placeholder="Machine learning or MATH117"
               readOnly={editing && !isDesktop()}
               autoFocus
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
           </Field>
-          <Field label="Term" htmlFor={`${id}-term`}>
-            <Input id={`${id}-term`} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="2026F" />
-          </Field>
+          </div>
+          {course && (
+            <Field label="Term" htmlFor={`${id}-term`}>
+              <Input id={`${id}-term`} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="2026F" />
+            </Field>
+          )}
+          <div className="col-span-2 flex items-center justify-between gap-3">
+            <Label htmlFor={`${id}-course`} className="text-sm">
+              This is a course
+              <span className="block text-xs font-normal text-muted-foreground">Adds a term, exams, assessments and the Grades tab. Turning it off hides grades but keeps them.</span>
+            </Label>
+            <Switch id={`${id}-course`} aria-label="This is a course" checked={course} onCheckedChange={setPicked} />
+          </div>
           <div className="col-span-2">
-            <Field label="Name" htmlFor={`${id}-name`}>
+            <Field label="Full name" htmlFor={`${id}-name`}>
               <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
           </div>
           <div className="col-span-2">
             <Field label="Colour">
-              <ColorPicker value={color} onChange={setColor} label="Course colour" />
+              <ColorPicker value={color} onChange={setColor} label="Topic colour" />
             </Field>
           </div>
-          <div className="col-span-2">
+          {course && <div className="col-span-2">
             <Field label="Learn URL" htmlFor={`${id}-url`}>
               <Input id={`${id}-url`} value={learnUrl} onChange={(e) => setLearnUrl(e.target.value)} placeholder="https://learn.uwaterloo.ca/..." />
             </Field>
-          </div>
+          </div>}
           <div className="col-span-2">
             <Field label="Keywords (comma separated)" htmlFor={`${id}-keywords`}>
               <Input id={`${id}-keywords`} value={keywords} onChange={(e) => setKeywords(e.target.value)} />
             </Field>
           </div>
-          <div className="col-span-2 space-y-2">
+          {course && <div className="col-span-2 space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs text-muted-foreground">Exams</Label>
               <Button type="button" variant="ghost" size="sm" onClick={() => setExams((xs) => [...xs, { name: "", date: null, weight: 0 }])}>
@@ -188,8 +202,8 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
                 </div>
               </div>
             ))}
-          </div>
-          <div className="col-span-2 space-y-2">
+          </div>}
+          {course && <div className="col-span-2 space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs text-muted-foreground">Assessments</Label>
               <Button type="button" variant="ghost" size="sm" onClick={() => setAssessments((xs) => [...xs, { name: "", weight: 0 }])}>
@@ -211,7 +225,7 @@ export function CourseDialog({ initial, topics, onClose }: { initial?: Partial<C
                 </Button>
               </div>
             ))}
-          </div>
+          </div>}
           {editing && (
             <div className="col-span-2 flex items-center justify-between">
               <Label htmlFor={`${id}-archived`} className="text-sm">

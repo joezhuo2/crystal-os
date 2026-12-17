@@ -94,7 +94,7 @@ export function StudyCard({ review }: { review: Review }) {
           )}
           {stats.minutesByCourse.some((c) => c.minutes > 0) && (
             <>
-              <p className="orbit-stat-label mt-3">Focus per course</p>
+              <p className="orbit-stat-label mt-3">Focus per topic</p>
               <ul className="orbit-pie-legend mt-1">
                 {stats.minutesByCourse.map((c) => (
                   <li key={c.code}>

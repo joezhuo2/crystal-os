@@ -5,14 +5,14 @@ import { AI_PROVIDER_LABELS, useAiStatus, type AiChoice } from "@/lib/ai";
 
 const CHOICES = Object.keys(AI_PROVIDER_LABELS) as AiChoice[];
 
-export function AiProviderSelect({ value, onChange, disabled, label = "AI provider" }: { value: AiChoice | undefined; onChange: (value: AiChoice) => void; disabled?: boolean; label?: string }) {
+export function AiProviderSelect({ value, onChange, disabled, label = "AI provider", withNone = true }: { value: AiChoice | undefined; onChange: (value: AiChoice) => void; disabled?: boolean; label?: string; withNone?: boolean }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as AiChoice)} disabled={disabled}>
       <SelectTrigger className="h-8 w-36" aria-label={label}>
         <SelectValue placeholder="Loading..." />
       </SelectTrigger>
       <SelectContent>
-        {CHOICES.map((choice) => (
+        {CHOICES.filter((c) => withNone || c !== "none").map((choice) => (
           <SelectItem key={choice} value={choice}>
             {AI_PROVIDER_LABELS[choice]}
           </SelectItem>

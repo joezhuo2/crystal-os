@@ -80,7 +80,7 @@ export function ObservatoryWidget({ onClick, onDeepSky }: { onClick?: () => void
         <SkeletonLines count={3} />
       ) : !s.hasCourses && !sky.next ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">No courses yet. Open The Observatory to add one or import an outline.</p>
+          <p className="text-sm text-muted-foreground">No topics yet. Open The Observatory to add one or import an outline.</p>
           <Button
             size="sm"
             variant="outline"

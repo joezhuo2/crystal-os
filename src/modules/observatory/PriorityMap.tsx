@@ -64,10 +64,10 @@ export function PriorityMap({ code, courseName, topics, initialOpen }: { code: s
     <section className="space-y-2">
       {allMastered && (
         <p className="glass-card px-4 py-3 flex items-center gap-2 text-sm text-primary">
-          <Sparkles className="h-4 w-4" aria-hidden="true" /> Constellation complete: every topic is mastered.
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Constellation complete: every subtopic is mastered.
         </p>
       )}
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">No topics yet. Import an outline to add them.</p>}
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No subtopics yet. Import an outline to add them.</p>}
       {rows.map(({ topic: t, score, mastery, due }) => (
         <div key={t.slug} className="glass-card px-4 py-2.5 text-sm">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { appUi } from "@/lib/appUi";
 import { isDesktop } from "@/lib/platform";
 import { undoToast } from "@/lib/undo";
 import { revealVaultPath } from "@/lib/vaultNative";
@@ -22,7 +23,7 @@ import { errorText } from "./errorText";
 import { FileSearch } from "./FileSearch";
 import { FindAllQuestionsButton, FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
-import type { Course, Topic } from "./model";
+import { isCourse, type Course, type Topic } from "./model";
 import { enterPlace, goBack, here, scrollersOf, type Spot } from "./places";
 import { ProcessAllButton } from "./ProcessAllButton";
 import { ReaderView } from "./ReaderView";
@@ -130,14 +131,14 @@ function Suggestions({ code, resource, onDone }: { code: string; resource: Resou
     }
   };
   return (
-    <ul className="space-y-1 pl-2" aria-label={`Suggested course changes from ${resource.name}`}>
+    <ul className="space-y-1 pl-2" aria-label={`Suggested topic changes from ${resource.name}`}>
       {(resource.suggestions ?? []).map((s) => (
         <li key={s.id} className="flex flex-wrap items-center gap-2 text-xs">
           <span className={unverifiedBadge}>AI, unverified</span>
           <span>Update _course.md: {suggestionText(s)}</span>
           {s.quote && <span className="italic text-muted-foreground truncate">"{s.quote}"</span>}
           <span className="ml-auto flex gap-1">
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("Could not update the course", () => acceptSuggestion(folder, code, resource.sidecar, s))}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("Could not update the topic", () => acceptSuggestion(folder, code, resource.sidecar, s))}>
               <Check className="h-3.5 w-3.5 mr-1" /> Accept
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act("Could not dismiss the suggestion", () => dismissSuggestion(resource.sidecar, s.id))}>
@@ -167,8 +168,9 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
     setReading({ resource: r });
   };
   const closeResource = () => {
-    goBack();
-    setReading(null);
+    const { tab, view } = goBack();
+    if (tab === "AI" || view === "ask") appUi.setObservatoryTarget({ here: true });
+    else setReading(null);
   };
   useLayoutEffect(() => {
     scrolls.current.forEach(([el, top], i) => (el.scrollTop = reading ? (readerTop.current[i] ?? 0) : top));
@@ -275,12 +277,12 @@ export function ResourcesTab({ course, topics, onReading, initialResource }: { c
                               return false;
                             }}
                           />
-                          <IconAction icon={FolderInput} label={`Move ${r.name}`} hint="Another course or type" action={() => setMoving(r)} />
+                          <IconAction icon={FolderInput} label={`Move ${r.name}`} hint="Another topic or type" action={() => setMoving(r)} />
                           <IconAction icon={Trash2} label={`Delete ${r.name}`} hint="Asks first, then moves it to the trash" className="hover:text-destructive" action={() => { setDeleting(r); return false; }} />
                         </span>
                       )}
                     </div>
-                    {!!r.suggestions?.length && <Suggestions code={course.code} resource={r} onDone={refresh} />}
+                    {isCourse(course) && !!r.suggestions?.length && <Suggestions code={course.code} resource={r} onDone={refresh} />}
                     {p && (
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Progress className="h-1.5" value={p.total ? (p.done / p.total) * 100 : 0} aria-label={`Processing ${r.name}`} />

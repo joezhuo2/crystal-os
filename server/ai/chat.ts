@@ -14,7 +14,12 @@ export interface ChatInput {
   system?: string;
   messages: ChatMessage[];
   maxTokens?: number;
+  effort?: Effort;
 }
+
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+export interface Usage { input: number; output: number }
 
 const MAX_TOKENS = 32000;
 const DEFAULT_TOKENS = 2048;
@@ -47,6 +52,7 @@ export function parseChatInput(body: unknown): Omit<ChatInput, "apiKey"> {
   }
   if (b.system !== undefined && typeof b.system !== "string") throw new AiError("system must be a string");
   if (b.maxTokens !== undefined && !Number.isInteger(b.maxTokens)) throw new AiError("maxTokens must be a whole number");
+  if (b.effort !== undefined && !EFFORTS.includes(b.effort as Effort)) throw new AiError(`effort must be one of ${EFFORTS.join(", ")}`);
   if (!Array.isArray(b.messages) || b.messages.length === 0) throw new AiError("messages must be a non-empty array");
   const messages = b.messages.map((raw): ChatMessage => {
     const m = (raw ?? {}) as Record<string, unknown>;
@@ -60,6 +66,7 @@ export function parseChatInput(body: unknown): Omit<ChatInput, "apiKey"> {
     model: b.model as string | undefined,
     system: b.system as string | undefined,
     maxTokens: b.maxTokens as number | undefined,
+    effort: b.effort as Effort | undefined,
     messages,
   };
 }
@@ -86,6 +93,22 @@ function errorMessage(data: unknown): string | undefined {
 
 const ADAPTIVE_THINKING = /^claude-(fable|mythos)|^claude-[a-z]+-(5|4-[6-9])/;
 
+const NO_XHIGH = /^claude-[a-z]+-4-6/;
+
+const claudeEffort = (model: string, effort: Effort | undefined) =>
+  effort && ADAPTIVE_THINKING.test(model) ? { output_config: { effort: effort === "xhigh" && NO_XHIGH.test(model) ? "high" : effort } } : {};
+const openAiEffort = (effort: Effort | undefined) => (effort ? { reasoning_effort: effort === "xhigh" || effort === "max" ? "high" : effort } : {});
+
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+function usageOf(raw: unknown): Usage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const u = raw as Record<string, unknown>;
+  const input = count(u.input_tokens) + count(u.cache_creation_input_tokens) + count(u.cache_read_input_tokens) + count(u.prompt_tokens);
+  const output = count(u.output_tokens) + count(u.completion_tokens);
+  return input || output ? { input, output } : null;
+}
+
 async function send(ai: AiConfig, input: ChatInput, stream: boolean, signal?: AbortSignal): Promise<Response> {
   const { provider } = input;
   const config = ai.get(provider);
@@ -106,6 +129,7 @@ async function send(ai: AiConfig, input: ChatInput, stream: boolean, signal?: Ab
             messages: input.messages.map((m) => ({ role: m.role, content: claudeContent(m.content) })),
             ...(stream ? { stream: true } : {}),
             ...(stream && ADAPTIVE_THINKING.test(model) ? { thinking: { type: "adaptive", display: "summarized" } } : {}),
+            ...claudeEffort(model, input.effort),
           },
         }
       : {
@@ -118,7 +142,8 @@ async function send(ai: AiConfig, input: ChatInput, stream: boolean, signal?: Ab
               ...(input.system ? [{ role: "system", content: input.system }] : []),
               ...input.messages.map((m) => ({ role: m.role, content: openAiContent(m.content) })),
             ],
-            ...(stream ? { stream: true } : {}),
+            ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+            ...openAiEffort(input.effort),
           },
         };
 
@@ -138,11 +163,13 @@ async function send(ai: AiConfig, input: ChatInput, stream: boolean, signal?: Ab
 interface SseData {
   type?: string;
   error?: unknown;
+  usage?: unknown;
+  message?: { usage?: unknown };
   delta?: { type?: string; thinking?: unknown; text?: unknown; stop_reason?: string };
   choices?: { delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }; finish_reason?: string }[];
 }
 
-export type StreamEvent ={ type: "thinking" | "text"; text: string } | { type: "done"; truncated: boolean };
+export type StreamEvent = { type: "thinking" | "text"; text: string } | ({ type: "usage" } & Usage) | { type: "done"; truncated: boolean };
 
 export async function chatStream(ai: AiConfig, input: ChatInput, emit: (e: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
   const res = await send(ai, input, true, signal);
@@ -152,6 +179,7 @@ export async function chatStream(ai: AiConfig, input: ChatInput, emit: (e: Strea
   let buffer = "";
   let truncated = false;
   let inThink = false;
+  const usage: Usage = { input: 0, output: 0 };
   const out = (type: "thinking" | "text", text: unknown) => typeof text === "string" && text && emit({ type, text });
   // shortcut: a <think> tag split across two chunks is shown as text; parse across chunks if a provider does that
   const content = (text: string) => {
@@ -175,6 +203,11 @@ export async function chatStream(ai: AiConfig, input: ChatInput, emit: (e: Strea
       return;
     }
     if (d.error || d.type === "error") throw new AiError(`${LABELS[input.provider]} stopped: ${errorMessage(d) ?? "unknown error"}`, 502);
+    const used = usageOf(d.usage ?? d.message?.usage);
+    if (used) {
+      usage.input = Math.max(usage.input, used.input);
+      usage.output = Math.max(usage.output, used.output);
+    }
     if (input.provider === "claude") {
       if (d.type === "content_block_delta") out(d.delta?.type === "thinking_delta" ? "thinking" : "text", d.delta?.thinking ?? d.delta?.text);
       if (d.type === "message_delta" && d.delta?.stop_reason === "max_tokens") truncated = true;
@@ -193,17 +226,20 @@ export async function chatStream(ai: AiConfig, input: ChatInput, emit: (e: Strea
     lines.forEach((l) => line(l.trimEnd()));
     if (done) break;
   }
+  if (usage.input || usage.output) emit({ type: "usage", ...usage });
   emit({ type: "done", truncated });
 }
 
-export async function chat(ai: AiConfig, input: ChatInput): Promise<{ text: string }> {
+export async function chat(ai: AiConfig, input: ChatInput): Promise<{ text: string; usage?: Usage }> {
   const { provider } = input;
   const res = await send(ai, input, false);
   const data: unknown = await res.json().catch(() => null);
+  const used = usageOf((data as { usage?: unknown } | null)?.usage);
+  const usage = used ? { usage: used } : {};
   if (provider === "claude") {
     const content = (data as { content?: { type: string; text?: string }[] } | null)?.content ?? [];
-    return { text: content.map((c) => (c.type === "text" ? c.text ?? "" : "")).join("") };
+    return { text: content.map((c) => (c.type === "text" ? c.text ?? "" : "")).join(""), ...usage };
   }
   const message = (data as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content;
-  return { text: typeof message === "string" ? message : "" };
+  return { text: typeof message === "string" ? message : "", ...usage };
 }

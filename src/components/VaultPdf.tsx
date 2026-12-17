@@ -3,7 +3,7 @@ import { readVaultBinary } from "@/lib/vaultNative";
 
 const MAX_PAGES = 10;
 
-export default function VaultPdf({ path }: { path: string }) {
+export default function VaultPdf({ path, page, label }: { path: string; page?: number; label?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [pages, setPages] = useState<number | "failed" | null>(null);
 
@@ -18,7 +18,8 @@ export default function VaultPdf({ path }: { path: string }) {
       close = () => void doc.loadingTask.destroy();
       if (!live) return close();
       setPages(doc.numPages);
-      for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES) && live; n++) {
+      const [from, to] = page ? [page, page] : [1, MAX_PAGES];
+      for (let n = from; n <= Math.min(doc.numPages, to) && live; n++) {
         const canvas = await renderPage(doc, n, 1.5);
         canvas.style.width = "100%";
         canvas.style.height = "auto";
@@ -29,16 +30,16 @@ export default function VaultPdf({ path }: { path: string }) {
       live = false;
       close();
     };
-  }, [path]);
+  }, [path, page]);
 
   if (pages === "failed") return <span className="text-xs text-muted-foreground">PDF not found: {path}</span>;
   return (
     <span className="block space-y-2">
       <span className="block text-xs text-muted-foreground">
-        {path}
-        {typeof pages === "number" && pages > MAX_PAGES && ` · first ${MAX_PAGES} of ${pages} pages`}
+        {page ? (label ?? `${path}, p. ${page}`) : path}
+        {!page && typeof pages === "number" && pages > MAX_PAGES && ` · first ${MAX_PAGES} of ${pages} pages`}
       </span>
-      <span ref={ref} role="img" aria-label={`PDF ${path}`} className="block space-y-2 [&>canvas]:rounded-md [&>canvas]:bg-white" />
+      <span ref={ref} role="img" aria-label={page ? `Page ${page} of ${path}` : `PDF ${path}`} className="block space-y-2 [&>canvas]:rounded-md [&>canvas]:bg-white" />
     </span>
   );
 }

@@ -24,11 +24,11 @@ export function OutlineMergeDialog({ course, outline, onClose }: { course: Cours
       const skipped = await applyOutlineMerge(folder, course.code, merge);
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
       toast.success(`Updated ${course.code}`);
-      if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "topic note")}`);
+      if (skipped.length) toast.error(`Could not update ${plural(skipped.length, "subtopic note")}`);
       window.setTimeout(close, DONE_MS);
       return true;
     } catch (err) {
-      toast.error("Could not update the course", { description: err instanceof Error ? err.message : String(err) });
+      toast.error("Could not update the topic", { description: err instanceof Error ? err.message : String(err) });
       return false;
     }
   };
@@ -40,22 +40,22 @@ export function OutlineMergeDialog({ course, outline, onClose }: { course: Cours
           <DialogTitle>Update {course.code} from outline?</DialogTitle>
           <DialogDescription>
             {outline.code !== course.code && `This outline is for ${outline.code}; it merges into ${course.code}, which keeps its code. `}
-            Your topic notes, questions and review progress are kept.
+            Your subtopic notes, questions and review progress are kept.
           </DialogDescription>
         </DialogHeader>
         <ul className="list-disc pl-5 space-y-1 text-sm">
           {merge.changes.map((c, i) => (
             <li key={i}>{c}</li>
           ))}
-          <li>{plural(merge.added.length, "topic")} added</li>
-          <li>{plural(merge.updated.length, "topic")} updated</li>
+          <li>{plural(merge.added.length, "subtopic")} added</li>
+          <li>{plural(merge.updated.length, "subtopic")} updated</li>
         </ul>
         <DialogFooter>
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           <ActionButton disabled={loading} action={apply} pending="Updating" done="Updated">
-            Update course
+            Update topic
           </ActionButton>
         </DialogFooter>
       </DialogContent>

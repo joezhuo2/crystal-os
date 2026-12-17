@@ -20,7 +20,7 @@ function useTopicLinks(kind: LinkKind, id: string) {
     try {
       await setTopicLink(folder, topic, kind, id, on);
     } catch (err) {
-      toast.error(on ? "Could not link the topic" : "Could not unlink the topic", { description: errorText(err) });
+      toast.error(on ? "Could not link the subtopic" : "Could not unlink the subtopic", { description: errorText(err) });
     } finally {
       await queryClient.invalidateQueries({ queryKey: ["vault"] });
     }
@@ -62,7 +62,7 @@ function Control({ kind, id }: { kind: LinkKind; id: string }) {
   );
   return (
     <div className="space-y-1.5">
-      <p className="text-xs text-muted-foreground">Linked topics</p>
+      <p className="text-xs text-muted-foreground">Linked subtopics</p>
       <Chips kind={kind} id={id} />
       {!linked.length && !options.length ? null : (
         <ThemedCombobox
@@ -72,8 +72,8 @@ function Control({ kind, id }: { kind: LinkKind; id: string }) {
             if (topic) void write(topic, true);
           }}
           options={options}
-          placeholder="Link topic…"
-          aria-label="Link topic"
+          placeholder="Link subtopic…"
+          aria-label="Link subtopic"
           className="w-full"
         />
       )}

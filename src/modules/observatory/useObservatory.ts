@@ -5,12 +5,12 @@ import {
   courseFromData,
   coursePath,
   emptyProgress,
-  normalizeCode,
   parseProgress,
   parseTopic,
   progressPath,
   topicFromData,
   topicPath,
+  validName,
   type Course,
   type Progress,
   type Topic,
@@ -29,7 +29,7 @@ export function useCourses(): { courses: CourseEntry[]; loading: boolean; error:
       (data?.notes ?? [])
         .filter((n) => new RegExp(`^${escapeRe(folder)}/[^/]+/_course\\.md$`).test(n.path))
         .map((n) => ({ course: courseFromData(n.frontmatter), path: n.path }))
-        .filter((e) => normalizeCode(e.course.code) === e.course.code && e.path === coursePath(folder, e.course.code)),
+        .filter((e) => validName(e.course.code) && e.path === coursePath(folder, e.course.code)),
     [data, folder],
   );
   return { courses, loading: isLoading, error };

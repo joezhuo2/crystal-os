@@ -7,7 +7,7 @@ export interface Score { label: string; score: number; max?: number; excused?: b
 export interface Graded { scores?: Score[]; excused_to?: string }
 export type GradedExam = Exam & Graded;
 export type GradedAssessment = Assessment & Graded;
-export interface Course { code: string; name: string; term: string; color: string; learn_url?: string; keywords: string[]; outcomes: string[]; exams: GradedExam[]; assessments: GradedAssessment[]; archived: boolean }
+export interface Course { code: string; name: string; term: string; color: string; learn_url?: string; keywords: string[]; outcomes: string[]; exams: GradedExam[]; assessments: GradedAssessment[]; archived: boolean; kind?: "topic" }
 export interface Topic { slug: string; course: string; title: string; priority: Priority; objective: boolean; weeks: number[]; pages?: string; sections: string[]; chapters?: number[]; tutorial?: number; sources: string[]; learn_url?: string; tasks: string[]; events: string[]; body: string }
 export interface Progress { version: 1; cards: Record<string, unknown>; mastery: Record<string, number>; log: unknown[] }
 
@@ -20,6 +20,16 @@ export function normalizeCode(raw: string): string | null {
   const code = raw.replace(/\s+/g, "").toUpperCase();
   return /^[A-Z]{2,6}\d{2,4}[A-Z]?$/.test(code) ? code : null;
 }
+
+const TAKEN_NAMES = /^(deepsky|con|prn|aux|nul|com\d|lpt\d)$/i;
+
+export function topicName(raw: string): string | null {
+  const name = raw.replace(/[\\/:*?"<>|#^[\]{},.%`]/g, " ").replace(/\s+/g, " ").trim().replace(/^[_\s]+/, "").slice(0, 60).trim();
+  return name && !TAKEN_NAMES.test(name) ? name : null;
+}
+
+export const validName = (code: string) => normalizeCode(code) === code || topicName(code) === code;
+export const isCourse = (c: Pick<Course, "kind">) => c.kind !== "topic";
 
 export function slugify(title: string, taken?: Set<string>): string {
   const base = title.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "topic";
@@ -69,6 +79,7 @@ export function courseFromData(d: Record<string, unknown>): Course {
     exams: exams.map((e) => ({ ...e, date: dateString(e.date) })),
     assessments: (Array.isArray(d.assessments) ? d.assessments : []) as GradedAssessment[],
     archived: d.archived === true,
+    ...((d.kind === "topic" || !normalizeCode(String(d.code ?? ""))) && { kind: "topic" as const }),
   };
 }
 

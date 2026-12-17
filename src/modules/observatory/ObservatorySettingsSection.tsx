@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { TimeField } from "@/components/ui/field-controls";
 import { AiModelInput, AiProviderSelect, CommitInput } from "@/components/AiAreaFields";
+import { useVaultStatus } from "@/hooks/useVault";
 import {
   setObservatoryAiModel,
   setObservatoryAiProvider,
   setObservatoryAiThreshold,
   setObservatoryChatCap,
+  setObservatoryChatStore,
   setObservatoryDeepSkyFolders,
   setObservatoryDailyGoal,
   setObservatoryFlag,
@@ -93,7 +96,7 @@ function NumberSetting({ value, label, min, max, onCommit }: { value: number; la
 
 export function ObservatoryNewPerDayInput() {
   const { newPerDay } = useObservatorySettings();
-  return <NumberSetting value={newPerDay} label="New cards per day per course" min={0} max={100} onCommit={setObservatoryNewPerDay} />;
+  return <NumberSetting value={newPerDay} label="New cards per day per topic" min={0} max={100} onCommit={setObservatoryNewPerDay} />;
 }
 
 export function ObservatoryDailyGoalInput() {
@@ -169,6 +172,22 @@ export function ObservatoryDeepSkyFolders() {
 export function ObservatoryChatCapInput() {
   const { aiChatCap } = useObservatorySettings();
   return <NumberSetting value={aiChatCap} label="Saved AI chats" min={1} max={20} onCommit={setObservatoryChatCap} />;
+}
+
+export function ObservatoryChatStoreSelect() {
+  const { aiChatStore, aiProvider } = useObservatorySettings();
+  const connected = !!useVaultStatus().data?.available;
+  return (
+    <Select value={connected && aiChatStore !== "app" ? "vault" : "app"} onValueChange={(v) => setObservatoryChatStore(v === "app" ? "app" : "vault")} disabled={aiProvider === "none"}>
+      <SelectTrigger className="w-44" aria-label="Save AI chats in">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="vault" disabled={!connected}>{connected ? "Obsidian vault" : "Obsidian vault (not connected)"}</SelectItem>
+        <SelectItem value="app">App storage</SelectItem>
+      </SelectContent>
+    </Select>
+  );
 }
 
 export function ObservatoryIdleInput() {

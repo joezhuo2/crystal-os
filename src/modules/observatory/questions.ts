@@ -136,7 +136,7 @@ export const draftOf = ({ id, type, prompt, answer, unverified, solution }: Ques
 
 export function withSolution(body: string, id: string, text: string): string {
   const q = parseQuestions(body).find((x) => x.id === id);
-  if (!q) throw new Error(`Question ${id} is no longer in the topic note`);
+  if (!q) throw new Error(`Question ${id} is no longer in the subtopic note`);
   return upsertQuestion(body, { ...draftOf(q), solution: { text, unverified: true } });
 }
 

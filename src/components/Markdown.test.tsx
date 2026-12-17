@@ -6,6 +6,13 @@ vi.mock("@/lib/vaultNative", () => ({ readVaultBinary: (p: string) => readVaultB
 URL.createObjectURL = vi.fn(() => "blob:vault-image");
 URL.revokeObjectURL = vi.fn();
 
+vi.mock("./VaultPdf", () => ({ default: (p: object) => <p>{`pdf ${JSON.stringify(p)}`}</p> }));
+const draw = vi.fn(async (_id: string, code: string) => {
+  if (code.includes("broken")) throw new Error("Parse error");
+  return { svg: "<svg aria-label='drawn'></svg>" };
+});
+vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), render: draw, parse: async (code: string) => !code.includes("broken") } }));
+
 const { Markdown } = await import("./Markdown");
 
 describe("Markdown", () => {
@@ -46,5 +53,17 @@ describe("Markdown", () => {
     readVaultBinary.mockRejectedValueOnce(new Error("missing"));
     render(<Markdown>{"![[gone.png]]"}</Markdown>);
     expect(await screen.findByText("Image not found: gone.png")).toBeInTheDocument();
+  });
+
+  it("embeds one page of a PDF", async () => {
+    render(<Markdown>{"![[Observatory/M/resources/my book.pdf#page=12|Book, p. 12]]"}</Markdown>);
+    expect(await screen.findByText(/^pdf/)).toHaveTextContent('{"path":"Observatory/M/resources/my book.pdf","page":12,"label":"Book, p. 12"}');
+  });
+
+  it("draws a mermaid block, and shows its code while it cannot be drawn", async () => {
+    const { container } = render(<Markdown>{"```mermaid\ngraph TD; A-->B\n```"}</Markdown>);
+    await waitFor(() => expect(container.querySelector("svg")).not.toBeNull());
+    render(<Markdown>{"```mermaid\nbroken\n```"}</Markdown>);
+    expect(await screen.findByText("broken")).toBeInTheDocument();
   });
 });

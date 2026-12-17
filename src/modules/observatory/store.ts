@@ -1,10 +1,10 @@
 import { createVaultNote, fetchRawNote, saveVaultNote, vaultErrorCode } from "@/hooks/useVault";
 import { isDesktop } from "@/lib/platform";
 import { listNotesNative, moveVaultPath, parseFrontmatter, restoreVaultPath, trashVaultPath } from "@/lib/vaultNative";
+import { renameChatScope } from "./askChats";
 import {
   coursePath,
   emptyProgress,
-  normalizeCode,
   outlineFields,
   parseProgress,
   patchNote,
@@ -13,6 +13,7 @@ import {
   serializeProgress,
   serializeTopic,
   topicPath,
+  validName,
   type Course,
   type OutlineMerge,
   type Progress,
@@ -30,7 +31,7 @@ export const STARTER_COURSES: Pick<Course, "code" | "name" | "term">[] = [
 export class CourseExistsError extends Error {}
 
 const assertCode = (code: string) => {
-  if (normalizeCode(code) !== code) throw new Error(`Invalid course code "${code}"`);
+  if (!validName(code)) throw new Error(`Invalid subtopic name "${code}"`);
 };
 
 const readOrNull = async (path: string) => {
@@ -81,8 +82,8 @@ export async function saveCourse(folder: string, course: Course): Promise<void> 
   assertCode(course.code);
   const path = coursePath(folder, course.code);
   const raw = await fetchRawNote(path);
-  // learn_url: undefined clears a removed URL instead of keeping the old one
-  await saveVaultNote({ path, content: patchNote(raw.content, { learn_url: undefined, ...course }), expectedMtime: raw.mtime });
+  // undefined clears a removed URL or kind instead of keeping the old one
+  await saveVaultNote({ path, content: patchNote(raw.content, { learn_url: undefined, kind: undefined, ...course }), expectedMtime: raw.mtime });
 }
 
 export async function saveTopic(folder: string, code: string, slug: string, fields: Partial<Omit<Topic, "slug" | "body">>): Promise<void> {
@@ -120,9 +121,10 @@ export async function createTopic(folder: string, code: string, topic: Topic, ex
 }
 
 export async function renameCourse(folder: string, oldCode: string, course: Course): Promise<string[]> {
-  if (!isDesktop()) throw new Error("Renaming a course needs the desktop app");
+  if (!isDesktop()) throw new Error("Renaming a topic needs the desktop app");
   assertCode(course.code);
   await moveVaultPath(`${folder}/${oldCode}`, `${folder}/${course.code}`);
+  renameChatScope(folder, oldCode, course.code);
   await saveCourse(folder, course);
 
   const prefix = `${folder}/${course.code}/topics/`;
@@ -140,7 +142,7 @@ export async function applyOutlineMerge(folder: string, code: string, { course, 
 }
 
 const desktopOnly = () => {
-  if (!isDesktop()) throw new Error("Deleting a course needs the desktop app");
+  if (!isDesktop()) throw new Error("Deleting a topic needs the desktop app");
 };
 
 export async function deleteCourse(folder: string, code: string): Promise<string> {

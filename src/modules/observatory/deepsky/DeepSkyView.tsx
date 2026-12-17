@@ -108,9 +108,9 @@ function TopicRow({ topic, courses, mastery, canDraft, busy, onDraft, onMove }: 
           {isDesktop() && courses.length > 0 && (
             <>
               <ThemedSelect
-                aria-label={`Move ${topic.title} to a course`}
+                aria-label={`Move ${topic.title} to one of your topics`}
                 className="w-36 h-8"
-                placeholder="Move to course"
+                placeholder="Move to topic"
                 value={target}
                 options={courses.map((c) => ({ value: c.code, label: c.code, color: c.color }))}
                 onChange={setTarget}
@@ -243,7 +243,7 @@ export function DeepSkyView({ courses }: { courses: Course[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-muted-foreground">
-          Casual learning outside your courses. {queue.due} card{queue.due === 1 ? "" : "s"} to review.
+          Casual learning outside your topics. {queue.due} card{queue.due === 1 ? "" : "s"} to review.
         </p>
         {canProjects && <IconAction icon={FolderSearch} label="Suggest from my projects" hint="Ideas drawn from your project notes" disabled={busy} action={() => suggest("projects")} />}
         {canRandom && <IconAction icon={Dices} label="Random ideas" hint="Topics worth exploring" disabled={busy} action={() => suggest("random")} />}

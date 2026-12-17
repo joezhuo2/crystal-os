@@ -1,14 +1,14 @@
 import type { KeymapAction } from "@/lib/keymap";
 
 export const OBSERVATORY_KEYS: KeymapAction[] = [
-  { id: "observatory.newCourse", category: "observatory", title: "New course", defaultKey: "KeyN" },
+  { id: "observatory.newCourse", category: "observatory", title: "New topic", defaultKey: "KeyN" },
   { id: "observatory.review", category: "observatory", title: "Start review", defaultKey: "KeyR" },
   { id: "observatory.back", category: "observatory", title: "Back", defaultKey: "Backspace" },
   { id: "observatory.forward", category: "observatory", title: "Forward to what you went back from", defaultKey: "ArrowRight" },
-  { id: "observatory.cycleTab", category: "observatory", title: "Cycle Overview, Topics, Resources and Grades", defaultKey: "KeyV" },
-  { id: "observatory.editCourse", category: "observatory", title: "Edit course", defaultKey: "KeyE" },
-  { id: "observatory.archiveCourse", category: "observatory", title: "Archive or unarchive course", defaultKey: "KeyA" },
-  { id: "observatory.deleteCourse", category: "observatory", title: "Delete course", defaultKey: "Delete" },
+  { id: "observatory.cycleTab", category: "observatory", title: "Cycle Overview, Subtopics, Resources and Grades", defaultKey: "KeyV" },
+  { id: "observatory.editCourse", category: "observatory", title: "Edit topic", defaultKey: "KeyE" },
+  { id: "observatory.archiveCourse", category: "observatory", title: "Archive or unarchive topic", defaultKey: "KeyA" },
+  { id: "observatory.deleteCourse", category: "observatory", title: "Delete topic", defaultKey: "Delete" },
   { id: "observatory.processAll", category: "observatory", title: "Process or reprocess all PDFs", defaultKey: "KeyP" },
   { id: "observatory.fullScreen", category: "observatory", title: "Full screen or exit full screen in the reader", defaultKey: "KeyF" },
   { id: "observatory.zoomIn", category: "observatory", title: "Zoom in in the reader", defaultKey: "Equal" },

@@ -20,7 +20,7 @@ describe("Observatory settings", () => {
         <ObservatoryDailyGoalInput />
       </>,
     );
-    const perDay = screen.getByLabelText("New cards per day per course") as HTMLInputElement;
+    const perDay = screen.getByLabelText("New cards per day per topic") as HTMLInputElement;
     fireEvent.change(perDay, { target: { value: "25" } });
     fireEvent.blur(perDay);
     expect(readObservatorySettings().newPerDay).toBe(25);

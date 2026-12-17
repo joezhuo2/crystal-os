@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Pencil, Save, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,24 +19,26 @@ import { useShortcut } from "@/hooks/useShortcut";
 import { useAppActivity } from "@/lib/appActivity";
 import { isDesktop } from "@/lib/platform";
 import { undoToast } from "@/lib/undo";
-import { AskButton } from "./AskButton";
+import { useCanAsk } from "./AskButton";
+import { AskWorkspace } from "./AskWorkspace";
 import { CourseDialog } from "./CourseDialog";
 import { ExamEventLink } from "./ExamEventLink";
 import { GradesTab, type GradesHandle } from "./GradesTab";
-import { plural } from "./model";
+import { isCourse, plural } from "./model";
 import type { ParsedOutline } from "./outline";
 import { IconAction } from "./IconAction";
 import { OutlineButton } from "./OutlineButton";
 import { OutlineMergeDialog } from "./OutlineMergeDialog";
 import { goBack, here, replacePlace, type CourseTab, type Spot } from "./places";
 import { PriorityMap } from "./PriorityMap";
+import { useResources } from "./resources/ingest";
 import { ResourcesTab, ResourceToolbar } from "./ResourcesTab";
 import { TopicDrafts } from "./TopicDrafts";
 import { useObservatorySettings } from "./settings";
 import { deleteCourse, restoreCourse, saveCourse } from "./store";
 import { useTopics, type CourseEntry } from "./useObservatory";
 
-const TABS: CourseTab[] = ["Overview", "Topics", "Resources", "Grades"];
+const TABS: CourseTab[] = ["Overview", "Topics", "Resources", "Grades", "AI"];
 
 const EXPAND_TRANSITION = { type: "tween", duration: 0.2, ease: [0.4, 0, 0.2, 1] } as const;
 
@@ -46,12 +48,18 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
   const { still } = useAppActivity();
   const queryClient = useQueryClient();
   const { topics } = useTopics(course.code);
-  const [tab, setTab] = useState<CourseTab>(initialTab ?? "Overview");
+  const { resources } = useResources(course.code);
+  const isClass = isCourse(course);
+  const canAsk = useCanAsk("aiAskCourse");
+  const tabs = TABS.filter((t) => (t !== "Grades" || isClass) && (t !== "AI" || canAsk));
+  const [picked, setTab] = useState<CourseTab>(initialTab ?? "Overview");
+  const tab = tabs.includes(picked) ? picked : "Overview";
+  const askCourses = useMemo(() => [course], [course]);
   const [moved, setMoved] = useState(false);
   const openTab = (next: CourseTab) => {
     if (next === tab) return;
     if (here().pdf) goBack();
-    replacePlace({ code: course.code, tab: next, topic: undefined, scroll: undefined });
+    replacePlace({ view: undefined, code: course.code, tab: next, topic: undefined, scroll: undefined });
     setMoved(true);
     setTab(next);
   };
@@ -73,7 +81,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
       await refresh();
       return true;
     } catch (err) {
-      fail("Could not update the course", err);
+      fail("Could not update the topic", err);
       return false;
     }
   };
@@ -88,13 +96,13 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
         void restoreCourse(trashPath, folder, code).then(refresh, (err: unknown) => fail(`Could not restore ${code}`, err)),
       );
     } catch (err) {
-      fail("Could not delete the course", err);
+      fail("Could not delete the topic", err);
     }
   };
 
   const keys = !reading && !editing && !outline;
   useShortcut("observatory.back", () => guard(onBack), keys);
-  useShortcut("observatory.cycleTab", () => guard(() => openTab(TABS[(TABS.indexOf(tab) + 1) % TABS.length]!)), keys);
+  useShortcut("observatory.cycleTab", () => guard(() => openTab(tabs[(tabs.indexOf(tab) + 1) % tabs.length]!)), keys);
   useShortcut("observatory.editCourse", () => guard(() => setEditing(true)), keys);
   useShortcut("observatory.archiveCourse", () => void toggleArchive(), keys);
   useShortcut("observatory.deleteCourse", () => setConfirmDelete(true), keys && isDesktop());
@@ -113,24 +121,24 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
             <h2 className="text-xl font-semibold truncate">
               {course.code} <span className="text-muted-foreground font-normal">{course.name}</span>
             </h2>
-            <p className="text-sm text-muted-foreground">{course.term}</p>
+            {isClass && <p className="text-sm text-muted-foreground">{course.term}</p>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <OutlineButton iconOnly code={course.code} onOutline={setOutline} />
-          <IconAction icon={Pencil} label="Edit course" hint="Name, term, colour, keywords, weights" action={() => guard(() => setEditing(true))} />
-          <IconAction icon={course.archived ? ArchiveRestore : Archive} label={course.archived ? "Unarchive" : "Archive"} hint={course.archived ? "Show it with your courses again" : "Hide it from the course list and Review"} action={toggleArchive} />
-          {isDesktop() && <IconAction icon={Trash2} label="Delete course" hint="Moves the folder to the trash; Undo restores it" className="hover:text-destructive" action={() => setConfirmDelete(true)} />}
+          {isClass && <OutlineButton iconOnly code={course.code} onOutline={setOutline} />}
+          <IconAction icon={Pencil} label="Edit topic" hint="Name, term, colour, keywords, weights" action={() => guard(() => setEditing(true))} />
+          <IconAction icon={course.archived ? ArchiveRestore : Archive} label={course.archived ? "Unarchive" : "Archive"} hint={course.archived ? "Show it with your topics again" : "Hide it from the topic list and Review"} action={toggleArchive} />
+          {isDesktop() && <IconAction icon={Trash2} label="Delete topic" hint="Moves the folder to the trash; Undo restores it" className="hover:text-destructive" action={() => setConfirmDelete(true)} />}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
       <GlideEffect
         role="tablist"
-        aria-label="Course sections"
+        aria-label="Topic sections"
         className="flex w-fit glass-card p-0.5 rounded-lg [--cd-glide-bg:hsl(var(--primary))] [--cd-glide-shadow:none] [--cd-glide-radius:0.375rem]"
       >
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -139,7 +147,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
             onClick={() => guard(() => openTab(t))}
             className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === t ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
-            {t === "Topics" ? `Topics (${topics.length})` : t}
+            {t === "Topics" ? `Subtopics (${topics.length})` : t}
           </button>
         ))}
       </GlideEffect>
@@ -151,7 +159,6 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
             <IconAction icon={Save} label="Save grades" disabled={!gradesDirty} action={() => grades.current?.save()} />
           </div>
         )}
-        <AskButton courses={[course]} flag="aiAskCourse" label={`Ask about ${course.code}`} />
       </div>
       </div>
 
@@ -199,7 +206,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
                 </section>
               )}
 
-              {(course.assessments.length > 0 || course.exams.length > 0) && (
+              {isClass && (course.assessments.length > 0 || course.exams.length > 0) && (
                 <section className="glass-card p-4 space-y-1 text-sm">
                   <h3 className="font-medium mb-1">Assessments and exams</h3>
                   {course.assessments.map((a, i) => (
@@ -219,11 +226,14 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
                   ))}
                 </section>
               )}
-              {!course.outcomes.length && !course.assessments.length && !course.exams.length && (
-                <p className="text-sm text-muted-foreground">No outcomes or assessments yet. Import the outline or edit the course.</p>
+              {!course.outcomes.length && (!isClass || (!course.assessments.length && !course.exams.length)) && (
+                <p className="text-sm text-muted-foreground">
+                  {isClass ? "No outcomes or assessments yet. Import the outline or edit the topic." : `${plural(resources.length, "file")} and ${plural(topics.length, "subtopic")}. Add files on the Resources tab and notes on the Subtopics tab.`}
+                </p>
               )}
             </>
           )}
+          {tab === "AI" && <AskWorkspace scopeId={course.code} courses={askCourses} label={`Ask about ${course.code}`} />}
           {tab === "Topics" && (
             <>
               <TopicDrafts course={course} topics={topics} />
@@ -272,7 +282,7 @@ export function CoursePage({ entry, onBack, initialTab, initialTopic, initialRes
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {course.code}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The folder and its {plural(topics.length, "topic note")} move to the vault's .trash folder.
+              The folder and its {plural(topics.length, "subtopic note")} move to the vault's .trash folder.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

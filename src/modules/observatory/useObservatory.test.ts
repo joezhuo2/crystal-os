@@ -4,7 +4,7 @@ import { renderHook } from "@testing-library/react";
 const notes = [
   { path: "Observatory/MATH117/_course.md", frontmatter: { code: "MATH117" } },
   { path: "Observatory/Calc/_course.md", frontmatter: { code: "ECE105" } },
-  { path: "Observatory/bad/_course.md", frontmatter: { code: "bad" } },
+  { path: "Observatory/_chats/_course.md", frontmatter: { code: "_chats" } },
 ];
 
 vi.mock("@/hooks/useVault", () => ({ useVaultNotes: () => ({ data: { notes }, isLoading: false, error: null }) }));

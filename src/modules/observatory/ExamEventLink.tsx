@@ -26,7 +26,7 @@ export function ExamEventLink({ course, index }: { course: Course; index: number
     });
     try {
       await saveCourse(folder, { ...course, exams });
-      if (event) toast.success(`${exam.name} linked to ${event.summary || "the event"}`, { description: `Date set to ${event.startDate}. Its topics now count down to it.` });
+      if (event) toast.success(`${exam.name} linked to ${event.summary || "the event"}`, { description: `Date set to ${event.startDate}. Its subtopics now count down to it.` });
     } catch (err) {
       toast.error("Could not link the exam", { description: errorText(err) });
     } finally {

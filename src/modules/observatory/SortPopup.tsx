@@ -51,10 +51,10 @@ export function SortPopup({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Where does {name} go?</DialogTitle>
-          <DialogDescription>Pick a course, or skip to leave it in _inbox.</DialogDescription>
+          <DialogDescription>Pick a topic, or skip to leave it in _inbox.</DialogDescription>
         </DialogHeader>
         <ThemedSelect value={type} onChange={(v) => setType(v as ResourceType)} options={TYPE_OPTIONS} aria-label="Resource type" />
-        <ul className="max-h-72 overflow-y-auto space-y-1" aria-label="Courses">
+        <ul className="max-h-72 overflow-y-auto space-y-1" aria-label="Topics">
           {listed.map((c) => (
             <li key={c.code}>
               <button
@@ -73,7 +73,7 @@ export function SortPopup({
         </ul>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> New course…
+            <Plus className="h-3.5 w-3.5 mr-1" /> New topic…
           </Button>
           <Button variant="ghost" size="sm" onClick={() => onChoose(null, type)}>
             Skip

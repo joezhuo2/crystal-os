@@ -202,7 +202,7 @@ describe("PoolView", () => {
     const all = await screen.findByRole("button", { name: /accept all \(0\)/i });
     expect(all).toHaveAttribute("aria-disabled", "true");
     fireEvent.focus(all);
-    expect((await screen.findAllByText(/pick a topic for the questions first/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/pick a subtopic for the questions first/i)).length).toBeGreaterThan(0);
     fireEvent.click(all);
     expect(saveQuestion).not.toHaveBeenCalled();
   });
@@ -215,7 +215,7 @@ describe("PoolView", () => {
     fireEvent.click(screen.getByRole("button", { name: /accept selected \(2\)/i }));
     await waitFor(() => expect(items().map((i) => i.state)).toEqual(["pool", "accepted", "pool"]));
     expect(saveQuestion).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(toast.warning).mock.calls[0]![0]).toMatch(/1 selected question was skipped: no topic/);
+    expect(vi.mocked(toast.warning).mock.calls[0]![0]).toMatch(/1 selected question was skipped: no subtopic/);
   });
 
   it("Reject all rejects every open item and Undo puts them back", async () => {
