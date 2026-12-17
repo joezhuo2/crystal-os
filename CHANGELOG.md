@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.19] - 2026-12-17 - An AI tab in The Observatory that searches inside your files and keeps its chats, and courses become topics.
+
+### Added
+
+- **AI tab on every topic.** Past chats on the left, the chat in the middle, and tokens used, context window and files on the right. Drag the dividers to resize each part. The home's Ask button opens the same view for every topic. Both still need **Ask about a topic** or **Ask about every topic** on in Settings. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Ask chats are saved.** Search, pin, rename or delete them (with Undo). They are kept in your Obsidian vault when one is connected, else in app storage; **Settings → The Observatory → Save AI chats in** changes it. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **The AI searches inside your files.** It looks through the text of every page before it picks the ones to read, instead of going by titles and headings. Scanned pages without text are not searched. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Topic map.** The AI keeps `_map.md` in the topic's folder with a short overview of each file it has read, so later chats start from it. On by default; **Keep a topic map** in Settings turns it off. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Side chat.** Highlight something in a chat to ask about just that, without adding to the main chat. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Provider, model and effort per chat**, and tick files to limit a chat to them. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Diagrams and PDF pages in answers.** The AI can draw mermaid diagrams and show a page of your PDFs. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+
+### Changed
+
+- **Courses are now topics**, for any set of related files and notes. A topic marked as a course also has a term, exams and the **Grades** tab; a name like MATH117 is marked for you. What was called a topic is now a subtopic. Your vault folders and notes stay the same. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+- **Archived topics** have a dotted border while **Show archived** is on. ([#234](https://github.com/joezhuo2/crystal-os/issues/234))
+
 ## [v0.21.18] - 2026-12-16 - Ask about highlighted AI text and drag AI marks in The Observatory, and loading placeholders in The Ledger.
 
 ### Added
