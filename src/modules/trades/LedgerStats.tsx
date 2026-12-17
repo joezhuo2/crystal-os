@@ -31,6 +31,8 @@ import {
   type StatRow,
   type Summary,
 } from "@/lib/tradeStats";
+import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { WhenNear } from "@/components/ui/when-near";
 import { islandApi } from "@/modules/island/api";
 import { ChartFrame, LineAreaChart } from "../financials/FinanceCharts";
 import { MISSED_KIND_LABEL } from "./journalDraft";
@@ -45,7 +47,7 @@ function Card({ title, children, className = "" }: { title: string; children: Re
   return (
     <section aria-label={title} className={`glass-card h-60 overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin p-3 space-y-2 min-w-0 ${className}`}>
       <h3 className="text-xs text-muted-foreground uppercase tracking-widest">{title}</h3>
-      {children}
+      <WhenNear fallback={<SkeletonLines count={6} />}>{children}</WhenNear>
     </section>
   );
 }
@@ -322,7 +324,9 @@ export function LedgerStats({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="glass-card h-60 overflow-y-auto overscroll-auto overflow-x-hidden scrollbar-thin min-w-0 [&>section]:border-0">
-          <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
+          <WhenNear fallback={<SkeletonLines className="p-3" count={6} />}>
+            <JournalAnalysis build={(ai) => journalAnalysisInput(ai, { rows, missed, currency, usdPerCad, accountSize })} count={Math.min(rows.length, JOURNAL_TRADES)} />
+          </WhenNear>
         </div>
 
         <Card title="R results">
