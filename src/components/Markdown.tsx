@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useState, type ReactNode } from "react";
+import { isValidElement, lazy, memo, Suspense, useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -7,8 +7,9 @@ import "katex/dist/katex.min.css";
 import { readVaultBinary } from "@/lib/vaultNative";
 
 const VaultPdf = lazy(() => import("./VaultPdf"));
+const Diagram = lazy(() => import("./Diagram"));
 const VAULT = "vault-embed:";
-const EMBED = /!\[\[([^\]|#]+\.(png|jpe?g|webp|gif|pdf))(?:\|([^\]]*))?\]\]/gi;
+const EMBED = /!\[\[([^\]|#]+\.(?:png|jpe?g|webp|gif|pdf))(#page=\d+)?(?:\|([^\]]*))?\]\]/gi;
 const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 
 interface MdNode { type: string; value?: string; url?: string; alt?: string; children?: MdNode[] }
@@ -18,7 +19,7 @@ function splitEmbeds(text: string): MdNode[] {
   let at = 0;
   for (const m of text.matchAll(EMBED)) {
     if (m.index! > at) out.push({ type: "text", value: text.slice(at, m.index) });
-    out.push({ type: "image", url: VAULT + encodeURIComponent(m[1]!.trim()), alt: m[3]?.trim() || m[1]!.trim() });
+    out.push({ type: "image", url: VAULT + encodeURIComponent(m[1]!.trim() + (m[2] ?? "")), alt: m[3]?.trim() || m[1]!.trim() });
     at = m.index! + m[0].length;
   }
   if (at < text.length) out.push({ type: "text", value: text.slice(at) });
@@ -68,15 +69,22 @@ const REMARK_PLUGINS =[remarkGfm, remarkMath, remarkVaultEmbeds];
 const REHYPE_PLUGINS = [rehypeKatex];
 const urlTransform = (url: string) => (url.startsWith(VAULT) ? url : defaultUrlTransform(url));
 const COMPONENTS: Components = {
-  pre: ({ node: _node, className, ...props }) => (
-    <pre className={["font-mono", className].filter(Boolean).join(" ")} {...props} />
-  ),
+  pre: ({ node: _node, className, ...props }) => {
+    const plain = <pre className={["font-mono", className].filter(Boolean).join(" ")} {...props} />;
+    const code = isValidElement<{ className?: string; children?: ReactNode }>(props.children) ? props.children.props : null;
+    if (!/\blanguage-mermaid\b/.test(code?.className ?? "")) return plain;
+    return (
+      <Suspense fallback={plain}>
+        <Diagram code={String(code!.children)} />
+      </Suspense>
+    );
+  },
   img: ({ node: _node, src, alt, ...props }) => {
     if (typeof src !== "string" || !src.startsWith(VAULT)) return <img src={src} alt={alt} {...props} />;
-    const path = decodeURIComponent(src.slice(VAULT.length));
+    const [path = "", page] = decodeURIComponent(src.slice(VAULT.length)).split("#page=");
     return /\.pdf$/i.test(path) ? (
       <Suspense fallback={null}>
-        <VaultPdf path={path} />
+        <VaultPdf path={path} page={page ? Number(page) : undefined} label={alt} />
       </Suspense>
     ) : (
       <VaultImage path={path} alt={alt} />
