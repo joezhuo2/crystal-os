@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.18] - 2026-12-16 - Ask about highlighted AI text and drag AI marks in The Observatory, and loading placeholders in The Ledger.
+
+### Added
+
+- **Ask about part of an AI answer.** In any Observatory chat, highlight some of the answer and start typing. The highlighted text is quoted above the question box and sent with your question. ([#232](https://github.com/joezhuo2/crystal-os/issues/232))
+- **Move and resize AI marks.** Drag a mark on the PDF to move it, or drag its edge or corner to resize it. With a mark focused, the arrow keys move it and Shift with an arrow key resizes it. ([#232](https://github.com/joezhuo2/crystal-os/issues/232))
+- **Show in File Explorer** in the PDF reader's toolbar opens the folder with the open PDF selected. ([#232](https://github.com/joezhuo2/crystal-os/issues/232))
+
+### Fixed
+
+- **Dark empty cards while scrolling The Ledger.** The loading screen now has placeholder cards for the whole page, and cards further down show loading lines until you scroll near them. ([#231](https://github.com/joezhuo2/crystal-os/issues/231))
+
 ## [v0.21.17] - 2026-12-16 - The Observatory keeps your place, shows your last chat, and draws AI marks you can see.
 
 ### Added

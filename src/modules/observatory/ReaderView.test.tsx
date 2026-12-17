@@ -9,8 +9,11 @@ const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: TooltipProvider
 const R = "Observatory/MATH117/resources/textbooks/calc";
 const book = `---\ntype: textbook\nsource: "[[${R}/book.pdf]]"\ntitle: Calculus\nchapters:\n  - {number: '1', title: Limits, start: 1, end: 1}\n  - {number: '2', title: Derivatives, start: 2, end: 2}\nneeds_ocr: [2]\n---\n`;
 
+const revealVaultPath = vi.fn(async (_path: string) => {});
+let desktop = false;
+vi.mock("@/lib/platform", async (orig) => ({ ...(await orig<object>()), isDesktop: () => desktop }));
 vi.mock("@/hooks/useVault", () => ({ fetchRawNote: vi.fn(async (path: string) => ({ path, content: book, mtime: 1 })) }));
-vi.mock("@/lib/vaultNative", async (orig) => ({ ...(await orig<object>()), readVaultBinary: vi.fn(async () => new ArrayBuffer(4)) }));
+vi.mock("@/lib/vaultNative", async (orig) => ({ ...(await orig<object>()), readVaultBinary: vi.fn(async () => new ArrayBuffer(4)), revealVaultPath: (path: string) => revealVaultPath(path) }));
 vi.mock("./resources/pdf", () => ({
   openPdf: vi.fn(async () => ({ numPages: 2, loadingTask: { destroy: vi.fn(async () => {}) } })),
   renderPage: vi.fn(async () => document.createElement("canvas")),
@@ -167,6 +170,52 @@ describe("ReaderView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete mark: Check this limit" }));
     expect(screen.queryByRole("button", { name: "Check this limit" })).toBeNull();
     expect(loadMarks(resource.pdf).map((x) => x.id)).toEqual(["m2"]);
+  });
+
+  it("moves and resizes an AI mark by dragging it instead of starting a capture", async () => {
+    localStorage.clear();
+    saveMarks(resource.pdf, [{ id: "m1", page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1, note: "Check this limit", shape: "box" }]);
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReaderView resource={resource} code="MATH117" topics={[]} onBack={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll("[data-canvas] canvas")).toHaveLength(2));
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [left, top, width, height] = this.tagName === "BUTTON" ? [100, 200, 300, 100] : [0, 0, 1000, 1000];
+      return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) };
+    });
+    const mark = screen.getByRole("button", { name: "Check this limit" });
+    const drag = (from: [number, number], to: [number, number]) => {
+      fireEvent.mouseDown(mark, { button: 0, clientX: from[0], clientY: from[1] });
+      fireEvent.mouseMove(window, { clientX: to[0], clientY: to[1] });
+      expect(container.querySelector(".border-sky-500")).toBeNull();
+      fireEvent.mouseUp(window);
+    };
+    const saved = () => loadMarks(resource.pdf)[0]!;
+    drag([250, 250], [350, 300]);
+    expect(saved().x).toBeCloseTo(0.2);
+    expect(saved().y).toBeCloseTo(0.25);
+    expect(saved().w).toBeCloseTo(0.3);
+    drag([399, 250], [499, 250]);
+    expect(saved().x).toBeCloseTo(0.2);
+    expect(saved().w).toBeCloseTo(0.4);
+    fireEvent.keyDown(mark, { key: "ArrowRight" });
+    expect(saved().x).toBeCloseTo(0.205);
+    expect(screen.queryByAltText("Captured region")).toBeNull();
+    rect.mockRestore();
+  });
+
+  it("shows the open PDF in File Explorer", async () => {
+    desktop = true;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReaderView resource={resource} code="MATH117" topics={[]} onBack={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show in File Explorer" }));
+    await waitFor(() => expect(revealVaultPath).toHaveBeenCalledWith(resource.pdf));
+    desktop = false;
   });
 
   it("restores a saved chat without asking again, hides the marks block, adds marks and deletes the chat on close", async () => {

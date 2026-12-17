@@ -6,11 +6,11 @@ import { ItemNoteLink } from "@/components/ItemNoteLink";
 import { AlertTriangle, ArrowDown, ArrowUp, Check, FileUp, Mail, NotebookPen, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
+import { LedgerSkeleton, SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { useAppActivity } from "@/lib/appActivity";
 import { ThemedSelect } from "@/components/ui/field-controls";
 import { PillTabs } from "@/components/ui/pill-tabs";
+import { WhenNear } from "@/components/ui/when-near";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
@@ -816,7 +816,7 @@ function Ledger({ data, sync, onNavigate }: { data: TradesData; sync: ReturnType
               </div>
             ) : (
               <m.div key={shownSection} initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}>
-                {panelView}
+                <WhenNear fallback={<SkeletonLines className="p-4" count={8} />}>{panelView}</WhenNear>
               </m.div>
             )}
           </div>
@@ -864,17 +864,7 @@ export default function TradesPage({ onNavigate }: { onNavigate?: (tab: TabId) =
   return (
     <div className="space-y-4">
       {trades.isLoading ? (
-        <>
-          <div className="glass-card p-6">
-            <SkeletonLines count={2} />
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 rounded-xl" />
-            ))}
-          </div>
-          <Skeleton className="h-52 rounded-xl" />
-        </>
+        <LedgerSkeleton />
       ) : trades.isError || !trades.data ? (
         <div role="alert" className="glass-card p-6 flex items-center gap-3 text-sm">
           <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />

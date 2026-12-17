@@ -1,9 +1,10 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { releaseFocus, requestFocus } from "./focus";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { m } from "framer-motion";
-import { ArrowLeft, ChevronDown, Eye, EyeOff, FileText, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, EyeOff, FileText, FolderOpen, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { ThemedSelect } from "@/components/ui/field-controls";
@@ -11,11 +12,13 @@ import { GlassTip } from "@/components/ui/glass-tooltip";
 import { useShortcut } from "@/hooks/useShortcut";
 import { fetchRawNote } from "@/hooks/useVault";
 import { useAppActivity } from "@/lib/appActivity";
-import { parseFrontmatter, readVaultBinary } from "@/lib/vaultNative";
+import { isDesktop } from "@/lib/platform";
+import { parseFrontmatter, readVaultBinary, revealVaultPath } from "@/lib/vaultNative";
 import type { AskScope, AskTurn } from "./aiAsk";
 import { canvasImage, imageUrl, type AiImage } from "./aiImages";
 import { deleteChat, newChatId, pdfChatId, restoreChats, saveChat } from "./chatStore";
-import { anchorPdfMarks, cleanCapture, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark } from "./marks";
+import { errorText } from "./errorText";
+import { anchorPdfMarks, cleanCapture, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark, type Rect } from "./marks";
 import type { Topic } from "./model";
 import { FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
@@ -49,21 +52,61 @@ const SHAPE_CLASS = {
 } as const;
 
 const NO_MARKS: Mark[] = [];
+const NUDGE = 0.005;
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
 
-function MarkView({ mark, onDelete }: { mark: Mark; onDelete: (id: string) => void }) {
+function MarkView({ mark, onDelete, onMove }: { mark: Mark; onDelete: (id: string) => void; onMove: (id: string, to: Rect) => void }) {
   const pin = mark.shape === "pin";
+  const [drag, setDrag] = useState<Rect | null>(null);
+  const at = drag ?? mark;
+  const edges = (e: ReactMouseEvent<HTMLElement>) => (pin ? {} : edgesAt(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
+  const startDrag = (e: ReactMouseEvent<HTMLElement>) => {
+    const page = e.currentTarget.closest("[data-mark]")?.parentElement?.getBoundingClientRect();
+    e.stopPropagation();
+    if (e.button !== 0 || !page?.width || !page.height) return;
+    e.preventDefault();
+    e.currentTarget.focus({ preventScroll: true });
+    const grabbed = edges(e);
+    const from = { x: mark.x, y: mark.y, w: mark.w, h: mark.h };
+    const { clientX, clientY } = e;
+    let to: Rect | null = null;
+    const move = (ev: MouseEvent) => {
+      to = dragRect(from, grabbed, (ev.clientX - clientX) / page.width, (ev.clientY - clientY) / page.height);
+      setDrag(to);
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      setDrag(null);
+      if (to) onMove(mark.id, to);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
+  const nudge = (e: ReactKeyboardEvent) => {
+    const by = ARROWS[e.key];
+    if (!by || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onMove(mark.id, dragRect(mark, e.shiftKey && !pin ? { r: by[0] !== 0, b: by[1] !== 0 } : {}, ...by));
+  };
   const pct = (v: number) => `${+(v * 100).toFixed(3)}%`;
   return (
     <div
       data-mark={mark.shape}
       className="group absolute"
-      style={{ left: pct(mark.x), top: pct(mark.y), ...(pin ? {} : { width: pct(mark.w), height: pct(mark.h) }) }}
+      style={{ left: pct(at.x), top: pct(at.y), ...(pin ? {} : { width: pct(at.w), height: pct(at.h) }) }}
     >
       <GlassTip label={mark.note}>
         <button
           type="button"
           aria-label={mark.note}
-          className={`pointer-events-auto absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pin ? "" : "inset-0"} ${SHAPE_CLASS[mark.shape]}`}
+          onMouseDown={startDrag}
+          onMouseMove={(e) => {
+            if (!drag) e.currentTarget.style.cursor = edgeCursor(edges(e));
+          }}
+          onKeyDown={nudge}
+          className={`pointer-events-auto absolute cursor-move focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pin ? "" : "inset-0"} ${SHAPE_CLASS[mark.shape]}`}
         />
       </GlassTip>
       <button
@@ -79,7 +122,7 @@ function MarkView({ mark, onDelete }: { mark: Mark; onDelete: (id: string) => vo
   );
 }
 
-const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio, marks, onDeleteMark }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; ratio: number; onRatio: (r: number) => void; marks: Mark[]; onDeleteMark: (id: string) => void }) {
+const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio, marks, onDeleteMark, onMoveMark }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; ratio: number; onRatio: (r: number) => void; marks: Mark[]; onDeleteMark: (id: string) => void; onMoveMark: (id: string, to: Rect) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(NO_OBSERVER);
   const [own, setOwn] = useState<number | null>(null);
@@ -133,7 +176,7 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
         {marks.length > 0 && (
           <div className="pointer-events-none absolute inset-0">
             {marks.map((mark) => (
-              <MarkView key={mark.id} mark={mark} onDelete={onDeleteMark} />
+              <MarkView key={mark.id} mark={mark} onDelete={onDeleteMark} onMove={onMoveMark} />
             ))}
           </div>
         )}
@@ -363,6 +406,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
   useEffect(() => saveMarks(resource.pdf, marks), [resource.pdf, marks]);
   const addMarks = (fresh: Mark[]) => fresh.length && setMarks((old) => mergeMarks(old, fresh));
   const deleteMark = useCallback((id: string) => setMarks((old) => old.filter((x) => x.id !== id)), []);
+  const moveMark = useCallback((id: string, to: Rect) => setMarks((old) => old.map((x) => (x.id === id ? { ...x, x: to.x, y: to.y, w: to.w, h: to.h } : x))), []);
   const marksByPage = useMemo(() => {
     const by = new Map<number, Mark[]>();
     for (const x of marks) by.set(x.page, [...(by.get(x.page) ?? []), x]);
@@ -481,6 +525,17 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
         </Button>
         <h3 className="font-medium truncate">{resource.title || resource.name}</h3>
         <FindQuestionsButton jobs={[{ resource, code, topics }]} label={`Find questions in ${resource.name} with AI`} />
+        {isDesktop() && (
+          <IconAction
+            icon={FolderOpen}
+            label="Show in File Explorer"
+            hint="Opens its folder with the file selected"
+            action={async () => {
+              await revealVaultPath(resource.pdf).catch((err: unknown) => toast.error("Could not open the folder", { description: errorText(err) }));
+              return false;
+            }}
+          />
+        )}
         <IconAction
           icon={full ? Minimize2 : Maximize2}
           label={full ? "Exit full screen" : "Full screen"}
@@ -538,7 +593,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
           <div className="mx-auto space-y-4" style={{ width: `${zoom * 100}%` }}>
             {error && <p className="text-sm text-destructive">Could not open the PDF: {error}</p>}
             {!doc && !error && <SkeletonLines count={6} />}
-            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} />)}
+            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} onMoveMark={moveMark} />)}
           </div>
           {doc && <div aria-hidden="true" className="h-[50vh]" />}
           {box && <div className="pointer-events-none absolute rounded-sm border-2 border-sky-500 bg-sky-500/15" style={boxStyle(box)} />}

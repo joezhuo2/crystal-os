@@ -130,3 +130,28 @@ export function VaultContentSkeleton() {
     </SkeletonRegion>
   );
 }
+
+export function LedgerSkeleton() {
+  return (
+    <SkeletonRegion label="Loading your trades" className="space-y-4">
+      <div className="glass-card p-6">
+        <SkeletonLines count={2} />
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="glass-card p-3">
+            <SkeletonLines count={2} widths={["w-1/2", "w-3/4"]} />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="glass-card h-60 p-5 space-y-4">
+            <SkeletonLabel />
+            <SkeletonLines count={6} />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}

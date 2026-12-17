@@ -410,9 +410,10 @@ Study courses stored as Obsidian vault markdown: one folder per course with a `_
 - Review questions with FSRS spaced repetition in short, priority-ordered observations, and track grades with a calculator per course.
 - Drop PDFs to file them automatically (PowerPoint, Word and HTML files are saved as PDFs first: slides and documents need PowerPoint, Word or LibreOffice, web pages use Edge or Chrome), then **Process all** to pull questions from textbooks, question sheets and slides (with on-device OCR) into Review.
 - With an AI provider set, optional **Ask** chats answer questions from every course, one course or the open PDF, sending only the few pages the AI picks and linking each answer to its pages.
-- Search file names, titles and optionally PDF text across every course or within one, open a course folder in File Explorer, and show any file in its folder.
+- Search file names, titles and optionally PDF text across every course or within one, open a course folder in File Explorer, and show any file in its folder, from the list or from the open PDF.
 - **Reader chats are kept.** Your last AI chats reopen with their PDF, 5 across every course by default (**Settings → The Observatory → Saved AI chats**). The chat you used last is shown first, and an answer you left midway is kept as far as it got. Closing a chat deletes it.
-- **AI marks.** In a reader chat the AI can point at things on the page with highlights, boxes, circles, underlines and pins. Hover one for its note, delete it, or hide them all from the toolbar.
+- **AI marks.** In a reader chat the AI can point at things on the page with highlights, boxes, circles, underlines and pins. Hover one for its note, drag it to move it, drag an edge or corner to resize it, delete it, or hide them all from the toolbar.
+- **Ask about part of an answer.** Highlight some of an AI answer and start typing to ask about just that text.
 - **Question pool.** Edit, accept or reject each question, or use **Accept all**, **Accept selected**, **Reject selected** and **Reject all** (with Undo). Questions an AI wrote keep their "AI, unverified" mark after you accept them.
 - **Back** (Backspace) returns to the place you left in the list, and **Forward** (right arrow) reopens what you went back from. Leaving The Observatory for another page and coming back reopens the same course, tab or PDF at the same scroll position, until the app closes.
 - The reader opens and closes full screen with a short animation.
