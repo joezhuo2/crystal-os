@@ -213,10 +213,10 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
-| Page, tabs, stats | Layout, icon-only Sync and Import CSV (`src/components/ui/icon-button.tsx`), tabs from `src/components/ui/pill-tabs.tsx` | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
+| Page, tabs, stats | Layout, icon-only Sync and Import CSV (`src/components/ui/icon-button.tsx`), tabs from `src/components/ui/pill-tabs.tsx`; loading screen `LedgerSkeleton` in `src/components/ui/dashboard-skeletons.tsx` | `src/modules/trades/TradesPage.tsx` | `TradesPage`, `Ledger`, `StatsStrip`, `PillTabs` |
 | Tables | Closed, open, orders, tags, FX | `src/modules/trades/TradesPage.tsx` | `ClosedTable`, `OpenTable`, `OrdersTable`, `TagsTable`, `FxTable` |
 | Not taken tab | Paper trades skipped or passed on, "Not taken" badge, add/edit/delete | `src/modules/trades/MissedTrades.tsx` | `MissedTrades`, `MissedTradeDialog`, `NotTakenBadge` |
-| Stat tiles and cards | Between the StatsStrip and the section tabs: unit dropdown and 8 tiles above the charts, equal-height (h-60) scrollable cards below the calendar. R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
+| Stat tiles and cards | Between the StatsStrip and the section tabs: unit dropdown and 8 tiles above the charts, equal-height (h-60) scrollable cards below the calendar, filled when scrolled near (`src/components/ui/when-near.tsx`). R, expectancy, drawdown, rules split, missed trades, adherence, after-loss, breakdowns, fees/FX, open exposure by sector, benchmark | `src/modules/trades/LedgerStats.tsx` | `LedgerStats`, `Benchmark`, `SectorInput` |
 | Dividends, ACB | Tax sections | `src/modules/trades/LedgerSections.tsx` | `DividendsTable`, `AcbSection` |
 | Charts | Performance charts | `src/modules/trades/TradesCharts.tsx` | exports in file |
 | Search | Ledger search | `src/modules/trades/LedgerSearch.tsx` | file |
@@ -277,8 +277,8 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Topic panel | Topic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
 | Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
-| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, delete button, toolbar Hide/Show AI marks); half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
-| AI chat | Ask panel; reader chats saved per PDF and restored on reopen | `src/modules/observatory/AiChat.tsx`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
+| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, drag to move, drag an edge to resize, delete button, toolbar Hide/Show AI marks); toolbar Show in File Explorer; half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
+| AI chat | Ask panel; reader chats saved per PDF and restored on reopen; highlighted answer text quoted above the question box | `src/modules/observatory/AiChat.tsx`, `quote.ts`, `AiHistory.tsx`, `AskButton.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |
 | Dialogs | Course/outline merge | `src/modules/observatory/CourseDialog.tsx`, `OutlineMergeDialog.tsx` | file names |
 | Palette commands | Observatory entries in search | `src/modules/observatory/ObservatoryCommands.tsx` | file |
