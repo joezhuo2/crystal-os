@@ -45,6 +45,16 @@ export interface AskAiInput {
   system?: string;
   messages: AiMessage[];
   maxTokens?: number;
+  effort?: AiEffort;
+}
+
+export const AI_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type AiEffort = (typeof AI_EFFORTS)[number];
+export interface AiUsage { input: number; output: number }
+
+export function contextWindow(model: string): number | null {
+  if (/^claude-haiku-4-5/.test(model)) return 200_000;
+  return /^claude-(fable|mythos)-5|^claude-[a-z]+-(5|4-[6-9])/.test(model) ? 1_000_000 : null;
 }
 
 const request = <T,>(url: string, init?: RequestInit) => apiRequest<T>(url, init, "AI API error");
@@ -69,12 +79,13 @@ export function useSaveAiConfig() {
   });
 }
 
+export const askAiWithUsage = (input: AskAiInput) => post<{ text: string; usage?: AiUsage }>("/api/ai/chat", input);
+
 export async function askAi(input: AskAiInput): Promise<string> {
-  const { text } = await post<{ text: string }>("/api/ai/chat", input);
-  return text;
+  return (await askAiWithUsage(input)).text;
 }
 
-export type AiStreamEvent = { type: "thinking" | "text"; text: string } | { type: "done"; truncated: boolean };
+export type AiStreamEvent = { type: "thinking" | "text"; text: string } | ({ type: "usage" } & AiUsage) | { type: "done"; truncated: boolean };
 
 export async function streamAi(input: AskAiInput, onEvent: (e: AiStreamEvent) => void, signal?: AbortSignal): Promise<void> {
   const res = await apiResponse(

@@ -68,6 +68,23 @@ describe("chat", () => {
     expect(JSON.parse(init.body).model).toBe("auto/coding");
   });
 
+  it("sends the effort in the shape each provider and model accepts", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => json({ content: [], choices: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const ai = createAiConfig({ ANTHROPIC_API_KEY: "k", NVIDIA_API_KEY: "k" });
+    const messages = [{ role: "user" as const, content: "hi" }];
+    const sent = async (provider: "claude" | "nim", model: string, effort: "low" | "xhigh") => {
+      await chat(ai, { provider, model, effort, messages });
+      const { output_config, reasoning_effort } = JSON.parse(fetchMock.mock.lastCall![1].body);
+      return output_config?.effort ?? reasoning_effort;
+    };
+    expect(await sent("claude", "claude-opus-5-5", "xhigh")).toBe("xhigh");
+    expect(await sent("claude", "claude-sonnet-4-6", "xhigh")).toBe("high");
+    expect(await sent("claude", "claude-haiku-4-5", "low")).toBeUndefined();
+    expect(await sent("nim", "x/y", "xhigh")).toBe("high");
+    expect(await sent("nim", "x/y", "low")).toBe("low");
+  });
+
   it("refuses an unconfigured provider with a 400 and makes no call", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -136,6 +153,24 @@ describe("chatStream", () => {
     ]);
   });
 
+  it("reports the tokens used before it is done", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      sse(
+        'data: {"type":"message_start","message":{"usage":{"input_tokens":10,"cache_read_input_tokens":90,"output_tokens":1}}}\n\n',
+        'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":25}}\n\n',
+      ),
+    ).mockResolvedValueOnce(sse('data: {"choices":[{"delta":{"content":"Yo"},"finish_reason":"stop"}]}\n', 'data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":3}}\ndata: [DONE]\n'));
+    vi.stubGlobal("fetch", fetchMock);
+    const ai = createAiConfig({ ANTHROPIC_API_KEY: "k", NVIDIA_API_KEY: "k" });
+    expect(await collect((emit) => chatStream(ai, { provider: "claude", messages: [{ role: "user", content: "hi" }] }, emit))).toEqual([
+      { type: "text", text: "Hi" }, { type: "usage", input: 100, output: 25 }, { type: "done", truncated: false },
+    ]);
+    expect(await collect((emit) => chatStream(ai, { provider: "nim", messages: [{ role: "user", content: "hi" }] }, emit))).toEqual([
+      { type: "text", text: "Yo" }, { type: "usage", input: 7, output: 3 }, { type: "done", truncated: false },
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toMatchObject({ stream: true, stream_options: { include_usage: true } });
+  });
+
   it("throws on an error event in the stream", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse('event: error\ndata: {"type":"error","error":{"message":"Overloaded"}}\n\n')));
     await expect(collect((emit) => chatStream(createAiConfig({ ANTHROPIC_API_KEY: "k" }), { provider: "claude", messages: [{ role: "user", content: "hi" }] }, emit))).rejects.toThrow(
@@ -150,6 +185,7 @@ describe("parseChatInput", () => {
     [{ provider: "claude", messages: [] }],
     [{ provider: "claude", messages: [{ role: "system", content: "hi" }] }],
     [{ provider: "claude", messages: [{ role: "user", content: [{ type: "image", mediaType: "image/gif", data: "AA==" }] }] }],
+    [{ provider: "claude", effort: "extreme", messages: [{ role: "user", content: "hi" }] }],
     [{ provider: "claude", model: "bad model", messages: [{ role: "user", content: "hi" }] }],
   ])("rejects %j", (body) => {
     expect(() => parseChatInput(body)).toThrow();
