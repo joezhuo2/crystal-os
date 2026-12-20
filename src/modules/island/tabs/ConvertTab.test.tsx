@@ -119,6 +119,10 @@ describe("ConvertTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "From Explorer selection" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Nothing selected in Explorer");
+
+    api.browse.mockResolvedValue(null);
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("lists one tile per choice of the chosen kind", async () => {

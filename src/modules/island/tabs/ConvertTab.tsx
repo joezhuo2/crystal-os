@@ -36,8 +36,7 @@ import { ConvertPanel, converterFiles, useConverter, useConverterFiles } from ".
 import type { Choice, ConverterState, Inspection, Kind, ToolStatus } from "../converter/types";
 import { fileName, useFileDrop } from "../fileDrop";
 
-type Notice = { ok: boolean; text: string };
-type Say = (notice: Notice | null) => void;
+type Say = (notice: string | null) => void;
 
 const ICON_BUTTON = "h-7 w-7 rounded-full border-0 bg-white/10 text-white hover:bg-white/20 hover:text-white [&>svg]:size-3.5";
 const ROTATIONS = [90, 180, 270];
@@ -71,8 +70,8 @@ function useNow(ticking: boolean) {
 function SourceButtons({ say }: { say: Say }) {
   const load = (get: () => Promise<string[] | null>, empty?: string) =>
     get().then(
-      (paths) => (paths?.length ? converterFiles.add(paths) : empty && say({ ok: false, text: empty })),
-      (err) => say({ ok: false, text: errorText(err) }),
+      (paths) => (paths?.length ? converterFiles.add(paths) : empty && say(empty)),
+      (err) => say(errorText(err)),
     );
   return (
     <div className="flex items-center gap-1">
@@ -99,7 +98,7 @@ function ToolNotice({ tool, onInstalled, say }: { tool: ToolStatus; onInstalled:
   const [busy, setBusy] = useState(ffmpegInstall !== null);
   const follow = (job: Promise<void>) => {
     setBusy(true);
-    job.then(onInstalled, (err) => say({ ok: false, text: errorText(err) })).finally(() => setBusy(false));
+    job.then(onInstalled, (err) => say(errorText(err))).finally(() => setBusy(false));
   };
   useEffect(() => {
     if (ffmpegInstall) follow(ffmpegInstall);
@@ -132,7 +131,7 @@ function ToolNotice({ tool, onInstalled, say }: { tool: ToolStatus; onInstalled:
 function JobPanel({ state, say }: { state: ConverterState; say: Say }) {
   const running = state.phase === "running" && state.job !== null;
   const now = useNow(running);
-  const act = (job: Promise<unknown>) => void job.catch((err) => say({ ok: false, text: errorText(err) }));
+  const act = (job: Promise<unknown>) => void job.catch((err) => say(errorText(err)));
 
   if (running) {
     const job = state.job!;
@@ -213,7 +212,7 @@ function DropBox({ slim, state, say }: { slim: boolean; state: "idle" | "draggin
 
 function Recent({ state, say }: { state: ConverterState; say: Say }) {
   if (!state.recent.length && !state.can_undo) return null;
-  const act = (job: Promise<unknown>) => void job.catch((err) => say({ ok: false, text: errorText(err) }));
+  const act = (job: Promise<unknown>) => void job.catch((err) => say(errorText(err)));
   return (
     <section aria-label="Recent" className="min-h-0 space-y-1">
       <div className="flex items-center justify-between text-[11px] text-white/60">
@@ -326,7 +325,7 @@ function Picker({ inspection, say }: { inspection: Inspection; say: Say }) {
         converterFiles.clear();
         close();
       },
-      (err) => say({ ok: false, text: errorText(err) }),
+      (err) => say(errorText(err)),
     );
   };
 
@@ -465,8 +464,11 @@ export function ConvertTab() {
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [tools, setTools] = useState<ToolStatus[]>([]);
   const [refresh, setRefresh] = useState(0);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const drop = useFileDrop<HTMLDivElement>(converterFiles.add);
+  const [notice, setNotice] = useState<string | null>(null);
+  const drop = useFileDrop<HTMLDivElement>((dropped) => {
+    setNotice(null);
+    converterFiles.add(dropped);
+  });
 
   useEffect(() => {
     converterApi.tools().then(setTools, () => undefined);
@@ -480,11 +482,11 @@ export function ConvertTab() {
       (next) => {
         if (!alive) return;
         if (next.category === null) {
-          setNotice({ ok: false, text: "Nothing here can be converted" });
+          setNotice("Nothing here can be converted");
           converterFiles.clear();
         } else setInspection(next);
       },
-      (err) => alive && setNotice({ ok: false, text: errorText(err) }),
+      (err) => alive && setNotice(errorText(err)),
     );
     return () => {
       alive = false;
@@ -495,7 +497,7 @@ export function ConvertTab() {
   const picking = paths.length > 0;
 
   return (
-    <div ref={drop.ref} className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
+    <div ref={drop.ref} onClickCapture={() => setNotice(null)} className="flex h-full min-w-0 flex-col gap-2 p-1 text-xs text-white">
       {ffmpeg && !ffmpeg.found && <ToolNotice tool={ffmpeg} onInstalled={() => setRefresh((n) => n + 1)} say={setNotice} />}
       {state.phase !== "idle" && <JobPanel state={state} say={setNotice} />}
       {picking ? (
@@ -510,8 +512,8 @@ export function ConvertTab() {
       {picking && drop.state !== "idle" && <DropBox slim state={drop.state} say={setNotice} />}
       {!picking && state.phase === "idle" && <Recent state={state} say={setNotice} />}
       {notice && (
-        <p key={notice.text} role={notice.ok ? "status" : "alert"} className={cn("island-enter break-words text-[11px]", notice.ok ? "text-emerald-400" : "text-red-300")}>
-          {notice.text}
+        <p key={notice} role="alert" className="island-enter break-words text-[11px] text-red-300">
+          {notice}
         </p>
       )}
     </div>
