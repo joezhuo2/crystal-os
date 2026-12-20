@@ -96,12 +96,17 @@ pub(crate) fn pick(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Option<Category>, usiz
   (kept, category, skipped)
 }
 
-fn needs(preset: &Preset, category: Category, ext: &str) -> Option<String> {
+fn needs(preset: &Preset, category: Category, ext: &str, ffmpeg: bool) -> Option<String> {
   let format = if preset.format.is_empty() {
     ext
   } else {
     preset.format.as_str()
   };
+  let native = matches!(format, "zip" | "nobg")
+    || (category == Category::Image && preset.strip_gps && !preset.favicon && !preset.lossless);
+  if !ffmpeg && !native && matches!(category, Category::Image | Category::Video | Category::Audio) {
+    return Some("Needs ffmpeg".into());
+  }
   let tool = match (category, format) {
     (_, "nobg") => Tool::Rembg,
     (Category::Document, "pdf") if ext == "pdf" => Tool::Ghostscript,
@@ -121,12 +126,13 @@ fn inspect(app: &AppHandle, paths: Vec<String>) -> Inspection {
   let mut choices = Vec::new();
   if let Some(category) = category {
     let office = convert::soffice().is_some();
+    let ffmpeg = convert::find_ffmpeg().is_some();
     for (kind, label) in [(WheelKind::Convert, "convert"), (WheelKind::Modify, "modify")] {
       for preset in formats::slices(kind, category, &ext, office, &[], files.len()) {
         choices.push(Choice {
           id: format!("{label}:{}", queue::target(&preset)),
           kind,
-          needs: needs(&preset, category, &ext),
+          needs: needs(&preset, category, &ext, ffmpeg),
           preset,
           custom: false,
         });
@@ -137,7 +143,7 @@ fn inspect(app: &AppHandle, paths: Vec<String>) -> Inspection {
         choices.push(Choice {
           id: format!("preset:{i}"),
           kind: preset.wheel,
-          needs: needs(&preset, category, &ext),
+          needs: needs(&preset, category, &ext, ffmpeg),
           preset,
           custom: true,
         });
