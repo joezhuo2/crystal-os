@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-os"
-version = "0.21.20"
+version = "0.21.21"
 dependencies = [
  "base64 0.22.1",
  "log",

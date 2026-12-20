@@ -24,6 +24,7 @@ let pageErrors: string[] = [];
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(`${err.name}: ${err.message}`));
+  await page.route("https://api.weather.gc.ca/**", (route) => route.abort());
 
   await page.goto("/");
   // With Supabase keys in .env.local, the first run offers the one-time import.

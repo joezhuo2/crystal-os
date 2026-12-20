@@ -39,7 +39,7 @@ const TABS: { id: IslandTab; label: string; Icon: LucideIcon; Panel: () => React
   { id: "convert", label: "Convert", Icon: ArrowLeftRight, Panel: ConvertTab },
 ];
 
-const loadMotionFeatures = () => import("@/lib/motionFeatures").then((mod) => mod.default);
+const loadMotionFeatures = () => import("@/lib/motionFeaturesLite").then((mod) => mod.default);
 
 function typingInField(): boolean {
   const el = document.activeElement;

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.21] - 2026-12-20 - The island shows again in the installed app.
+
+### Fixed
+
+- **The island showed "404 Page not found" in v0.21.20.** In the installed app the island window loaded the main app instead of the pill. It draws the pill again.
+
 ## [v0.21.20] - 2026-12-20 - Crystal Converter moves into the island: a Convert tab, with progress in the pill.
 
 ### Added
