@@ -262,13 +262,17 @@ fn tool_statuses() -> Vec<ToolStatus> {
   list
 }
 
-fn with_ole(read: fn() -> Vec<PathBuf>) -> Vec<String> {
+pub(crate) fn with_ole(read: fn() -> Vec<PathBuf>) -> Vec<PathBuf> {
   use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
   let ready = unsafe { OleInitialize(None) }.is_ok();
   let paths = read();
   if ready {
     unsafe { OleUninitialize() };
   }
+  paths
+}
+
+fn texts(paths: Vec<PathBuf>) -> Vec<String> {
   paths.iter().map(|p| text(p)).collect()
 }
 
@@ -411,12 +415,12 @@ pub async fn converter_install_tool(id: String) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn converter_import_selection() -> Result<Vec<String>, String> {
-  blocking(|| Ok(with_ole(import::explorer_selection))).await
+  blocking(|| Ok(texts(with_ole(import::explorer_selection)))).await
 }
 
 #[tauri::command]
 pub async fn converter_import_clipboard() -> Result<Vec<String>, String> {
-  blocking(|| Ok(with_ole(import::clipboard))).await
+  blocking(|| Ok(texts(with_ole(import::clipboard)))).await
 }
 
 #[tauri::command]
@@ -424,6 +428,10 @@ pub async fn converter_set_active(app: AppHandle, active: bool) -> Result<(), St
   super::set_active(active);
   if active {
     entry::apply(&load_config(&app));
+    let held = entry::take_held();
+    if !held.is_empty() {
+      super::deliver_files(&app, held);
+    }
   } else {
     entry::remove();
   }

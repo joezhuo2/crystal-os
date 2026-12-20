@@ -35,7 +35,17 @@ pub fn run() {
     // Must be registered first. Opening the app while it already runs (for
     // example hidden in the tray after login) shows the existing window
     // instead of starting a second process that cannot claim the hotkey.
-    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+      #[cfg(windows)]
+      {
+        let paths = converter::entry::paths_from_args(&args);
+        if !paths.is_empty() && converter::is_active() {
+          converter::deliver_files(app, paths);
+          return;
+        }
+      }
+      #[cfg(not(windows))]
+      let _ = args;
       window::show(app);
     }))
     .plugin(
@@ -203,6 +213,8 @@ pub fn run() {
       portal::allow_main_geolocation(_app.handle());
       island::window::init(_app.handle());
       converter::init(_app.handle());
+      #[cfg(windows)]
+      converter::entry::hold(converter::entry::paths_from_args(&std::env::args().collect::<Vec<_>>()));
 
       // The window starts hidden (tauri.conf.json). The login entry keeps it
       // in the tray; any other launch shows it.

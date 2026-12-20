@@ -10,7 +10,7 @@ use windows::{
     },
 };
 
-const MENU_KEY: &str = r"Software\Classes\*\shell\CrystalConverter";
+const MENU_KEY: &str = r"Software\Classes\*\shell\CrystalOS.Convert";
 
 fn reg_set(key: &str, name: Option<&str>, value: &str) {
     let data: Vec<u16> = value.encode_utf16().chain(Some(0)).collect();
@@ -28,20 +28,23 @@ fn reg_set(key: &str, name: Option<&str>, value: &str) {
 }
 
 pub fn apply(config: &Config) {
+    if !config.context_menu {
+        remove_menu();
+        return;
+    }
     let exe = env::current_exe().unwrap_or_default();
-    let quoted = format!("\"{}\"", exe.display());
+    reg_set(MENU_KEY, None, "Convert with Crystal OS");
+    reg_set(MENU_KEY, Some("Icon"), &exe.display().to_string());
+    reg_set(
+        &format!(r"{MENU_KEY}\command"),
+        None,
+        &format!("\"{}\" {} \"%1\"", exe.display(), super::entry::CONVERT_ARG),
+    );
+}
+
+pub fn remove_menu() {
     unsafe {
-        if config.context_menu {
-            reg_set(MENU_KEY, None, "Convert with Crystal Converter");
-            reg_set(MENU_KEY, Some("Icon"), &exe.display().to_string());
-            reg_set(
-                &format!(r"{MENU_KEY}\command"),
-                None,
-                &format!("{quoted} --open \"%1\""),
-            );
-        } else {
-            let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(MENU_KEY));
-        }
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(MENU_KEY));
     }
 }
 

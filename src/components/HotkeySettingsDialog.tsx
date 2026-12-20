@@ -78,7 +78,7 @@ export default function HotkeySettingsDialog({
     setError(null);
     try {
       await setAccelerator(action, accelerator);
-      toast.success(`${copy.title} set to ${formatAccelerator(accelerator)}`);
+      toast.success(accelerator ? `${copy.title} set to ${formatAccelerator(accelerator)}` : `${copy.title} cleared`);
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -121,7 +121,7 @@ export default function HotkeySettingsDialog({
           </div>
 
           <p className={cn("text-xs min-h-4", error ? "text-red-400" : "text-muted-foreground")}>
-            {error ?? hint ?? `Current: ${formatAccelerator(current)}${failed ? " (not registered)" : ""}`}
+            {error ?? hint ?? `Current: ${current ? formatAccelerator(current) : "not set"}${failed ? " (not registered)" : ""}`}
           </p>
         </div>
 
@@ -131,7 +131,7 @@ export default function HotkeySettingsDialog({
             disabled={saving || (current === defaultAccelerator && !failed)}
             onClick={() => save(defaultAccelerator)}
           >
-            Reset to {formatAccelerator(defaultAccelerator)}
+            {defaultAccelerator ? `Reset to ${formatAccelerator(defaultAccelerator)}` : "Clear"}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>

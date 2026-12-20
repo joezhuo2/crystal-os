@@ -1079,13 +1079,13 @@ export default function SettingsPage() {
 
         <div className="min-w-0 flex-1 space-y-4">
         <Section id="shortcuts" icon={Keyboard} title="Keyboard shortcuts">
-          {(["toggle", "palette", "home", "dnd", "command", "island"] as const).map((action) => {
+          {(["toggle", "palette", "home", "dnd", "command", "island", "convertSelection", "convertClipboard"] as const).map((action) => {
             const status = hotkeys.statuses?.[action];
             if (!status) return null;
             return (
               <Row key={action} title={HOTKEY_COPY[action].title} description={HOTKEY_COPY[action].description}>
                 <Combo error={Boolean(status.error)}>
-                  {status.error ? "not registered" : formatAccelerator(status.accelerator)}
+                  {status.error ? "not registered" : status.accelerator ? formatAccelerator(status.accelerator) : "not set"}
                 </Combo>
                 <Button variant="outline" size="sm" onClick={() => editHotkey(action)}>
                   Change

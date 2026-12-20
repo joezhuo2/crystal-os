@@ -10,7 +10,11 @@ pub mod commands;
 #[cfg(windows)]
 pub mod convert;
 #[cfg(windows)]
+mod dropcatch;
+#[cfg(windows)]
 pub mod entry;
+#[cfg(windows)]
+mod hook;
 #[cfg(windows)]
 pub mod import;
 #[cfg(windows)]
@@ -29,7 +33,7 @@ pub mod tools;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 
 use config::{Config, Preset};
 
@@ -46,6 +50,7 @@ pub fn init(app: &AppHandle) {
       config::set_dir(dir.join("converter"));
     }
     load_config(app);
+    entry::init(app);
     queue::spawn(app.clone());
   }
   #[cfg(not(windows))]
@@ -60,7 +65,7 @@ pub(crate) fn set_active(active: bool) {
   ACTIVE.store(active, Ordering::SeqCst);
 }
 
-pub fn deliver_files(app: &AppHandle, paths: Vec<PathBuf>) {
+pub fn deliver_files<R: Runtime>(app: &AppHandle<R>, paths: Vec<PathBuf>) {
   let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
   let _ = app.emit(FILES_EVENT, serde_json::json!({ "paths": paths }));
   crate::island::window::pin_open(app);
