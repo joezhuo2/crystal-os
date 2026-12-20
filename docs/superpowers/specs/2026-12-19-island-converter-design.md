@@ -1,6 +1,6 @@
 # Island converter: Crystal Converter inside Crystal OS
 
-Date: 2026-12-19. Status: waiting for Joe's approval.
+Date: 2026-12-19. Status: approved by Joe on 2026-12-19, with option B.
 
 ## Intent
 
@@ -83,7 +83,7 @@ Joe handed over the how; approach 1 is Claude's pick.
 collapsed pill              ( o cpu ram  orb  ticker )
 drag a file over it   ->    island opens on Convert tab, drop box highlighted
 drop in the box       ->    file chips + two icon rows: [Convert | Edit] then targets
-pick tiles            ->    options (if any), estimate (see Open question)
+pick tiles            ->    options (if any), estimate, Start button
 Start                 ->    panel closes, pill stays wide:
                             ( (62%)  clip.mp4 -> webm   0:41   +2 )
 finished              ->    ring morphs to a check:
@@ -103,15 +103,15 @@ finished              ->    ring morphs to a check:
 Three states in the same 440x400 panel:
 
 1. **Empty.** A dashed drop box filling the panel ("Drop files here"), a Browse icon button, and small icon buttons for "From Explorer selection" and "From clipboard". If ffmpeg is missing, a notice with an Install button (winget) sits above the box. Uses the existing `useFileDrop` hook; the box lights up while a drag is over it.
-2. **Picking.** File chips (name, type icon, count, remove). A `GlideEffect` two-way toggle: Convert | Edit. Below it a grid of icon tiles, one per target or edit that fits the detected type, plus the user's presets. Each tile has a `GlassTip` with the name and the estimate (`~7.2 MB`, `~960x540`). Tiles that need a missing tool are dimmed, and their tip says what to install. How picking leads to a job is the Open question below; tiles whose choice needs a value (Rotate: 90/180/270) open a small inline row first.
+2. **Picking.** File chips (name, type icon, count, remove). A `GlideEffect` two-way toggle: Convert | Edit. Below it a grid of icon tiles, one per target or edit that fits the detected type, plus the user's presets. Each tile has a `GlassTip` with the name and the estimate (`~7.2 MB`, `~960x540`). Tiles that need a missing tool are dimmed, and their tip says what to install. Picking follows option B below; tiles whose choice needs a value (Rotate: 90/180/270) open a small inline row first.
 3. **Running / done.** File name, target, a `Progress` bar, percent (`AnimatedNumber`), time left, speed, queue count, Cancel. The drop box stays available as a slim strip so another job can be queued. On failure: the short reason, Copy error, Open log.
 
 Format lists scroll inside the panel with the island's themed scrollbar. Loading states use `Skeleton`.
 
-### Open question for Joe: one pick or several
+### Picking: Joe chose B
 
 - **A. One pick, then it runs.** Clicking a tile starts that one conversion or edit at once, like a wheel slice. Combinations (720p + Mute) need a preset.
-- **B. Build the job, then Start (Claude's pick).** Choose a target format and any number of edits, with tiles in the same group exclusive (8 MB or 25 MB, not both); the estimate updates; a Start button runs it as one job. The engine's `Preset` already holds every field at once, so the tab merges the chosen tiles into one preset. A preset tile fills in its own choices.
+- **B. Build the job, then Start (chosen).** Choose a target format and any number of edits, with tiles in the same group exclusive (8 MB or 25 MB, not both); the estimate updates; a Start button runs it as one job. The engine's `Preset` already holds every field at once, so the tab merges the chosen tiles into one preset. A preset tile fills in its own choices.
 
 ### Icons and motion
 
