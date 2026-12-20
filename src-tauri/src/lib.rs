@@ -40,7 +40,9 @@ pub fn run() {
       {
         let paths = converter::entry::paths_from_args(&args);
         if !paths.is_empty() {
+          let apply = converter::entry::serial();
           if converter::is_active() {
+            drop(apply);
             converter::deliver_files(app, paths);
             return;
           }

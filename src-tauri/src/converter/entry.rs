@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use tauri::AppHandle;
 
@@ -10,9 +10,14 @@ pub(crate) const CONVERT_ARG: &str = "--convert";
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static APPLY: Mutex<()> = Mutex::new(());
 
 pub(crate) fn init(app: &AppHandle) {
   let _ = APP.set(app.clone());
+}
+
+pub(crate) fn serial() -> MutexGuard<'static, ()> {
+  APPLY.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) fn app() -> Option<&'static AppHandle> {

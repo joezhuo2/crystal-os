@@ -189,6 +189,7 @@ fn estimate(paths: Vec<String>, preset: Preset) -> Option<String> {
 
 fn store(app: &AppHandle, config: &Config) -> Result<(), String> {
   check_presets(&config.presets)?;
+  let _apply = entry::serial();
   save_config(app, config)?;
   if is_active() {
     entry::apply(config);
@@ -425,15 +426,19 @@ pub async fn converter_import_clipboard() -> Result<Vec<String>, String> {
 
 #[tauri::command]
 pub async fn converter_set_active(app: AppHandle, active: bool) -> Result<(), String> {
-  super::set_active(active);
-  if active {
-    entry::apply(&load_config(&app));
-    let held = entry::take_held();
-    if !held.is_empty() {
-      super::deliver_files(&app, held);
+  let held = {
+    let _apply = entry::serial();
+    super::set_active(active);
+    if active {
+      entry::apply(&load_config(&app));
+      entry::take_held()
+    } else {
+      entry::remove();
+      Vec::new()
     }
-  } else {
-    entry::remove();
+  };
+  if !held.is_empty() {
+    super::deliver_files(&app, held);
   }
   Ok(())
 }
