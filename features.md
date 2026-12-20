@@ -648,7 +648,7 @@ The tab reads the type from the file's first bytes. For a mixed batch it uses th
 | Markdown | Document formats |
 | Archive | ZIP, extract |
 
-**Presets.** The tiles include your own presets for files of their type. Add, edit, reorder, delete and restore them, give each a quick key, run custom ffmpeg arguments, and import or export them as JSON, in **Settings → Converter**.
+**Presets.** The tiles include your own presets for files of their type. Add, edit, reorder, delete (with Undo) and restore them, give each a quick key, run custom ffmpeg arguments, and import or export them as JSON, in **Settings → Converter**.
 
 **Queue.** A job started while another runs waits its turn. The pill shows how many are waiting. Cancel a job any time.
 

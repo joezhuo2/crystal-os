@@ -9,6 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { openExternal } from "@/lib/platform";
+import { undoToast } from "@/lib/undo";
 import { useIslandEnabled } from "../hooks";
 import type { RowComponent } from "../IslandSettingsSection";
 import { useIslandSettings } from "../settings";
@@ -183,6 +184,12 @@ function PresetsBlock({ Row, presets, keysUsable, savePresets, setPresets }: {
   const change = async (next: Preset[]) => {
     const failed = await savePresets(next);
     setStatus(failed ? { ok: false, text: failed } : null);
+    return failed;
+  };
+
+  const remove = async (index: number) => {
+    const failed = await change(presets.filter((_, j) => j !== index));
+    if (!failed) undoToast(`Deleted ${presets[index].name}`, () => void change(presets));
   };
 
   const move = (index: number, by: number) => {
@@ -305,7 +312,7 @@ function PresetsBlock({ Row, presets, keysUsable, savePresets, setPresets }: {
                 <IconButton icon={ArrowUp} label={`Move ${preset.name} up`} variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} />
                 <IconButton icon={ArrowDown} label={`Move ${preset.name} down`} variant="ghost" disabled={i === presets.length - 1} onClick={() => move(i, 1)} />
                 <IconButton icon={Pencil} label={`Edit ${preset.name}`} variant="ghost" onClick={() => setEditing({ index: i, preset })} />
-                <IconButton icon={Trash2} label={`Delete ${preset.name}`} variant="ghost" onClick={() => void change(presets.filter((_, j) => j !== i))} />
+                <IconButton icon={Trash2} label={`Delete ${preset.name}`} variant="ghost" onClick={() => void remove(i)} />
               </li>
             ))}
           </ul>

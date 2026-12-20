@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ConverterConfig, Preset, ToolStatus } from "./types";
 
@@ -14,9 +14,11 @@ const api = vi.hoisted(() => ({
   installTool: vi.fn(),
 }));
 const island = vi.hoisted(() => ({ enabled: vi.fn() }));
+const undoToast = vi.hoisted(() => vi.fn<(title: string, onUndo: () => void) => void>());
 
 vi.mock("./api", () => ({ converterApi: api }));
 vi.mock("../api", () => ({ islandApi: island }));
+vi.mock("@/lib/undo", () => ({ undoToast }));
 
 const { ConverterSettingsSection } = await import("./ConverterSettingsSection");
 
@@ -132,6 +134,16 @@ describe("ConverterSettingsSection presets", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore default presets" }));
     fireEvent.click(screen.getByRole("button", { name: "Replace presets" }));
     await waitFor(() => expect(api.restorePresets).toHaveBeenCalled());
+  });
+
+  it("puts a deleted preset back in its place from the Undo toast", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Discord 10 MB" }));
+    await waitFor(() => expect(undoToast).toHaveBeenCalledWith("Deleted Discord 10 MB", expect.any(Function)));
+    expect(saved().presets.map((p) => p.name)).toEqual(["Web"]);
+    act(() => undoToast.mock.calls[0][1]());
+    await waitFor(() => expect(names()).toEqual(["Discord 10 MB", "Web"]));
+    expect(saved().presets).toEqual(CONFIG.presets);
   });
 
   it("adds a preset through the editor, with a quick key", async () => {
