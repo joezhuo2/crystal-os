@@ -111,6 +111,7 @@ src/
 │   ├── observatory/            # The Observatory: topics and courses, review, PDF reader, question pool, AI chats and marks, Deep Sky
 │   ├── fun/                    # The Arcade: daily games, scores and streaks
 │   ├── island/                 # The dynamic island window, its tabs and its settings
+│   │   └── converter/          # Convert tab pieces: pill segment, icons, progress check, state hook, Settings block and preset editor
 │   └── terminal/               # manifest.ts + the page and its components
 │       └── TerminalPage.tsx    # Up to 5 PowerShell terminals in tabs, up to 4 split on screen (xterm.js, desktop only)
 ├── contexts/
@@ -205,6 +206,7 @@ src-tauri/
 │   ├── terminal.rs             # ConPTY PowerShell shells (up to 5)
 │   ├── portal.rs               # Portal child webviews: show/hide/fade, snapshots, per-app data, sign-out, background memory
 │   ├── portal/webview2.rs      # WebView2 page capture, tab-shortcut forwarding, memory level for Portal apps
+│   ├── converter/              # File converter: job queue, commands, Explorer menu entry, drag catch, and the ffmpeg-based engine (Windows only)
 │   ├── installer.rs            # GitHub releases, installer download, build:desktop from a checkout
 │   ├── updater.rs              # Check for updates and install in place (tauri-plugin-updater)
 │   └── sidecar.rs              # Starts crystal-api on the first /api/* request, kills it on exit

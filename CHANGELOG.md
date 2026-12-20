@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Convert tab in the island.** Drag a file onto the pill, or drop it in the tab, to convert or edit it with ffmpeg: images, video, audio, documents, PDFs and archives. Pick a tile, check the estimate and press Start. Windows only; ffmpeg is found or installed on demand.
+- **Conversion progress in the pill.** The pill widens with a progress ring, shows a check and the result, then shrinks. The pill has a switch for it in **Settings → Dynamic island**.
+- **Converter in Settings.** Output folder, replace original, hardware encoding, parallel files, sounds, your own presets with quick keys and JSON import and export, and install buttons for ffmpeg, LibreOffice, Ghostscript, whisper.cpp and rembg.
+- **More ways to start a conversion.** An Explorer right-click menu (off by default), and two hotkeys for the Explorer selection and the clipboard, unset until you set them.
+
 ## [v0.21.19] - 2026-12-17 - An AI tab in The Observatory that searches inside your files and keeps its chats, and courses become topics.
 
 ### Added
