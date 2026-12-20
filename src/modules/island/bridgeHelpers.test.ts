@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { attachmentPath, composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { describe, expect, it, vi } from "vitest";
+import { attachmentPath, composeNote, converterActiveMirror, focusTasks, islandListening, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
 
 describe("attachmentPath", () => {
   it("puts a dropped file in an attachments folder beside the note", () => {
@@ -85,5 +85,84 @@ describe("focusTasks", () => {
       { id: "c", title: "Email" },
     ]);
     expect(focusTasks(tasks, 1)).toHaveLength(1);
+  });
+});
+
+describe("converterActiveMirror", () => {
+  const setup = () => {
+    let ready: () => void = () => undefined;
+    const setActive = vi.fn(() => Promise.resolve());
+    const islandReady = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
+    return { setActive, islandReady, mirror: converterActiveMirror(setActive, islandReady), ready: () => ready() };
+  };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("turns the converter off at once and on only after the island listens", async () => {
+    const { setActive, islandReady, mirror, ready } = setup();
+    mirror(false);
+    expect(setActive).toHaveBeenLastCalledWith(false);
+    mirror(true);
+    await flush();
+    expect(islandReady).toHaveBeenCalledTimes(1);
+    expect(setActive).toHaveBeenCalledTimes(1);
+    ready();
+    await flush();
+    expect(setActive).toHaveBeenLastCalledWith(true);
+    mirror(true);
+    expect(setActive).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not turn on when the flag went off while waiting", async () => {
+    const { setActive, mirror, ready } = setup();
+    mirror(true);
+    mirror(false);
+    ready();
+    await flush();
+    expect(setActive.mock.calls).toEqual([[false]]);
+  });
+
+  it("waits for the island again each time it turns back on", async () => {
+    const { setActive, islandReady, mirror, ready } = setup();
+    mirror(true);
+    ready();
+    await flush();
+    mirror(false);
+    mirror(true);
+    expect(islandReady).toHaveBeenCalledTimes(2);
+    ready();
+    await flush();
+    expect(setActive.mock.calls).toEqual([[true], [false], [true]]);
+  });
+});
+
+describe("islandListening", () => {
+  it("pings the island and resolves when it says it is listening", async () => {
+    const handlers = new Map<string, () => void>();
+    const unlisten = vi.fn();
+    const listen = vi.fn(async (event: string, handler: () => void) => {
+      handlers.set(event, handler);
+      return unlisten;
+    });
+    const emit = vi.fn(async () => undefined);
+    let done = false;
+    const waiting = islandListening(listen, emit).then(() => (done = true));
+    await vi.waitFor(() => expect(emit).toHaveBeenCalledWith("converter://ping"));
+    expect(done).toBe(false);
+    handlers.get("converter://ready")!();
+    await waiting;
+    expect(unlisten).toHaveBeenCalled();
+  });
+
+  it("gives up waiting after the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const unlisten = vi.fn();
+      const waiting = islandListening(async () => unlisten, async () => undefined, 5000);
+      await vi.advanceTimersByTimeAsync(5000);
+      await waiting;
+      expect(unlisten).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

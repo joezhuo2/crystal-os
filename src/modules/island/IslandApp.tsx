@@ -6,7 +6,7 @@ import { GlassTip } from "@/components/ui/glass-tooltip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
-import { CONVERTER_FILES_EVENT } from "./converter/api";
+import { CONVERTER_FILES_EVENT, CONVERTER_PING_EVENT, CONVERTER_READY_EVENT } from "./converter/api";
 import { ConvertPanel, converterFiles, useConverter } from "./converter/useConverter";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
@@ -103,8 +103,10 @@ function Island() {
     islandApi.setExpanded(false).catch(() => undefined);
     let unlisten: (() => void) | undefined;
     let cancelled = false;
-    import("@tauri-apps/api/event").then(async ({ listen }) => {
+    import("@tauri-apps/api/event").then(async ({ listen, emit }) => {
+      const ready = () => void emit(CONVERTER_READY_EVENT).catch(() => undefined);
       const stops = await Promise.all([
+        listen(CONVERTER_PING_EVENT, ready),
         listen(POINTER_IN_EVENT, expand),
         listen(POINTER_OUT_EVENT, () => {
           if (!typingInField()) collapse();
@@ -118,6 +120,7 @@ function Island() {
       const stop = () => stops.forEach((fn) => fn());
       if (cancelled) return stop();
       unlisten = stop;
+      ready();
     });
     return () => {
       cancelled = true;

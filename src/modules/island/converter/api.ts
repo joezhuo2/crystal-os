@@ -3,6 +3,8 @@ import type { ConverterConfig, ConverterState, Inspection, Preset, ToolStatus } 
 
 export const CONVERTER_STATE_EVENT = "converter://state";
 export const CONVERTER_FILES_EVENT = "converter://files";
+export const CONVERTER_READY_EVENT = "converter://ready";
+export const CONVERTER_PING_EVENT = "converter://ping";
 
 export const converterApi = {
   inspect: (paths: string[]) => call<Inspection>("converter_inspect", { paths }),

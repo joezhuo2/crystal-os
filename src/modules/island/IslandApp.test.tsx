@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 type Handler = (e: { payload: unknown }) => void;
-const tauri = vi.hoisted(() => ({ events: new Map<string, Handler>(), drag: null as Handler | null }));
+const tauri = vi.hoisted(() => ({ events: new Map<string, Handler>(), drag: null as Handler | null, emitted: [] as string[] }));
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (name: string, cb: Handler) => {
     tauri.events.set(name, cb);
     return () => tauri.events.delete(name);
   }),
+  emit: vi.fn(async (name: string) => void tauri.emitted.push(name)),
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
@@ -43,6 +44,16 @@ beforeEach(() => {
   converterFiles.clear();
   tauri.events.clear();
   tauri.drag = null;
+  tauri.emitted = [];
+});
+
+describe("IslandApp converter handshake", () => {
+  it("says it is listening for files once attached, and again when pinged", async () => {
+    await mount();
+    await waitFor(() => expect(tauri.emitted).toEqual(["converter://ready"]));
+    emit("converter://ping");
+    await waitFor(() => expect(tauri.emitted).toEqual(["converter://ready", "converter://ready"]));
+  });
 });
 
 describe("IslandApp opening on Convert", () => {

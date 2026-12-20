@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { islandApi } from "./api";
 import { parseTicker } from "./format";
-import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, TICKERS_KEY, useStored } from "./hooks";
+import { PINNED_TICKER_KEY, QUOTE_RANGE_KEY, TICKERS_KEY, useIslandEnabled, useStored } from "./hooks";
 import {
   ISLAND_TABS,
   ISLAND_WARNING_KINDS,
@@ -19,7 +19,7 @@ import {
 import { CLAUDE_SOUNDS, type ClaudeSound } from "./sounds";
 import { QUOTE_RANGES, type IslandTab, type IslandWarningKind, type QuoteRange } from "./types";
 
-type RowComponent = ComponentType<{ title: string; description: string; children: ReactNode }>;
+export type RowComponent = ComponentType<{ title: string; description: string; children: ReactNode }>;
 
 const PILL_LABELS: Record<PillItem, [string, string]> = {
   cpu: ["CPU ring", "Processor load."],
@@ -195,20 +195,13 @@ function HooksRow({ Row }: { Row: RowComponent }) {
 }
 
 export function IslandSettingsSection({ Row }: { Row: RowComponent }) {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useIslandEnabled();
   const [settings, setSettings] = useIslandSettings();
-
-  useEffect(() => {
-    islandApi.enabled().then(setEnabled, () => setEnabled(null));
-  }, []);
 
   if (enabled === null) return null;
 
   const changeEnabled = (on: boolean) =>
-    islandApi.setEnabled(on).then(
-      () => setEnabled(on),
-      (err) => toast.error("Could not change the dynamic island", { description: String(err) }),
-    );
+    setEnabled(on).catch((err) => toast.error("Could not change the dynamic island", { description: String(err) }));
 
   const lastTab = visibleTabs(settings).length === 1 ? visibleTabs(settings)[0] : null;
 

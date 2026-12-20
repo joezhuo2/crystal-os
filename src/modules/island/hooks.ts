@@ -124,6 +124,34 @@ export function useIslandSnapshot(): IslandSnapshot | null {
   return snapshot;
 }
 
+const ENABLED_EVENT = "island:enabled";
+
+export function useIslandEnabled(): [boolean | null, (on: boolean) => Promise<void>] {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const sync = () =>
+      islandApi.enabled().then(
+        (on) => alive && setEnabled(on),
+        () => alive && setEnabled(null),
+      );
+    sync();
+    window.addEventListener(ENABLED_EVENT, sync);
+    return () => {
+      alive = false;
+      window.removeEventListener(ENABLED_EVENT, sync);
+    };
+  }, []);
+
+  const change = useCallback(async (on: boolean) => {
+    await islandApi.setEnabled(on);
+    window.dispatchEvent(new Event(ENABLED_EVENT));
+  }, []);
+
+  return [enabled, change];
+}
+
 const STORED_EVENT = "island:stored";
 
 export function useStored<T>(key: string, initial: T): [T, (next: T) => void] {
