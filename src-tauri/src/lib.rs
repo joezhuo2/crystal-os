@@ -27,6 +27,7 @@ pub(crate) fn stop_children(app: &tauri::AppHandle) {
   terminal::shutdown(app);
   harness::shutdown(app);
   sidecar::stop(app);
+  converter::shutdown();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

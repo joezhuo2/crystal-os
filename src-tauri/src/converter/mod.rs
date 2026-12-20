@@ -65,6 +65,11 @@ pub(crate) fn set_active(active: bool) {
   ACTIVE.store(active, Ordering::SeqCst);
 }
 
+pub(crate) fn shutdown() {
+  #[cfg(windows)]
+  queue::shutdown();
+}
+
 pub fn deliver_files<R: Runtime>(app: &AppHandle<R>, paths: Vec<PathBuf>) {
   let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
   let _ = app.emit(FILES_EVENT, serde_json::json!({ "paths": paths }));

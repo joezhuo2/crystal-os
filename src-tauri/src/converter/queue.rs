@@ -159,6 +159,15 @@ pub fn cancel() {
   }
 }
 
+pub fn shutdown() {
+  lock().pending.clear();
+  cancel();
+  let until = Instant::now() + Duration::from_secs(2);
+  while lock().cancel.is_some() && Instant::now() < until {
+    std::thread::sleep(Duration::from_millis(50));
+  }
+}
+
 pub fn dismiss(app: &AppHandle) {
   update(app, |q| {
     if matches!(q.state.phase, Phase::Done | Phase::Failed) {
