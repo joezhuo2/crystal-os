@@ -3,6 +3,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 mod autostart;
 mod command_box;
 mod convert;
+mod converter;
 mod github;
 mod diagnostics;
 mod harness;
