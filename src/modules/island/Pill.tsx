@@ -10,6 +10,8 @@ import { openClaudeChat } from "./claudeActions";
 import { Orb } from "./Orb";
 import { Rings } from "./Rings";
 import { useIslandSettings } from "./settings";
+import { PillConverter } from "./converter/PillConverter";
+import type { ConverterState } from "./converter/types";
 import { claudeSoundFor, playClaudeSound } from "./sounds";
 import { STATUS_COLOR, mostUrgentSession } from "./status";
 import type { QuoteRange } from "./types";
@@ -58,7 +60,7 @@ function Ticker() {
   );
 }
 
-export function Pill() {
+export function Pill({ converter }: { converter: ConverterState }) {
   const { stats, claude, snapshot } = useIslandData();
   const [{ pill: show }] = useIslandSettings();
   const liveMoment = useLiveMoment();
@@ -74,11 +76,14 @@ export function Pill() {
     (pomodoro.running || pomodoro.remaining < (pomodoro.phase === "focus" ? pomodoro.workDuration : pomodoro.breakDuration));
 
   const needsYou = waiting > 0 && show.orb;
+  const converting = show.converter && converter.phase !== "idle";
 
   return (
     <div className="flex h-8 items-center gap-2 rounded-full px-3 text-white">
       <Rings stats={stats} show={show} />
-      {moment ? (
+      {converting ? (
+        <PillConverter state={converter} />
+      ) : moment ? (
         <span key={moment} className="island-enter min-w-0 flex-1 truncate text-xs font-medium" role="status">
           {moment}
         </span>

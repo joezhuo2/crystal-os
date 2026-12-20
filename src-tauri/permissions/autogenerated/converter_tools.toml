@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-converter-tools"
+description = "Enables the converter_tools command without any pre-configured scope."
+commands.allow = ["converter_tools"]
+
+[[permission]]
+identifier = "deny-converter-tools"
+description = "Denies the converter_tools command without any pre-configured scope."
+commands.deny = ["converter_tools"]

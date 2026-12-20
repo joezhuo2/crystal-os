@@ -90,6 +90,27 @@
     "allow-island-claude-hooks",
     "allow-island-stocks",
     "allow-island-set-stocks",
-    "allow-island-quote"
+    "allow-island-quote",
+    "allow-converter-inspect",
+    "allow-converter-estimate",
+    "allow-converter-start",
+    "allow-converter-cancel",
+    "allow-converter-state",
+    "allow-converter-dismiss",
+    "allow-converter-undo",
+    "allow-converter-reveal",
+    "allow-converter-copy",
+    "allow-converter-copy-error",
+    "allow-converter-open-log",
+    "allow-converter-config",
+    "allow-converter-set-config",
+    "allow-converter-presets-export",
+    "allow-converter-presets-import",
+    "allow-converter-restore-presets",
+    "allow-converter-tools",
+    "allow-converter-install-tool",
+    "allow-converter-import-selection",
+    "allow-converter-import-clipboard",
+    "allow-converter-set-active"
   ]
 }

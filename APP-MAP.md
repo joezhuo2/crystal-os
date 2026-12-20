@@ -12,6 +12,8 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 |---|---|---|
 | Main window | `index.html` -> `src/main.tsx` | `src/App.tsx` -> `src/pages/Index.tsx` |
 | Dynamic island window | `lite.html` -> `src/lite.tsx` | `src/modules/island/IslandApp.tsx` (`IslandApp`) |
+| Converter engine, queue, commands, Explorer menu, drag catch | `src-tauri/src/converter/` (`mod.rs`, `queue.rs`, `commands.rs`, `entry.rs`, `hook.rs`, `dropcatch.rs`, and the engine: `convert.rs`, `formats.rs`, `config.rs`, `tools.rs`, `archive.rs`, `pdfmerge.rs`, `markdown.rs`, `ocr.rs`, `import.rs`, `sys.rs`) |
+| Converter hotkeys (Explorer selection, clipboard) | `src-tauri/src/hotkey.rs` |
 | Command box window | `lite.html` -> `src/lite.tsx` (flag `__CRYSTAL_COMMAND_BOX__`) | `src/components/CommandBox.tsx` (`CommandBox`) |
 
 ## 1. Main shell (every page)
@@ -344,7 +346,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 +-----------------+--------------------------------+
 ```
 
-Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, nebula, engine, notifications, orbit, ledger, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
+Section ids: shortcuts, keymap, modules, navbar, startup, island, converter, ai, vault, nebula, engine, notifications, orbit, ledger, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
@@ -358,6 +360,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Install & update | Updater/installers | `src/components/views/InstallerSection.tsx` | file |
 | Category editor | Finance categories; row and new-category colour open the themed picker popover | `src/components/views/CategoryManager.tsx`, `src/components/ui/color-picker.tsx` | `FinancialRow`, `ColorSwatchButton` |
 | Island settings | Island block | `src/modules/island/IslandSettingsSection.tsx` | file |
+| Converter settings | Converter block: output, options, tools, presets | `src/modules/island/converter/ConverterSettingsSection.tsx`, `src/modules/island/converter/PresetEditor.tsx` | `ConverterSettingsSection`, `PresetEditor` |
 | Observatory / Nebula blocks | Own settings | `src/modules/observatory/ObservatorySettingsSection.tsx`, `src/components/nebula/NebulaSettingsSection.tsx` | files |
 | Global shortcut dialog | Open-search hotkey | `src/components/HotkeySettingsDialog.tsx` | file |
 | API keys dialog | Key entry | `src/components/SetupKeysDialog.tsx` | file |
@@ -367,7 +370,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 ```
  collapsed:  [Orb | Pill text/sparkline]
  expanded:   +--------------------------------+
-             | tabs: Home Claude System Stocks Focus Notes |
+             | tabs: Home Claude System Stocks Focus Notes Convert |
              | active tab panel               |
              +--------------------------------+
 ```
@@ -383,6 +386,9 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, ai, vault, neb
 | Stocks tab | Tickers | `src/modules/island/tabs/StocksTab.tsx` | `StocksTab` |
 | Focus tab | Timer | `src/modules/island/tabs/FocusTab.tsx` | `FocusTab` |
 | Notes tab | Quick notes | `src/modules/island/tabs/NotesTab.tsx` | `NotesTab` |
+| Convert tab | Drop box, file chips, Convert/Edit tiles, options, queue, recent files | `src/modules/island/tabs/ConvertTab.tsx` | `ConvertTab` |
+| Pill converter segment | Progress ring, then a check and the result text; widens the pill | `src/modules/island/converter/PillConverter.tsx`, `src/modules/island/Pill.tsx` | `PillConverter`, `Pill` |
+| Converter primitives | Animated icons, progress check, state hook, time and size text | `src/modules/island/converter/icons.tsx`, `ProgressCheck.tsx`, `useConverter.ts`, `compose.ts`, `format.ts`, `api.ts`, `types.ts` | file names |
 | Rings, sparkline, warning icon | Primitives | `src/modules/island/Rings.tsx`, `Sparkline.tsx`, `WarningIcon.tsx` | file names |
 | Data feed | Provider | `src/modules/island/IslandDataProvider.tsx` | `IslandDataProvider` |
 | Main-window bridge | Pushes calendar/focus to island | `src/modules/island/bridge.tsx` | `IslandBridge` |

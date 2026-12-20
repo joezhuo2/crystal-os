@@ -19,6 +19,7 @@ const SETTINGS_KEY: &str = "islandEnabled";
 const POSITION_KEY: &str = "islandPosition";
 const SAVE_AFTER: Duration = Duration::from_millis(500);
 const PILL: (f64, f64) = (300.0, 36.0);
+const WIDE_PILL: f64 = 420.0;
 const PANEL: (f64, f64) = (440.0, 400.0);
 const TOP_MARGIN: f64 = 6.0;
 const POLL_EXPANDED: Duration = Duration::from_millis(50);
@@ -30,6 +31,8 @@ const VISIBILITY_EVENT: &str = "island://visibility";
 
 static EXPANDED_NOW: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
+static WIDE: AtomicBool = AtomicBool::new(false);
+static PINNED: AtomicBool = AtomicBool::new(false);
 static GENERATION: AtomicU32 = AtomicU32::new(0);
 
 fn enabled_flag<R: Runtime>(app: &AppHandle<R>) -> bool {
@@ -71,16 +74,19 @@ fn place<R: Runtime>(window: &WebviewWindow<R>) {
 
 fn set_expanded<R: Runtime>(window: &WebviewWindow<R>, expanded: bool) {
   EXPANDED_NOW.store(expanded, Ordering::SeqCst);
+  if !expanded {
+    PINNED.store(false, Ordering::SeqCst);
+  }
   if !HIDDEN.load(Ordering::SeqCst) {
     let _ = window.set_ignore_cursor_events(!expanded);
   }
 }
 
-fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool) -> bool {
+fn hit(x: f64, y: f64, width: f64, height: f64, scale: f64, expanded: bool, wide: bool) -> bool {
   if expanded {
     return x >= 0.0 && x < width && y >= 0.0 && y < height;
   }
-  let pill_width = PILL.0 * scale;
+  let pill_width = if wide { WIDE_PILL } else { PILL.0 } * scale;
   let left = (width - pill_width) / 2.0;
   x >= left && x < left + pill_width && y >= 0.0 && y < PILL.1 * scale
 }
@@ -130,13 +136,16 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
         size.height as f64,
         scale,
         expanded,
+        WIDE.load(Ordering::SeqCst),
       );
       if !expanded {
         if inside {
           set_expanded(&window, true);
           let _ = window.emit(IN_EVENT, ());
         }
-      } else if !inside {
+      } else if inside {
+        PINNED.store(false, Ordering::SeqCst);
+      } else if !PINNED.load(Ordering::SeqCst) {
         let _ = window.emit(OUT_EVENT, ());
       }
     }
@@ -173,6 +182,24 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     show_quietly(&window, false);
     let _ = window.emit(VISIBILITY_EVENT, false);
   }
+}
+
+pub fn set_wide(wide: bool) {
+  WIDE.store(wide, Ordering::SeqCst);
+}
+
+pub fn is_hidden<R: Runtime>(app: &AppHandle<R>) -> bool {
+  HIDDEN.load(Ordering::SeqCst) || app.get_webview_window(LABEL).is_none()
+}
+
+pub fn pin_open<R: Runtime>(app: &AppHandle<R>) {
+  let Some(window) = app.get_webview_window(LABEL) else { return };
+  if HIDDEN.load(Ordering::SeqCst) {
+    toggle_visibility(app);
+  }
+  PINNED.store(true, Ordering::SeqCst);
+  set_expanded(&window, true);
+  let _ = window.emit(IN_EVENT, ());
 }
 
 fn create<R: Runtime>(app: &AppHandle<R>) {
@@ -261,16 +288,27 @@ mod tests {
 
   #[test]
   fn collapsed_hit_area_is_the_centred_pill() {
-    assert!(hit(220.0, 10.0, 440.0, 400.0, 1.0, false));
-    assert!(!hit(60.0, 10.0, 440.0, 400.0, 1.0, false));
-    assert!(!hit(220.0, 40.0, 440.0, 400.0, 1.0, false));
-    assert!(hit(150.0, 60.0, 880.0, 800.0, 2.0, false));
+    assert!(hit(220.0, 10.0, 440.0, 400.0, 1.0, false, false));
+    assert!(!hit(60.0, 10.0, 440.0, 400.0, 1.0, false, false));
+    assert!(!hit(220.0, 40.0, 440.0, 400.0, 1.0, false, false));
+    assert!(hit(150.0, 60.0, 880.0, 800.0, 2.0, false, false));
+  }
+
+  #[test]
+  fn wide_hit_area_is_the_centred_420_px_pill() {
+    assert!(hit(60.0, 10.0, 440.0, 400.0, 1.0, false, true));
+    assert!(hit(11.0, 10.0, 440.0, 400.0, 1.0, false, true));
+    assert!(!hit(9.0, 10.0, 440.0, 400.0, 1.0, false, true));
+    assert!(!hit(431.0, 10.0, 440.0, 400.0, 1.0, false, true));
+    assert!(!hit(60.0, 40.0, 440.0, 400.0, 1.0, false, true));
+    assert!(hit(30.0, 60.0, 880.0, 800.0, 2.0, false, true));
+    assert!(!hit(30.0, 60.0, 880.0, 800.0, 2.0, false, false));
   }
 
   #[test]
   fn expanded_hit_area_is_the_whole_window() {
-    assert!(hit(60.0, 300.0, 440.0, 400.0, 1.0, true));
-    assert!(!hit(-1.0, 10.0, 440.0, 400.0, 1.0, true));
-    assert!(!hit(10.0, 400.0, 440.0, 400.0, 1.0, true));
+    assert!(hit(60.0, 300.0, 440.0, 400.0, 1.0, true, false));
+    assert!(!hit(-1.0, 10.0, 440.0, 400.0, 1.0, true, false));
+    assert!(!hit(10.0, 400.0, 440.0, 400.0, 1.0, true, true));
   }
 }

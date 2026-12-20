@@ -1,6 +1,6 @@
 //! Global hotkeys that work from any app.
 //!
-//! Six actions, each with its own combo:
+//! Eight actions, each with its own combo:
 //! - [`HotkeyAction::Toggle`] shows and focuses the window, or hides it when
 //!   it already has focus.
 //! - [`HotkeyAction::Palette`] shows the window and focuses the command
@@ -12,6 +12,9 @@
 //! - [`HotkeyAction::Command`] shows or hides the command box, without
 //!   showing the window.
 //! - [`HotkeyAction::Island`] shows or hides the dynamic island.
+//! - [`HotkeyAction::ConvertSelection`] and [`HotkeyAction::ConvertClipboard`]
+//!   open the island's Convert tab with the Explorer selection or the
+//!   clipboard. They have no default combo.
 //!
 //! The combos live in `settings.json` in the app config dir (next to
 //! `.env.local`), so they are registered in Rust at startup, before the webview
@@ -47,9 +50,11 @@ static HOME_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static DND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static COMMAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static ISLAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
+static CONVERT_SELECTION_ID: AtomicU32 = AtomicU32::new(NO_ID);
+static CONVERT_CLIPBOARD_ID: AtomicU32 = AtomicU32::new(NO_ID);
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum HotkeyAction {
   Toggle,
   Palette,
@@ -57,16 +62,20 @@ pub enum HotkeyAction {
   Dnd,
   Command,
   Island,
+  ConvertSelection,
+  ConvertClipboard,
 }
 
 impl HotkeyAction {
-  const ALL: [HotkeyAction; 6] = [
+  const ALL: [HotkeyAction; 8] = [
     HotkeyAction::Toggle,
     HotkeyAction::Palette,
     HotkeyAction::Home,
     HotkeyAction::Dnd,
     HotkeyAction::Command,
     HotkeyAction::Island,
+    HotkeyAction::ConvertSelection,
+    HotkeyAction::ConvertClipboard,
   ];
 
   fn default_accelerator(self) -> &'static str {
@@ -77,6 +86,7 @@ impl HotkeyAction {
       HotkeyAction::Dnd => "Alt+Shift+KeyD",
       HotkeyAction::Command => "Alt+Shift+KeyC",
       HotkeyAction::Island => "Alt+Shift+KeyI",
+      HotkeyAction::ConvertSelection | HotkeyAction::ConvertClipboard => "",
     }
   }
 
@@ -90,6 +100,8 @@ impl HotkeyAction {
       HotkeyAction::Dnd => "dndShortcut",
       HotkeyAction::Command => "commandShortcut",
       HotkeyAction::Island => "islandShortcut",
+      HotkeyAction::ConvertSelection => "convertSelectionShortcut",
+      HotkeyAction::ConvertClipboard => "convertClipboardShortcut",
     }
   }
 
@@ -101,6 +113,8 @@ impl HotkeyAction {
       HotkeyAction::Dnd => "turn Do Not Disturb on or off",
       HotkeyAction::Command => "open the command box",
       HotkeyAction::Island => "show or hide the dynamic island",
+      HotkeyAction::ConvertSelection => "convert the Explorer selection",
+      HotkeyAction::ConvertClipboard => "convert the clipboard",
     }
   }
 
@@ -112,6 +126,8 @@ impl HotkeyAction {
       HotkeyAction::Dnd => &DND_ID,
       HotkeyAction::Command => &COMMAND_ID,
       HotkeyAction::Island => &ISLAND_ID,
+      HotkeyAction::ConvertSelection => &CONVERT_SELECTION_ID,
+      HotkeyAction::ConvertClipboard => &CONVERT_CLIPBOARD_ID,
     }
   }
 }
@@ -132,6 +148,7 @@ impl HotkeyStatus {
 }
 
 #[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HotkeyStatuses {
   toggle: HotkeyStatus,
   palette: HotkeyStatus,
@@ -139,6 +156,8 @@ pub struct HotkeyStatuses {
   dnd: HotkeyStatus,
   command: HotkeyStatus,
   island: HotkeyStatus,
+  convert_selection: HotkeyStatus,
+  convert_clipboard: HotkeyStatus,
 }
 
 impl HotkeyStatuses {
@@ -150,6 +169,8 @@ impl HotkeyStatuses {
       HotkeyAction::Dnd => &mut self.dnd,
       HotkeyAction::Command => &mut self.command,
       HotkeyAction::Island => &mut self.island,
+      HotkeyAction::ConvertSelection => &mut self.convert_selection,
+      HotkeyAction::ConvertClipboard => &mut self.convert_clipboard,
     }
   }
 }
@@ -165,6 +186,8 @@ impl Default for HotkeyState {
       dnd: HotkeyStatus::unregistered(HotkeyAction::Dnd),
       command: HotkeyStatus::unregistered(HotkeyAction::Command),
       island: HotkeyStatus::unregistered(HotkeyAction::Island),
+      convert_selection: HotkeyStatus::unregistered(HotkeyAction::ConvertSelection),
+      convert_clipboard: HotkeyStatus::unregistered(HotkeyAction::ConvertClipboard),
     }))
   }
 }
@@ -221,6 +244,20 @@ fn open_home<R: Runtime>(app: &AppHandle<R>) {
   let _ = app.emit(OPEN_HOME_EVENT, ());
 }
 
+#[cfg(windows)]
+fn convert_from<R: Runtime>(app: &AppHandle<R>, read: fn() -> Vec<std::path::PathBuf>) {
+  if !crate::converter::is_active() {
+    return;
+  }
+  let app = app.clone();
+  std::thread::spawn(move || {
+    let paths = crate::converter::commands::with_ole(read);
+    if !paths.is_empty() && crate::converter::is_active() {
+      crate::converter::deliver_files(&app, paths);
+    }
+  });
+}
+
 pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
   tauri_plugin_global_shortcut::Builder::new()
     .with_handler(|app, shortcut, event| {
@@ -240,6 +277,12 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         crate::command_box::toggle(app);
       } else if id == ISLAND_ID.load(Ordering::SeqCst) {
         crate::island::window::toggle_visibility(app);
+      } else if id == CONVERT_SELECTION_ID.load(Ordering::SeqCst) {
+        #[cfg(windows)]
+        convert_from(app, crate::converter::import::explorer_selection);
+      } else if id == CONVERT_CLIPBOARD_ID.load(Ordering::SeqCst) {
+        #[cfg(windows)]
+        convert_from(app, crate::converter::import::clipboard);
       }
     })
     .build()
@@ -253,6 +296,10 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
   for action in HotkeyAction::ALL {
     let accelerator = crate::settings::get_string(app, action.settings_key())
       .unwrap_or_else(|| action.default_accelerator().to_string());
+    if accelerator.is_empty() {
+      *statuses.get_mut(action) = HotkeyStatus { accelerator, registered: false, error: None };
+      continue;
+    }
 
     let result = register(app, action, &accelerator);
     if let Err(err) = &result {
@@ -284,6 +331,18 @@ pub async fn set_global_shortcut<R: Runtime>(
   let state = app.state::<HotkeyState>();
   let mut statuses = state.0.lock().unwrap();
 
+  if accelerator.is_empty() {
+    let status = statuses.get_mut(action);
+    if status.registered {
+      let _ = unregister(&app, action, &status.accelerator.clone());
+      status.registered = false;
+    }
+    crate::settings::set(&app, action.settings_key(), "".into())
+      .map_err(|err| format!("Could not save the shortcut: {err}"))?;
+    *status = HotkeyStatus { accelerator, registered: false, error: None };
+    return Ok(statuses.clone());
+  }
+
   for other in HotkeyAction::ALL {
     if other != action && statuses.get_mut(other).accelerator.eq_ignore_ascii_case(&accelerator) {
       return Err(format!("{accelerator} is already used to {}", other.label()));
@@ -301,7 +360,7 @@ pub async fn set_global_shortcut<R: Runtime>(
   }
 
   if let Err(err) = register(&app, action, &accelerator) {
-    status.registered = register(&app, action, &previous).is_ok();
+    status.registered = !previous.is_empty() && register(&app, action, &previous).is_ok();
     return Err(err);
   }
 
@@ -309,7 +368,7 @@ pub async fn set_global_shortcut<R: Runtime>(
     // Registered but not saved: keep the old combo so the next launch agrees
     // with what is active now.
     let _ = unregister(&app, action, &accelerator);
-    status.registered = register(&app, action, &previous).is_ok();
+    status.registered = !previous.is_empty() && register(&app, action, &previous).is_ok();
     return Err(format!("Could not save the shortcut: {err}"));
   }
 
@@ -338,7 +397,7 @@ pub async fn pause_global_shortcut<R: Runtime>(app: AppHandle<R>, paused: bool) 
           }
         }
       }
-    } else if !status.registered {
+    } else if !status.registered && !accelerator.is_empty() {
       let result = register(&app, action, &accelerator);
       status.registered = result.is_ok();
       status.error = result.err();

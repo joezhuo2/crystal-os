@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-converter-inspect"
+description = "Enables the converter_inspect command without any pre-configured scope."
+commands.allow = ["converter_inspect"]
+
+[[permission]]
+identifier = "deny-converter-inspect"
+description = "Denies the converter_inspect command without any pre-configured scope."
+commands.deny = ["converter_inspect"]

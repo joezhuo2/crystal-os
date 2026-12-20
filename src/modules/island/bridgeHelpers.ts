@@ -4,6 +4,7 @@ import { taskEndsOnDate } from "@/lib/notifications";
 import { awakeTasks } from "@/lib/snooze";
 import { toLocalDateStr } from "@/lib/utils";
 import { normalizeTags } from "@/lib/vaultCore";
+import { CONVERTER_PING_EVENT, CONVERTER_READY_EVENT } from "./converter/api";
 import type { IslandFocusTask, IslandUpcoming } from "./types";
 
 export function focusTasks(tasks: Pick<Task, "id" | "name" | "completed">[], limit = 40): IslandFocusTask[] {
@@ -93,4 +94,53 @@ export function selectUpcoming(events: EventLike[], tasks: TaskLike[], now: Date
   }
 
   return items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, limit);
+}
+
+export function converterActiveMirror(setActive: (active: boolean) => Promise<unknown>, islandReady: () => Promise<void>) {
+  let wanted = false;
+  let applied: boolean | null = null;
+  let waiting = false;
+  return (active: boolean) => {
+    wanted = active;
+    if (!active) {
+      if (applied !== false) void setActive(false).catch(() => undefined);
+      applied = false;
+      return;
+    }
+    if (applied === true || waiting) return;
+    waiting = true;
+    void islandReady().then(() => {
+      waiting = false;
+      if (!wanted || applied === true) return;
+      applied = true;
+      void setActive(true).catch(() => undefined);
+    });
+  };
+}
+
+export function islandListening(
+  listen: (event: string, handler: () => void) => Promise<() => void>,
+  emit: (event: string) => Promise<void>,
+  timeoutMs = 5000,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    let stop: (() => void) | null = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      stop?.();
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    listen(CONVERTER_READY_EVENT, finish).then(
+      (unlisten) => {
+        if (done) return unlisten();
+        stop = unlisten;
+        void emit(CONVERTER_PING_EVENT).catch(() => undefined);
+      },
+      () => undefined,
+    );
+  });
 }

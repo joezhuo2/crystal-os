@@ -3,6 +3,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 mod autostart;
 mod command_box;
 mod convert;
+mod converter;
 mod github;
 mod diagnostics;
 mod harness;
@@ -26,6 +27,7 @@ pub(crate) fn stop_children(app: &tauri::AppHandle) {
   terminal::shutdown(app);
   harness::shutdown(app);
   sidecar::stop(app);
+  converter::shutdown();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -34,7 +36,22 @@ pub fn run() {
     // Must be registered first. Opening the app while it already runs (for
     // example hidden in the tray after login) shows the existing window
     // instead of starting a second process that cannot claim the hotkey.
-    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+      #[cfg(windows)]
+      {
+        let paths = converter::entry::paths_from_args(&args);
+        if !paths.is_empty() {
+          let apply = converter::entry::serial();
+          if converter::is_active() {
+            drop(apply);
+            converter::deliver_files(app, paths);
+            return;
+          }
+          converter::entry::hold(paths);
+        }
+      }
+      #[cfg(not(windows))]
+      let _ = args;
       window::show(app);
     }))
     .plugin(
@@ -173,6 +190,27 @@ pub fn run() {
       island::window::island_set_enabled,
       island::window::island_set_expanded,
       island::window::island_open_tab,
+      converter::commands::converter_inspect,
+      converter::commands::converter_estimate,
+      converter::commands::converter_start,
+      converter::commands::converter_cancel,
+      converter::commands::converter_state,
+      converter::commands::converter_dismiss,
+      converter::commands::converter_undo,
+      converter::commands::converter_reveal,
+      converter::commands::converter_copy,
+      converter::commands::converter_copy_error,
+      converter::commands::converter_open_log,
+      converter::commands::converter_config,
+      converter::commands::converter_set_config,
+      converter::commands::converter_presets_export,
+      converter::commands::converter_presets_import,
+      converter::commands::converter_restore_presets,
+      converter::commands::converter_tools,
+      converter::commands::converter_install_tool,
+      converter::commands::converter_import_selection,
+      converter::commands::converter_import_clipboard,
+      converter::commands::converter_set_active,
     ])
     .setup(|_app| {
       hotkey::init(_app.handle());
@@ -180,6 +218,9 @@ pub fn run() {
       autostart::init(_app.handle());
       portal::allow_main_geolocation(_app.handle());
       island::window::init(_app.handle());
+      converter::init(_app.handle());
+      #[cfg(windows)]
+      converter::entry::hold(converter::entry::paths_from_args(&std::env::args().collect::<Vec<_>>()));
 
       // The window starts hidden (tauri.conf.json). The login entry keeps it
       // in the tray; any other launch shows it.

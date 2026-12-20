@@ -3,7 +3,8 @@ import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { useAppActivity } from "@/lib/appActivity";
 import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
-import { ArrowDown, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, Wallet, X } from "lucide-react";
+import { ConverterSettingsSection } from "@/modules/island/converter/ConverterSettingsSection";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -83,6 +84,7 @@ const SECTION_ICONS: Record<string, React.ElementType> = {
   navbar: PanelLeft,
   startup: Power,
   island: PanelTop,
+  converter: ArrowLeftRight,
   ai: Bot,
   vault: FolderOpen,
   nebula: Sparkles,
@@ -1079,13 +1081,13 @@ export default function SettingsPage() {
 
         <div className="min-w-0 flex-1 space-y-4">
         <Section id="shortcuts" icon={Keyboard} title="Keyboard shortcuts">
-          {(["toggle", "palette", "home", "dnd", "command", "island"] as const).map((action) => {
+          {(["toggle", "palette", "home", "dnd", "command", "island", "convertSelection", "convertClipboard"] as const).map((action) => {
             const status = hotkeys.statuses?.[action];
             if (!status) return null;
             return (
               <Row key={action} title={HOTKEY_COPY[action].title} description={HOTKEY_COPY[action].description}>
                 <Combo error={Boolean(status.error)}>
-                  {status.error ? "not registered" : formatAccelerator(status.accelerator)}
+                  {status.error ? "not registered" : status.accelerator ? formatAccelerator(status.accelerator) : "not set"}
                 </Combo>
                 <Button variant="outline" size="sm" onClick={() => editHotkey(action)}>
                   Change
@@ -1127,6 +1129,12 @@ export default function SettingsPage() {
         {desktop && (
           <Section id="island" icon={PanelTop} title="Dynamic island">
             <IslandSettingsSection Row={Row} />
+          </Section>
+        )}
+
+        {desktop && (
+          <Section id="converter" icon={ArrowLeftRight} title="Converter">
+            <ConverterSettingsSection Row={Row} />
           </Section>
         )}
 

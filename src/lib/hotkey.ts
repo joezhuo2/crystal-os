@@ -5,7 +5,15 @@
  */
 
 /** Mirrors `HotkeyAction` in src-tauri/src/hotkey.rs. */
-export type HotkeyAction = "toggle" | "palette" | "home" | "dnd" | "command" | "island";
+export type HotkeyAction =
+  | "toggle"
+  | "palette"
+  | "home"
+  | "dnd"
+  | "command"
+  | "island"
+  | "convertSelection"
+  | "convertClipboard";
 
 export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
   toggle: "Alt+Space",
@@ -14,6 +22,8 @@ export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
   dnd: "Alt+Shift+KeyD",
   command: "Alt+Shift+KeyC",
   island: "Alt+Shift+KeyI",
+  convertSelection: "",
+  convertClipboard: "",
 };
 
 export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: string }> = {
@@ -40,6 +50,14 @@ export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: str
   island: {
     title: "Show / hide dynamic island",
     description: "Hides the dynamic island from any app, or brings it back. Does nothing while the island is turned off.",
+  },
+  convertSelection: {
+    title: "Convert the Explorer selection",
+    description: "Opens the island's Convert tab with the files selected in File Explorer. Works while the island and its Convert tab are on.",
+  },
+  convertClipboard: {
+    title: "Convert the clipboard",
+    description: "Opens the island's Convert tab with the copied files, image or image link. Works while the island and its Convert tab are on.",
   },
 };
 

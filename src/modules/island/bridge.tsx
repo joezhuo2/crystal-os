@@ -15,8 +15,10 @@ import {
   ISLAND_REQUEST_EVENT,
   ISLAND_SNAPSHOT_EVENT,
 } from "./api";
-import { restoreStocks } from "./hooks";
-import { attachmentPath, composeNote, focusTasks, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { converterApi } from "./converter/api";
+import { restoreStocks, useIslandEnabled } from "./hooks";
+import { attachmentPath, composeNote, converterActiveMirror, focusTasks, islandListening, parseNoteFile, selectUpcoming } from "./bridgeHelpers";
+import { useIslandSettings } from "./settings";
 import type { IslandAction, IslandNoteResult, IslandSnapshot } from "./types";
 
 const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
@@ -71,7 +73,23 @@ async function writeNote(action: Extract<IslandAction, { type: "note" }>): Promi
   }
 }
 
+function useConverterActive() {
+  const [enabled] = useIslandEnabled();
+  const [settings] = useIslandSettings();
+  const active = enabled === true && settings.tabs.convert;
+  const [mirror] = useState(() =>
+    converterActiveMirror(converterApi.setActive, async () => {
+      const { listen, emit } = await import("@tauri-apps/api/event");
+      return islandListening(listen, emit);
+    }),
+  );
+  useEffect(() => {
+    if (enabled !== null) mirror(active);
+  }, [mirror, enabled, active]);
+}
+
 function Bridge() {
+  useConverterActive();
   const queryClient = useQueryClient();
   const tasks = useTasks();
   const timer = usePomodoro();

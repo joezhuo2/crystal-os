@@ -624,6 +624,50 @@ The island is built to cost little while it is only a pill: it refreshes system 
 
 ---
 
+## Converter
+
+The island's **Convert** tab converts and edits files with ffmpeg and a few other tools. Windows only. Its options are in **Settings → Converter**. Files never leave your PC.
+
+**Starting a job**
+
+- Drag a file over the collapsed pill: the island opens on Convert with the drop box lit. Drop it there, or use **Browse**. To drop on another tab (Notes or a Claude card), hold the file over that tab's button for a moment: the island switches to it, and you drop there.
+- Right-click a file in Explorer and pick Convert with Crystal OS. Off by default; **Settings → Converter** turns it on. It runs the app with `--convert "<path>"`.
+- Two hotkeys, both unset until you set them in **Settings → Keyboard shortcuts**: **Convert the Explorer selection** and **Convert the clipboard** (copied files, a copied image, or a copied image URL).
+- While you drag files, a preset's quick key starts that preset at once.
+
+The tab reads the type from the file's first bytes. For a mixed batch it uses the most common type and leaves the rest. Pick **Convert** or **Edit**, pick a format and any number of edits (several can be combined into one job), set any options, check the estimate (`~7.2 MB`, `~960x540`) and press **Start**.
+
+| Kind | Convert to or edit |
+|------|--------------------|
+| Image | Other image formats, animated GIF, PDF, text through OCR, favicon; quality, resize, rotate, crop, grayscale, strip metadata or GPS, lossless, remove background |
+| Several images | One multi-page PDF, or a slideshow |
+| Video | MP4, WebM, GIF and others; shrink to 8, 25 or 50 MB, 1080p or 720p, 30 fps, mute, rotate, first 30 s, 2x speed, HDR to SDR, thumbnail, contact sheet |
+| Audio | MP3, WAV, FLAC and others, M4R ringtone, SRT subtitles; louder or quieter, normalize, trim silence, mono, 128 kbps |
+| Document, spreadsheet, slides | PDF and other office formats |
+| PDF | Merge several, text, PNG or JPG pages, compress |
+| Markdown | Document formats |
+| Archive | ZIP, extract |
+
+**Presets.** The tiles include your own presets for files of their type. Add, edit, reorder, delete (with Undo) and restore them, give each a quick key, run custom ffmpeg arguments, and import or export them as JSON, in **Settings → Converter**.
+
+**Queue.** A job started while another runs waits its turn. The pill shows how many are waiting. Cancel a job any time.
+
+**Progress.** After **Start** the panel closes and the pill widens to show a ring with the stage, percent, time left and speed. When the job ends the ring becomes a check with the result (`report.pdf saved`, `4 of 5 done, 1 failed`), then the pill shrinks. A failed job shows a short reason, **Copy error** and **Open log**, and stays until you open and close the island or press **Dismiss**. Jobs of 10 seconds or more also send a Windows notification while the island is hidden. The PC stays awake during a job and ffmpeg runs at below-normal priority.
+
+**Where output goes.** Next to the original, or in a folder you pick (**Save to**); images copied from the clipboard go to Pictures. A name that exists gets a number, never overwritten. **Replace original** (off by default) moves the original to the Recycle Bin after a success. Done offers **Show in folder**, **Copy to clipboard** (or **Copy when done**) and **Undo last conversion**; the empty tab lists the last 8 outputs from this session.
+
+**Other options.** Hardware encoding, parallel files for images and audio, sounds, the Done delay, and the whisper model.
+
+**Tools.** ffmpeg is not bundled. It is found on PATH or installed on demand with winget, as are LibreOffice (documents) and Ghostscript (PDF compression). whisper.cpp and its model (SRT) are downloaded with a checksum check. rembg (remove background) is installed with pip in a terminal window. A tile that needs a missing tool says so, for example "Needs ffmpeg". **Settings → Converter** lists each tool with an Install button.
+
+**Limits**
+
+- Windows only.
+- Dragging an image straight out of a browser onto the island is not supported; copy the image and use the clipboard hotkey.
+- If the island is off, nothing opens the Convert tab; turn it on in **Settings → Dynamic island**.
+
+---
+
 ## Command palette
 
 Global search over tasks, transactions, Courier mail (by subject, sender, company or preview; picking one opens the email), Horizon events (by title, location or description, 30 days back to 90 days ahead; picking one opens it), vault note bodies, Nebula chats (by title or message text, with the matching line; picking one opens it in The Nebula, desktop), the active Nebula project's saved prompts (picking one opens The Nebula with it in the composer) and Settings sections (picking one scrolls to it and unfolds it), plus natural-language `add` / `log` commands and quick actions for a new capture or a new calendar event.
