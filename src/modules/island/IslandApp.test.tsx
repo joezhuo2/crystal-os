@@ -80,10 +80,11 @@ describe("IslandApp opening on Convert", () => {
   });
 
   it("goes back to the remembered tab on the next opening", async () => {
-    await mount();
+    const { container } = await mount();
     emit("island://pointer-in");
     dragEnter();
     await screen.findByText("convert panel");
+    await waitFor(() => expect(container.querySelector<HTMLElement>(".island-shell")!.style.clipPath).toBe("inset(0 round 20px)"));
     emit("island://pointer-out");
     await waitFor(() => expect(screen.queryAllByRole("tab")).toHaveLength(0));
     emit("island://pointer-in");
