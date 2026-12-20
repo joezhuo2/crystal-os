@@ -289,9 +289,9 @@ fn finish(
     let _ = std::fs::write(log_path(), failed.join("\n"));
   }
   let message = match (failed.len(), outputs.as_slice()) {
+    (0 | 1, []) => "Failed".to_string(),
     (0, [one]) => format!("{} saved", convert::file_name(one)),
     (0, many) => format!("{} files saved", many.len()),
-    (1, []) => "Failed".to_string(),
     (n, _) => format!("{} of {total} done, {n} failed", total.saturating_sub(n)),
   };
   let error = failed.first().cloned();
