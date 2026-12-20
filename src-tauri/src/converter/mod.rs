@@ -101,10 +101,11 @@ pub(crate) fn save_config(app: &AppHandle, config: &Config) -> Result<(), String
 }
 
 pub(crate) fn check_presets(presets: &[Preset]) -> Result<(), String> {
-  if presets.is_empty() {
-    return Ok(());
+  for (i, preset) in presets.iter().enumerate() {
+    config::import_presets(&config::export_presets(std::slice::from_ref(preset)))
+      .map_err(|e| e.replacen("Preset 1:", &format!("Preset {}:", i + 1), 1))?;
   }
-  config::import_presets(&config::export_presets(presets)).map(drop)
+  Ok(())
 }
 
 fn imported() -> Option<Config> {
@@ -221,5 +222,20 @@ pub mod commands {
   #[tauri::command]
   pub async fn converter_set_active() -> Result<(), String> {
     Err(NEEDS_WINDOWS.into())
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::check_presets;
+  use super::config::Preset;
+
+  #[test]
+  fn checks_each_preset_without_the_import_cap() {
+    let good = Preset::default();
+    assert!(check_presets(&vec![good.clone(); 60]).is_ok());
+    let bad = Preset { name: String::new(), ..Preset::default() };
+    let err = check_presets(&[good.clone(), good, bad]).unwrap_err();
+    assert!(err.starts_with("Preset 3:"), "{err}");
   }
 }
