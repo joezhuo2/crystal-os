@@ -1,0 +1,57 @@
+import { createContext, useEffect, useState, useSyncExternalStore } from "react";
+import { CONVERTER_STATE_EVENT, converterApi } from "./api";
+import type { ConverterState } from "./types";
+
+export const IDLE_STATE: ConverterState = { phase: "idle", job: null, waiting: 0, result: null, recent: [], can_undo: false };
+
+export function useConverter(): ConverterState {
+  const [state, setState] = useState(IDLE_STATE);
+  useEffect(() => {
+    let alive = true;
+    let heard = false;
+    let stop = () => {};
+    import("@tauri-apps/api/event")
+      .then(({ listen }) =>
+        listen<ConverterState>(CONVERTER_STATE_EVENT, (e) => {
+          heard = true;
+          setState(e.payload);
+        }),
+      )
+      .then((unlisten) => (alive ? (stop = unlisten) : unlisten()))
+      .catch(() => undefined);
+    converterApi
+      .state()
+      .then((s) => alive && !heard && setState(s))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+  return state;
+}
+
+let files: string[] = [];
+const listeners = new Set<() => void>();
+const set = (next: string[]) => {
+  files = next;
+  listeners.forEach((fn) => fn());
+};
+
+export const converterFiles = {
+  get: () => files,
+  add: (paths: string[]) => {
+    const next = [...new Set([...files, ...paths])];
+    if (next.length !== files.length) set(next);
+  },
+  replace: (paths: string[]) => set(paths),
+  clear: () => files.length && set([]),
+  subscribe: (fn: () => void) => {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  },
+};
+
+export const useConverterFiles = () => useSyncExternalStore(converterFiles.subscribe, converterFiles.get);
+
+export const ConvertPanel = createContext<{ close: () => void }>({ close: () => undefined });

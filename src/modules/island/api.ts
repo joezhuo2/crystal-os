@@ -15,7 +15,7 @@ export const ISLAND_ACTION_EVENT = "island://action";
 export const ISLAND_NOTE_RESULT_EVENT = "island://note-result";
 export const ISLAND_MARKER = "__CRYSTAL_ISLAND__";
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(command, args);
 }
