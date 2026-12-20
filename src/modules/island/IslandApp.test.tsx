@@ -131,10 +131,12 @@ describe("IslandApp pill width during a conversion", () => {
     expect(clip(container)).toBe("inset(0 70px 364px 70px round 18px)");
   });
 
-  it("keeps the normal pill when conversion progress is off", async () => {
+  it("widens the pill to match the hover area even when conversion progress is off", async () => {
     localStorage.setItem("island.settings", JSON.stringify({ pill: { converter: false } }));
     const { container } = await mount();
     emit("converter://state", RUNNING);
+    expect(clip(container)).toBe("inset(0 10px 364px 10px round 18px)");
+    emit("converter://state", { ...RUNNING, phase: "idle" });
     expect(clip(container)).toBe("inset(0 70px 364px 70px round 18px)");
   });
 });

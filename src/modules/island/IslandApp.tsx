@@ -59,7 +59,7 @@ function Island() {
   const [settings] = useIslandSettings();
   const converter = useConverter();
   useConverterDismiss(converter, shown, settings.pill.converter);
-  const wide = converter.phase !== "idle" && settings.pill.converter;
+  const wide = converter.phase !== "idle";
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);
     return TABS.filter((t) => ids.includes(t.id));
