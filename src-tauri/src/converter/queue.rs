@@ -143,18 +143,13 @@ pub fn state() -> ConverterState {
 }
 
 pub fn start(app: &AppHandle, files: Vec<PathBuf>, preset: Preset) -> u64 {
-  let sounds = super::load_config(app).sounds;
-  let (id, idle) = update(app, |q| {
+  let id = update(app, |q| {
     let id = q.next_id;
     q.next_id += 1;
-    let idle = q.cancel.is_none() && q.pending.is_empty();
     q.pending.push_back(Pending { id, files, preset });
-    (id, idle)
+    id
   });
   WAKE.notify_one();
-  if idle && sounds {
-    sys::play(Sound::Start);
-  }
   id
 }
 
@@ -218,6 +213,9 @@ fn run(app: &AppHandle, pending: Pending) {
       started_at: now_ms(),
     });
   });
+  if config.sounds {
+    sys::play(Sound::Start);
+  }
   let out_dir = (config.output_mode == OutputMode::Folder && !config.output_folder.trim().is_empty())
     .then(|| PathBuf::from(config.output_folder.trim()))
     .or_else(|| {
