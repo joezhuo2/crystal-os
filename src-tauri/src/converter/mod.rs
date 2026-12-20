@@ -133,8 +133,8 @@ pub(crate) fn check_presets(presets: &[Preset]) -> Result<(), String> {
 
 fn imported() -> Option<Config> {
   let path = PathBuf::from(std::env::var_os("APPDATA")?).join("crystal-converter").join("config.json");
-  let config: Config = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
-  check_presets(&config.presets).ok()?;
+  let mut config: Config = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+  config.presets.retain(|preset| check_presets(std::slice::from_ref(preset)).is_ok());
   Some(config)
 }
 
