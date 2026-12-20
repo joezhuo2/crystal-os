@@ -199,11 +199,11 @@ pub fn toast(title: &str, body: &str) {
         Data::Xml::Dom::XmlDocument,
         UI::Notifications::{ToastNotification, ToastNotificationManager},
     };
-    const AUMID: &str = "CrystalConverter";
+    const AUMID: &str = "com.crystalos.desktop";
     reg_set(
         &format!(r"Software\Classes\AppUserModelId\{AUMID}"),
         Some("DisplayName"),
-        "Crystal Converter",
+        "Crystal OS",
     );
     let xml = format!(
         "<toast><visual><binding template=\"ToastText02\"><text id=\"1\">{}</text><text id=\"2\">{}</text></binding></visual></toast>",
