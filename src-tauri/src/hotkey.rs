@@ -359,7 +359,7 @@ pub async fn set_global_shortcut<R: Runtime>(
   }
 
   if let Err(err) = register(&app, action, &accelerator) {
-    status.registered = register(&app, action, &previous).is_ok();
+    status.registered = !previous.is_empty() && register(&app, action, &previous).is_ok();
     return Err(err);
   }
 
@@ -367,7 +367,7 @@ pub async fn set_global_shortcut<R: Runtime>(
     // Registered but not saved: keep the old combo so the next launch agrees
     // with what is active now.
     let _ = unregister(&app, action, &accelerator);
-    status.registered = register(&app, action, &previous).is_ok();
+    status.registered = !previous.is_empty() && register(&app, action, &previous).is_ok();
     return Err(format!("Could not save the shortcut: {err}"));
   }
 
