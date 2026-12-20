@@ -39,9 +39,12 @@ pub fn run() {
       #[cfg(windows)]
       {
         let paths = converter::entry::paths_from_args(&args);
-        if !paths.is_empty() && converter::is_active() {
-          converter::deliver_files(app, paths);
-          return;
+        if !paths.is_empty() {
+          if converter::is_active() {
+            converter::deliver_files(app, paths);
+            return;
+          }
+          converter::entry::hold(paths);
         }
       }
       #[cfg(not(windows))]
