@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::Foundation::HWND;
 
-use super::config::{self, Config, OutputMode, Preset};
+use super::config::{self, Category, Config, OutputMode, Preset};
 use super::convert::{self, Event, Job};
 use super::import;
 use super::sys::{self, Sound};
@@ -107,10 +107,18 @@ fn now_ms() -> u64 {
 }
 
 pub(crate) fn target(preset: &Preset) -> String {
-  if preset.name.eq_ignore_ascii_case(&preset.format) {
-    preset.format.clone()
-  } else {
+  let format = preset.format.as_str();
+  if preset.name.eq_ignore_ascii_case(format) {
+    return preset.format.clone();
+  }
+  let special = matches!(format, "" | "nobg" | "merge" | "zip" | "extract" | "txt")
+    || (format == "pdf" && preset.category == Category::Document)
+    || !preset.op.is_empty()
+    || preset.favicon;
+  if special {
     preset.name.clone()
+  } else {
+    format!("{format} + {}", preset.name)
   }
 }
 
@@ -332,4 +340,21 @@ fn finish(
       seconds,
     });
   });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::target;
+  use crate::converter::config::{Category, Preset};
+
+  #[test]
+  fn labels_conversions_edits_and_both() {
+    let with = |format: &str, name: &str, category| Preset { format: format.into(), ..Preset::named(name, category) };
+    assert_eq!(target(&Preset::convert_to("webm")), "webm");
+    assert_eq!(target(&Preset::named("8 MB", Category::Video)), "8 MB");
+    assert_eq!(target(&with("webm", "8 MB Mute", Category::Video)), "webm + 8 MB Mute");
+    assert_eq!(target(&with("pdf", "Screen", Category::Document)), "Screen");
+    assert_eq!(target(&with("nobg", "No background", Category::Image)), "No background");
+    assert_eq!(target(&Preset { op: "thumb".into(), ..with("jpg", "Thumbnail", Category::Video) }), "Thumbnail");
+  }
 }
