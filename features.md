@@ -635,7 +635,7 @@ The island's **Convert** tab converts and edits files with ffmpeg and a few othe
 - Two hotkeys, both unset until you set them in **Settings → Keyboard shortcuts**: **Convert the Explorer selection** and **Convert the clipboard** (copied files, a copied image, or a copied image URL).
 - While you drag files, a preset's quick key starts that preset at once.
 
-The tab reads the type from the file's first bytes. For a mixed batch it uses the most common type and leaves the rest. Pick **Convert** or **Edit**, pick a tile, set any options, check the estimate (`~7.2 MB`, `~960x540`) and press **Start**.
+The tab reads the type from the file's first bytes. For a mixed batch it uses the most common type and leaves the rest. Pick **Convert** or **Edit**, pick a format and any number of edits (several can be combined into one job), set any options, check the estimate (`~7.2 MB`, `~960x540`) and press **Start**.
 
 | Kind | Convert to or edit |
 |------|--------------------|
