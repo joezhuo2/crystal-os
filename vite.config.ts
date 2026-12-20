@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { readFileSync } from "fs";
@@ -14,6 +14,27 @@ import { createAiConfig } from "./server/ai/config";
 import { dataApi } from "./server/data/plugin";
 import { localSessionApi } from "./server/auth/localSession";
 import { createLocalVerifier, createRequireUser } from "./server/auth/requireUser";
+
+const islandStaysOffMain = (): Plugin => ({
+  name: "island-stays-off-main",
+  generateBundle(_, bundle) {
+    const entry = (name: string) => Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry && c.name === name);
+    const main = entry("main");
+    const lite = entry("lite");
+    if (!main || !lite) return;
+    const seen = new Map<string, number>();
+    const walk = (file: string, trail: string[], lazyHops: number) => {
+      if (file === main.fileName) this.error(`lite.html would load the main app: ${[...trail, file].join(" -> ")}`);
+      if ((seen.get(file) ?? -1) >= lazyHops) return;
+      seen.set(file, lazyHops);
+      const chunk = bundle[file];
+      if (chunk?.type !== "chunk") return;
+      for (const next of chunk.imports) walk(next, [...trail, file], 0);
+      if (lazyHops > 0) for (const next of chunk.dynamicImports) walk(next, [...trail, file], lazyHops - 1);
+    };
+    walk(lite.fileName, [], 2);
+  },
+});
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -94,6 +115,7 @@ export default defineConfig(({ mode }) => {
         requireUser,
       ),
       mode === "development" && componentTagger(),
+      islandStaysOffMain(),
     ].filter(Boolean),
     resolve: {
       alias: {
