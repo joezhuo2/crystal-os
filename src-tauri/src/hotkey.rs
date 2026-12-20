@@ -297,6 +297,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
     let accelerator = crate::settings::get_string(app, action.settings_key())
       .unwrap_or_else(|| action.default_accelerator().to_string());
     if accelerator.is_empty() {
+      *statuses.get_mut(action) = HotkeyStatus { accelerator, registered: false, error: None };
       continue;
     }
 
