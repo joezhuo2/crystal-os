@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({ config: vi.fn(), dismiss: vi.fn(), reveal: vi.fn
 vi.mock("./api", () => ({ converterApi: api, CONVERTER_STATE_EVENT: "converter://state" }));
 
 const { PillConverter } = await import("./PillConverter");
-const { IDLE_STATE } = await import("./useConverter");
+const { IDLE_STATE, useConverterDismiss } = await import("./useConverter");
 
 const NOW = 1_800_000_000_000;
 const RUNNING: ConverterState = {
@@ -88,6 +88,42 @@ describe("PillConverter", () => {
     advance(60_000);
     expect(api.dismiss).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(api.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a queued second job's progress after the first one's Done and never dismisses it", async () => {
+    const Island = ({ state }: { state: ConverterState }) => {
+      useConverterDismiss(state, false);
+      return <PillConverter state={state} />;
+    };
+    const ui = (state: ConverterState) => (
+      <TooltipProvider>
+        <Island state={state} />
+      </TooltipProvider>
+    );
+    const { rerender } = render(ui({ ...RUNNING, waiting: 1 }));
+    expect(screen.getByText("clip.mp4")).toBeInTheDocument();
+    rerender(ui({ ...DONE, waiting: 1 }));
+    await flush();
+    expect(screen.getByRole("status").textContent).toBe("clip.webm saved");
+    advance(1000);
+    const second: ConverterState = {
+      ...DONE,
+      phase: "running",
+      job: { id: 2, name: "talk.mp4", target: "mp3", index: 0, total: 1, fraction: 0.2, speed: null, started_at: NOW },
+    };
+    rerender(ui(second));
+    await flush();
+    expect(screen.getByRole("img", { name: "20%" })).toBeInTheDocument();
+    expect(screen.getByText("talk.mp4")).toBeInTheDocument();
+    expect(screen.getByText("mp3")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+    advance(60_000);
+    expect(api.dismiss).not.toHaveBeenCalled();
+    rerender(ui({ ...DONE, result: { ...DONE.result!, outputs: ["C:\\v\\talk.mp3"], message: "talk.mp3 saved" } }));
+    await flush();
+    expect(screen.getByRole("status").textContent).toBe("talk.mp3 saved");
+    advance(1500);
     expect(api.dismiss).toHaveBeenCalledTimes(1);
   });
 
