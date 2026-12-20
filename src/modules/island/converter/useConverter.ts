@@ -45,7 +45,9 @@ export const converterFiles = {
     if (next.length !== files.length) set(next);
   },
   replace: (paths: string[]) => set(paths),
-  clear: () => files.length && set([]),
+  clear: () => {
+    if (files.length) set([]);
+  },
   subscribe: (fn: () => void) => {
     listeners.add(fn);
     return () => void listeners.delete(fn);

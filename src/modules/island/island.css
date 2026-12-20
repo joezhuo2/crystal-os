@@ -85,6 +85,34 @@
   }
 }
 
+.convert-ring {
+  transition:
+    stroke-dashoffset 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    stroke 200ms ease-out;
+}
+
+.convert-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: convert-spin 1s linear infinite;
+}
+
+@keyframes convert-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.convert-bob {
+  animation: convert-bob 900ms cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+}
+
+@keyframes convert-bob {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .island-shell,
   .island-panel {
@@ -96,8 +124,14 @@
     animation: none;
   }
 
-  .island-drop {
+  .island-drop,
+  .convert-ring {
     transition: none;
+  }
+
+  .convert-spin,
+  .convert-bob {
+    animation: none;
   }
 
   .island-ripple {

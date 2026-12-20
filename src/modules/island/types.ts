@@ -161,7 +161,7 @@ export interface IslandNoteResult {
   error: string | null;
 }
 
-export type IslandTab = "home" | "claude" | "system" | "stocks" | "focus" | "notes";
+export type IslandTab = "home" | "claude" | "system" | "stocks" | "focus" | "notes" | "convert";
 
 export interface LiveMoment {
   id: string;

@@ -34,6 +34,7 @@ export const DEFAULT_PRESET: Preset = {
   args: "",
 };
 
+const MAX_NAME = 64;
 const IGNORED = new Set<keyof Preset>(["name", "wheel", "category", "key"]);
 const SHARED: Partial<Record<keyof Preset, string>> = {
   max_dim: "dims",
@@ -70,7 +71,7 @@ export function composePreset(selected: Choice[], category: Category): Preset | 
   const edits = selected.filter((c) => c.kind === "modify");
   return {
     ...merged,
-    name: (edits.length ? edits : selected).map((c) => c.preset.name).join(" "),
+    name: (edits.length ? edits : selected).map((c) => c.preset.name).join(" ").slice(0, MAX_NAME),
     wheel: edits.length ? "modify" : "convert",
     category,
   };

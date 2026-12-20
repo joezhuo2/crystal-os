@@ -39,6 +39,7 @@ const TAB_LABELS: Record<IslandTab, string> = {
   stocks: "Stocks",
   focus: "Focus",
   notes: "Notes",
+  convert: "Convert",
 };
 
 const SOUND_LABELS: Record<ClaudeSound, string> = {

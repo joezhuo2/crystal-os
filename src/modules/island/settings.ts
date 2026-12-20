@@ -8,7 +8,7 @@ export const ISLAND_SETTINGS_KEY = "island.settings";
 export const PILL_ITEMS = ["cpu", "ram", "igpu", "dgpu", "timer", "orb", "ticker", "moments"] as const;
 export type PillItem = (typeof PILL_ITEMS)[number];
 
-export const ISLAND_TABS: readonly IslandTab[] = ["home", "claude", "system", "stocks", "focus", "notes"];
+export const ISLAND_TABS: readonly IslandTab[] = ["home", "claude", "system", "stocks", "focus", "notes", "convert"];
 export const ISLAND_WARNING_KINDS: readonly IslandWarningKind[] = ["mic", "camera", "battery", "temp", "disk", "memory"];
 
 export interface IslandSettings {

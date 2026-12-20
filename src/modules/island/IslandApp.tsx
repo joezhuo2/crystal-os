@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Activity, Bot, Home, NotebookPen, Timer, TrendingUp, type LucideIcon } from "lucide-react";
+import { LazyMotion, MotionConfig } from "framer-motion";
+import { Activity, ArrowLeftRight, Bot, Home, NotebookPen, Timer, TrendingUp, type LucideIcon } from "lucide-react";
 import { GlideEffect } from "@/components/crystal/GlideEffect";
 import { GlassTip } from "@/components/ui/glass-tooltip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
+import { ConvertPanel } from "./converter/useConverter";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
 import { useIslandSettings, visibleTabs } from "./settings";
 import { ClaudeTab } from "./tabs/ClaudeTab";
+import { ConvertTab } from "./tabs/ConvertTab";
 import { FocusTab } from "./tabs/FocusTab";
 import { HomeTab } from "./tabs/HomeTab";
 import { NotesTab } from "./tabs/NotesTab";
@@ -30,7 +33,10 @@ const TABS: { id: IslandTab; label: string; Icon: LucideIcon; Panel: () => React
   { id: "stocks", label: "Stocks", Icon: TrendingUp, Panel: StocksTab },
   { id: "focus", label: "Focus", Icon: Timer, Panel: FocusTab },
   { id: "notes", label: "Notes", Icon: NotebookPen, Panel: NotesTab },
+  { id: "convert", label: "Convert", Icon: ArrowLeftRight, Panel: ConvertTab },
 ];
+
+const loadMotionFeatures = () => import("@/lib/motionFeatures").then((mod) => mod.default);
 
 function typingInField(): boolean {
   const el = document.activeElement;
@@ -106,6 +112,7 @@ function Island() {
     };
   }, [expand, collapse]);
 
+  const panel = useMemo(() => ({ close: collapse }), [collapse]);
   const active = tabs.find((t) => t.id === tab) ?? tabs[0];
 
   const onTabKey = (e: KeyboardEvent) => {
@@ -171,7 +178,9 @@ function Island() {
               className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <div key={active.id} className="island-enter h-full min-w-0">
-                <active.Panel />
+                <ConvertPanel.Provider value={panel}>
+                  <active.Panel />
+                </ConvertPanel.Provider>
               </div>
             </div>
           </div>
@@ -184,8 +193,12 @@ function Island() {
 
 export function IslandApp() {
   return (
-    <TooltipProvider>
-      <Island />
-    </TooltipProvider>
+    <LazyMotion features={loadMotionFeatures}>
+      <MotionConfig reducedMotion="user">
+        <TooltipProvider>
+          <Island />
+        </TooltipProvider>
+      </MotionConfig>
+    </LazyMotion>
   );
 }

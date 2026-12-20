@@ -14,6 +14,7 @@ describe("mergeIslandSettings", () => {
     expect(merged.pill.ram).toBe(true);
     expect(merged.tabs.notes).toBe(false);
     expect(merged.tabs.home).toBe(true);
+    expect(merged.tabs.convert).toBe(true);
     expect(merged.warnings).toEqual(DEFAULT_ISLAND_SETTINGS.warnings);
   });
 
@@ -34,16 +35,16 @@ describe("mergeIslandSettings", () => {
 
 describe("visibleTabs", () => {
   it("lists tabs in the fixed order", () => {
-    expect(visibleTabs(DEFAULT_ISLAND_SETTINGS)).toEqual(["home", "claude", "system", "stocks", "focus", "notes"]);
+    expect(visibleTabs(DEFAULT_ISLAND_SETTINGS)).toEqual(["home", "claude", "system", "stocks", "focus", "notes", "convert"]);
   });
 
   it("skips hidden tabs", () => {
     const settings = mergeIslandSettings({ tabs: { home: false, system: false } });
-    expect(visibleTabs(settings)).toEqual(["claude", "stocks", "focus", "notes"]);
+    expect(visibleTabs(settings)).toEqual(["claude", "stocks", "focus", "notes", "convert"]);
   });
 
   it("falls back to home when every tab is off", () => {
-    const off = { home: false, claude: false, system: false, stocks: false, focus: false, notes: false };
+    const off = { home: false, claude: false, system: false, stocks: false, focus: false, notes: false, convert: false };
     expect(visibleTabs(mergeIslandSettings({ tabs: off }))).toEqual(["home"]);
   });
 });

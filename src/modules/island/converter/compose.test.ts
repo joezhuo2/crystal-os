@@ -84,6 +84,11 @@ describe("composePreset", () => {
       category: "video",
     });
   });
+
+  it("keeps the name within the 64 characters a preset allows", () => {
+    const many = Array.from({ length: 8 }, (_, i) => modify(`Long edit name ${i}`, { fps: i + 1 }));
+    expect(composePreset(many, "image")!.name).toHaveLength(64);
+  });
 });
 
 describe("targetLabel", () => {

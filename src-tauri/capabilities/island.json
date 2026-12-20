@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "island",
-  "description": "The dynamic island window (src-tauri/src/island/). It reads system stats, warnings, Claude Code session activity and stock quotes through the island commands, resizes itself, and talks to the main webview by events; it has no access to the vault, terminal, harness or any other app command.",
+  "description": "The dynamic island window (src-tauri/src/island/). It reads system stats, warnings, Claude Code session activity and stock quotes through the island commands, resizes itself, opens the file picker for the Convert tab's Browse button (dialog:allow-open), and talks to the main webview by events; it has no access to the vault, terminal, harness or any other app command.",
   "windows": ["island"],
   "permissions": [
     "core:event:default",
@@ -40,6 +40,7 @@
     "allow-converter-import-selection",
     "allow-converter-import-clipboard",
     "allow-converter-set-active",
+    "dialog:allow-open",
     "core:window:allow-start-dragging"
   ]
 }
