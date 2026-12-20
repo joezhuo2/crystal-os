@@ -19,6 +19,7 @@ use windows::{
                 DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL, TYMED_ISTREAM,
             },
             DataExchange::RegisterClipboardFormatW,
+            Threading::GetCurrentProcessId,
             Memory::{GlobalLock, GlobalSize, GlobalUnlock},
             Ole::{OleGetClipboard, ReleaseStgMedium, CF_DIB, CF_HDROP},
             Variant::{VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_I4},
@@ -30,7 +31,10 @@ use windows::{
                 CFSTR_FILEDESCRIPTORW, CFSTR_INETURLW, FILEDESCRIPTORW, KF_FLAG_DEFAULT,
                 SIGDN_FILESYSPATH, SVGIO_SELECTION, SWC_DESKTOP, SWFO_NEEDDISPATCH,
             },
-            WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, IsWindowVisible},
+            WindowsAndMessaging::{
+                GetClassNameW, GetForegroundWindow, GetTopWindow, GetWindow, GetWindowThreadProcessId,
+                IsWindowVisible, GW_HWNDNEXT,
+            },
         },
     },
 };
@@ -168,6 +172,23 @@ fn view_paths(view: &IFolderView) -> Vec<PathBuf> {
     }
 }
 
+fn is_own(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid as *mut u32)) };
+    pid == unsafe { GetCurrentProcessId() }
+}
+
+fn topmost(frames: &[HWND]) -> Option<HWND> {
+    let mut hwnd = unsafe { GetTopWindow(None) }.ok();
+    while let Some(h) = hwnd {
+        if frames.contains(&h) {
+            return Some(h);
+        }
+        hwnd = unsafe { GetWindow(h, GW_HWNDNEXT) }.ok();
+    }
+    None
+}
+
 pub fn explorer_selection() -> Vec<PathBuf> {
     unsafe {
         let fg = GetForegroundWindow();
@@ -176,15 +197,17 @@ pub fn explorer_selection() -> Vec<PathBuf> {
             return Vec::new();
         };
         let count = windows.Count().unwrap_or(0);
-        for i in 0..count {
-            let Ok(d) = windows.Item(&variant_i32(i)) else {
-                continue;
-            };
-            if let Some((frame, view)) = shell_view(&d) {
-                if frame == fg {
-                    return view_paths(&view);
-                }
-            }
+        let views: Vec<(HWND, IFolderView)> = (0..count)
+            .filter_map(|i| shell_view(&windows.Item(&variant_i32(i)).ok()?))
+            .collect();
+        let fg = if is_own(fg) {
+            let frames: Vec<HWND> = views.iter().map(|(frame, _)| *frame).collect();
+            topmost(&frames).unwrap_or(fg)
+        } else {
+            fg
+        };
+        if let Some((_, view)) = views.iter().find(|(frame, _)| *frame == fg) {
+            return view_paths(view);
         }
         let mut class = [0u16; 64];
         let n = GetClassNameW(fg, &mut class) as usize;
