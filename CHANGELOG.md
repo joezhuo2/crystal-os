@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.20] - 2026-12-20 - Crystal Converter moves into the island: a Convert tab, with progress in the pill.
+
 ### Added
 
 - **Convert tab in the island.** Drag a file onto the pill, or drop it in the tab, to convert or edit it with ffmpeg: images, video, audio, documents, PDFs and archives. Pick a tile, check the estimate and press Start. To drop on Notes or a Claude card instead, hold the file over that tab's button for a moment. Windows only; ffmpeg is found or installed on demand.
