@@ -31,6 +31,42 @@ export function useConverter(): ConverterState {
   return state;
 }
 
+const DONE_DELAY_MS = 1500;
+
+export function useConverterDismiss(state: ConverterState, held: boolean, pill: boolean) {
+  const done = state.phase === "done";
+  const quiet = state.phase === "failed" && !pill;
+  const ending = done || quiet;
+  const [delay, setDelay] = useState<number | null>(null);
+  const [opened, setOpened] = useState(false);
+
+  useEffect(() => {
+    if (!ending) return setDelay(null);
+    let alive = true;
+    converterApi
+      .config()
+      .then(
+        (config) => config.close_delay_ms,
+        () => DONE_DELAY_MS,
+      )
+      .then((ms) => alive && setDelay(ms));
+    return () => {
+      alive = false;
+    };
+  }, [ending]);
+
+  useEffect(() => {
+    if (!quiet) setOpened(false);
+    else if (held) setOpened(true);
+  }, [quiet, held]);
+
+  useEffect(() => {
+    if (!ending || held || delay === null || (quiet && !opened)) return;
+    const id = window.setTimeout(() => void converterApi.dismiss().catch(() => undefined), delay);
+    return () => window.clearTimeout(id);
+  }, [ending, quiet, opened, held, delay]);
+}
+
 export function useNow(ticking: boolean) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

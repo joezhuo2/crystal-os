@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Copy, FolderOpen, X } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { IconButton } from "@/components/ui/icon-button";
@@ -9,39 +8,15 @@ import { ProgressCheck } from "./ProgressCheck";
 import { useNow } from "./useConverter";
 import type { ConverterState } from "./types";
 
-const DONE_DELAY_MS = 1500;
 const BUTTON = "h-6 w-6 shrink-0 rounded-full border-0 bg-white/10 text-white hover:bg-white/20 hover:text-white [&>svg]:size-3";
 
 const quietly = (job: Promise<unknown>) => void job.catch(() => undefined);
 
-export function PillConverter({ state, held }: { state: ConverterState; held: boolean }) {
+export function PillConverter({ state }: { state: ConverterState }) {
   const done = state.phase === "done";
   const failed = state.phase === "failed";
   const job = state.phase === "running" ? state.job : null;
   const now = useNow(job !== null);
-  const [delay, setDelay] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!done) return setDelay(null);
-    let alive = true;
-    converterApi
-      .config()
-      .then(
-        (config) => config.close_delay_ms,
-        () => DONE_DELAY_MS,
-      )
-      .then((ms) => alive && setDelay(ms));
-    return () => {
-      alive = false;
-    };
-  }, [done]);
-
-  useEffect(() => {
-    if (!done || held || delay === null) return;
-    const id = window.setTimeout(() => quietly(converterApi.dismiss()), delay);
-    return () => window.clearTimeout(id);
-  }, [done, held, delay]);
-
   if (state.phase === "idle") return null;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const result = state.result;

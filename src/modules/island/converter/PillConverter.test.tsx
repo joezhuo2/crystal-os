@@ -27,14 +27,14 @@ const FAILED: ConverterState = {
   result: { outputs: [], failed: ["C:\\v\\clip.mp4"], total: 1, message: "clip.mp4 failed", error: "ffmpeg exited with code 1", seconds: 3 },
 };
 
-const view = (state: ConverterState, held = false) => {
-  const ui = (s: ConverterState, h: boolean) => (
+const view = (state: ConverterState) => {
+  const ui = (s: ConverterState) => (
     <TooltipProvider>
-      <PillConverter state={s} held={h} />
+      <PillConverter state={s} />
     </TooltipProvider>
   );
-  const result = render(ui(state, held));
-  return { ...result, update: (s: ConverterState, h: boolean) => result.rerender(ui(s, h)) };
+  const result = render(ui(state));
+  return { ...result, update: (s: ConverterState) => result.rerender(ui(s)) };
 };
 const flush = () => act(async () => {});
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -66,7 +66,7 @@ describe("PillConverter", () => {
   });
 
   it("shows the check, the result and the file actions when done", async () => {
-    view(DONE, true);
+    view(DONE);
     await flush();
     expect(screen.getByRole("img", { name: "Done" })).toBeInTheDocument();
     expect(screen.getByRole("status").textContent).toBe("clip.webm saved");
@@ -78,37 +78,6 @@ describe("PillConverter", () => {
     expect(api.reveal).toHaveBeenCalledWith("C:\\v\\clip.webm");
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(api.copy).toHaveBeenCalledWith(["C:\\v\\clip.webm"]);
-  });
-
-  it("dismisses the done state after the converter's close delay", async () => {
-    view(DONE);
-    await flush();
-    advance(1499);
-    expect(api.dismiss).not.toHaveBeenCalled();
-    advance(1);
-    expect(api.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("falls back to 1.5 s when the config cannot be read", async () => {
-    api.config.mockRejectedValue(new Error("no config"));
-    view(DONE);
-    await flush();
-    advance(1500);
-    expect(api.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("holds the done state while hovered and starts the delay again when the pointer leaves", async () => {
-    const { update } = view(DONE);
-    await flush();
-    advance(1000);
-    update(DONE, true);
-    advance(5000);
-    expect(api.dismiss).not.toHaveBeenCalled();
-    update(DONE, false);
-    advance(1499);
-    expect(api.dismiss).not.toHaveBeenCalled();
-    advance(1);
-    expect(api.dismiss).toHaveBeenCalledTimes(1);
   });
 
   it("shows why a job failed and never dismisses it on its own", async () => {
@@ -127,7 +96,7 @@ describe("PillConverter", () => {
     window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes("reduce") })) as typeof window.matchMedia;
     try {
       const { container, update } = view(RUNNING);
-      update(DONE, true);
+      update(DONE);
       await flush();
       expect(screen.getByRole("status").textContent).toBe("clip.webm saved");
       expect(container.querySelector(".island-enter, .island-draw, .convert-ring, .convert-spin")).toBeNull();

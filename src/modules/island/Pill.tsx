@@ -60,7 +60,7 @@ function Ticker() {
   );
 }
 
-export function Pill({ converter, held }: { converter: ConverterState; held: boolean }) {
+export function Pill({ converter }: { converter: ConverterState }) {
   const { stats, claude, snapshot } = useIslandData();
   const [{ pill: show }] = useIslandSettings();
   const liveMoment = useLiveMoment();
@@ -82,7 +82,7 @@ export function Pill({ converter, held }: { converter: ConverterState; held: boo
     <div className="flex h-8 items-center gap-2 rounded-full px-3 text-white">
       <Rings stats={stats} show={show} />
       {converting ? (
-        <PillConverter state={converter} held={held} />
+        <PillConverter state={converter} />
       ) : moment ? (
         <span key={moment} className="island-enter min-w-0 flex-1 truncate text-xs font-medium" role="status">
           {moment}

@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
 import { CONVERTER_FILES_EVENT, CONVERTER_PING_EVENT, CONVERTER_READY_EVENT } from "./converter/api";
-import { ConvertPanel, converterFiles, useConverter } from "./converter/useConverter";
+import { ConvertPanel, converterFiles, useConverter, useConverterDismiss } from "./converter/useConverter";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
 import { useIslandSettings, visibleTabs } from "./settings";
@@ -58,6 +58,7 @@ function Island() {
   const dragOpens = useRef(false);
   const [settings] = useIslandSettings();
   const converter = useConverter();
+  useConverterDismiss(converter, shown, settings.pill.converter);
   const wide = converter.phase !== "idle" && settings.pill.converter;
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);
@@ -187,7 +188,7 @@ function Island() {
         style={{ clipPath: shown ? PANEL_CLIP : wide ? WIDE_PILL_CLIP : PILL_CLIP }}
       >
         <div className={`mx-auto ${wide ? "w-[420px]" : "w-[300px]"} shrink-0 cursor-grab p-0.5`} data-tauri-drag-region="deep">
-          <Pill converter={converter} held={shown} />
+          <Pill converter={converter} />
         </div>
         {open && (
           <div
