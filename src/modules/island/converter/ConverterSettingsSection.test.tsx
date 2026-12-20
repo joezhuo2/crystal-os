@@ -81,13 +81,30 @@ describe("ConverterSettingsSection options", () => {
     expect(within(row("Hardware encoding")).getByRole("switch")).toBeChecked();
     expect(within(row("Replace original")).getByRole("switch")).not.toBeChecked();
     expect(within(row("Copy when done")).getByRole("switch")).not.toBeChecked();
-    expect(row("Save to")).toHaveTextContent("Next to the original");
+    expect(within(row("Save to")).getByRole("button", { name: "Next to the original" })).toHaveAttribute("aria-pressed", "true");
     expect(row("Done delay")).toHaveTextContent("1.5 s");
     expect(row("Parallel files")).toHaveTextContent("4");
     expect(screen.getByText(/under Keyboard shortcuts/)).toBeInTheDocument();
     fireEvent.click(sounds);
     await waitFor(() => expect(api.setConfig).toHaveBeenCalled());
     expect(saved()).toEqual({ ...CONFIG, sounds: false });
+  });
+
+  it("saves Save to from its icon buttons", async () => {
+    await mount();
+    const folder = within(row("Save to")).getByRole("button", { name: "A folder" });
+    expect(folder).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(folder);
+    await waitFor(() => expect(saved().output_mode).toBe("folder"));
+    expect(within(row("Save to")).getByRole("button", { name: "A folder" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps both of two changes made back to back", async () => {
+    await mount();
+    fireEvent.click(within(row("Sounds")).getByRole("switch"));
+    fireEvent.click(within(row("Replace original")).getByRole("switch"));
+    await waitFor(() => expect(api.setConfig).toHaveBeenCalledTimes(2));
+    expect(saved()).toEqual({ ...CONFIG, sounds: false, replace_original: true });
   });
 
   it("shows a rejected save as text and puts the switch back", async () => {
@@ -131,6 +148,36 @@ describe("ConverterSettingsSection presets", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(saved().presets.at(-1)).toMatchObject({ name: "Tiny", key: 0x51, wheel: "modify", speed: 1 });
     expect(names()).toEqual(["Discord 10 MB", "Web", "Tiny"]);
+  });
+
+  it("sets Kind, Rotate and Crop from icon buttons", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Web" }));
+    const dialog = await screen.findByRole("dialog");
+    const kind = within(dialog).getByRole("group", { name: "Kind" });
+    expect(within(kind).getByRole("button", { name: "Convert" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(kind).getByRole("button", { name: "Edit" }));
+    expect(within(kind).getByRole("button", { name: "Edit" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "Rotate" })).getByRole("button", { name: "Rotate 90°" }));
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "Crop" })).getByRole("button", { name: "Crop 16:9" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved().presets[1]).toMatchObject({ wheel: "modify", rotate: 90, crop: "16:9" });
+  });
+
+  it("warns, without blocking, when the quick key is used by another preset", async () => {
+    api.config.mockResolvedValue({ ...structuredClone(CONFIG), presets: [preset("Taken", { key: 0x51 }), preset("Web", { wheel: "convert" })] });
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Web" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/Also used by/)).toBeNull();
+    const key = within(dialog).getByRole("button", { name: "Quick key" });
+    fireEvent.click(key);
+    fireEvent.keyDown(key, { key: "q", code: "KeyQ" });
+    expect(within(dialog).getByText("Also used by Taken")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved().presets[1].key).toBe(0x51);
   });
 
   it("edits a preset and keeps the editor open with the rejection message", async () => {

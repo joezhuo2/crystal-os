@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ClipboardCopy, Download, ExternalLink, FileUp, Loader2, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardCopy, Download, ExternalLink, File, FileUp, Folder,Loader2, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -14,6 +14,7 @@ import type { RowComponent } from "../IslandSettingsSection";
 import { useIslandSettings } from "../settings";
 import { converterApi } from "./api";
 import { CATEGORY_LABELS, KEYS_NOTE, KIND_LABELS, vkName } from "./format";
+import { IconChoice } from "./IconChoice";
 import { PresetEditor } from "./PresetEditor";
 import type { ConverterConfig, Preset, ToolStatus } from "./types";
 
@@ -311,7 +312,7 @@ function PresetsBlock({ Row, presets, keysUsable, savePresets, setPresets }: {
         )}
       </div>
       {editing && (
-        <PresetEditor preset={editing.preset} isNew={editing.index === null} keysUsable={keysUsable} onSave={saveEdit} onClose={() => setEditing(null)} />
+        <PresetEditor preset={editing.preset} others={presets.filter((_, i) => i !== editing.index)} isNew={editing.index === null} keysUsable={keysUsable} onSave={saveEdit} onClose={() => setEditing(null)} />
       )}
     </>
   );
@@ -339,7 +340,10 @@ export function ConverterSettingsSection({ Row }: { Row: RowComponent }) {
   if (loadError) return <Alert text={loadError} />;
   if (!config) return null;
 
-  const save = async (next: ConverterConfig): Promise<string | null> => {
+  const save = async (patch: Partial<ConverterConfig>): Promise<string | null> => {
+    const before = saved.current ?? config;
+    const next = { ...before, ...patch };
+    saved.current = next;
     setConfig(next);
     try {
       const c = await converterApi.setConfig(next);
@@ -347,15 +351,16 @@ export function ConverterSettingsSection({ Row }: { Row: RowComponent }) {
       setConfig(c);
       return null;
     } catch (err) {
-      setConfig(saved.current);
+      saved.current = before;
+      setConfig(before);
       return message(err);
     }
   };
 
-  const update = (patch: Partial<ConverterConfig>) => void save({ ...config, ...patch }).then(setError);
+  const update = (patch: Partial<ConverterConfig>) => void save(patch).then(setError);
 
   const setPresets = (presets: Preset[]) => {
-    const next = { ...config, presets };
+    const next = { ...(saved.current ?? config), presets };
     saved.current = next;
     setConfig(next);
   };
@@ -363,19 +368,15 @@ export function ConverterSettingsSection({ Row }: { Row: RowComponent }) {
   return (
     <>
       <Row title="Save to" description="Where converted files go. Names never overwrite an existing file.">
-        <Select value={config.output_mode} onValueChange={(v) => update({ output_mode: v as ConverterConfig["output_mode"] })}>
-          <SelectTrigger className="h-8 w-44 text-xs" aria-label="Save to">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="next_to_original" className="text-xs">
-              Next to the original
-            </SelectItem>
-            <SelectItem value="folder" className="text-xs">
-              A folder
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <IconChoice<ConverterConfig["output_mode"]>
+          label="Save to"
+          value={config.output_mode}
+          options={[
+            { value: "next_to_original", label: "Next to the original", icon: File },
+            { value: "folder", label: "A folder", icon: Folder },
+          ]}
+          onChange={(output_mode) => update({ output_mode })}
+        />
       </Row>
       {config.output_mode === "folder" && (
         <Row title="Output folder" description="The full path of the folder for converted files.">
@@ -413,8 +414,8 @@ export function ConverterSettingsSection({ Row }: { Row: RowComponent }) {
       </Row>
       <Alert text={error} />
       <p className="py-3 text-xs text-muted-foreground">The Convert the Explorer selection and Convert the clipboard hotkeys are under Keyboard shortcuts.</p>
-      <PresetsBlock Row={Row} presets={config.presets} keysUsable={usable} savePresets={(presets) => save({ ...config, presets })} setPresets={setPresets} />
-      <ToolsBlock Row={Row} model={config.whisper_model} onModel={(whisper_model) => save({ ...config, whisper_model })} />
+      <PresetsBlock Row={Row} presets={config.presets} keysUsable={usable} savePresets={(presets) => save({ presets })} setPresets={setPresets} />
+      <ToolsBlock Row={Row} model={config.whisper_model} onModel={(whisper_model) => save({ whisper_model })} />
     </>
   );
 }

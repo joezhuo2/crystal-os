@@ -31,6 +31,8 @@ const NAMED_KEYS: Record<string, [number, string]> = {
   Slash: [0xbf, "/"],
   Space: [0x20, "Space"],
   Enter: [0x0d, "Enter"],
+  NumpadEnter: [0x0d, "Enter"],
+  IntlBackslash: [0xe2, "\\"],
   Backspace: [0x08, "Backspace"],
   CapsLock: [0x14, "Caps Lock"],
   Insert: [0x2d, "Insert"],

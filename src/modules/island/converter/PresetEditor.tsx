@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ArrowLeftRight, Ban, Crop, RectangleHorizontal, RectangleVertical, RotateCw, SlidersHorizontal, Square, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,7 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORY_LABELS, KEYS_NOTE, KIND_LABELS, vkFromCode, vkName } from "./format";
+import { IconChoice } from "./IconChoice";
 import type { Category, Kind, Preset } from "./types";
+
+const RATIO_ICONS: Record<string, LucideIcon> = { "1:1": Square, "4:3": RectangleHorizontal, "16:9": RectangleHorizontal, "9:16": RectangleVertical };
 
 const FORMATS: Record<Category, string[]> = {
   image: ["png", "jpg", "webp", "avif", "gif", "ico", "bmp", "pdf"],
@@ -147,8 +150,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function PresetEditor({ preset, isNew, keysUsable, onSave, onClose }: {
+export function PresetEditor({ preset, others, isNew, keysUsable, onSave, onClose }: {
   preset: Preset;
+  others: Preset[];
   isNew: boolean;
   keysUsable: boolean;
   onSave: (preset: Preset) => Promise<string | null>;
@@ -165,7 +169,8 @@ export function PresetEditor({ preset, isNew, keysUsable, onSave, onClose }: {
     setSaving(false);
   };
 
-  const categories = withCurrent<Category>(["any", "image", "video", "audio", "document"], draft.category);
+  const clash = draft.key ? others.find((p) => p.key === draft.key) : undefined;
+  const categories =withCurrent<Category>(["any", "image", "video", "audio", "document"], draft.category);
 
   return (
     <ModalDialog onClose={onClose} scrim="background" described className="max-h-[85vh] max-w-2xl space-y-5 overflow-y-auto p-6 scrollbar-thin">
@@ -181,13 +186,17 @@ export function PresetEditor({ preset, isNew, keysUsable, onSave, onClose }: {
         <Field label="Name" hint="Shown on its tile">
           <Input value={draft.name} maxLength={64} onChange={(e) => set("name", e.target.value)} aria-label="Name" className="h-9" data-autofocus />
         </Field>
-        <ChoiceField<Kind>
-          label="Kind"
-          hint="Convert changes the format, Edit keeps it"
-          value={draft.wheel}
-          options={[["convert", KIND_LABELS.convert], ["modify", KIND_LABELS.modify]]}
-          onChange={(v) => set("wheel", v)}
-        />
+        <Field label="Kind" hint="Convert changes the format, Edit keeps it">
+          <IconChoice<Kind>
+            label="Kind"
+            value={draft.wheel}
+            options={[
+              { value: "convert", label: KIND_LABELS.convert, icon: ArrowLeftRight },
+              { value: "modify", label: KIND_LABELS.modify, icon: SlidersHorizontal },
+            ]}
+            onChange={(v) => set("wheel", v)}
+          />
+        </Field>
         <ChoiceField<Category>
           label="File type"
           value={draft.category}
@@ -204,6 +213,7 @@ export function PresetEditor({ preset, isNew, keysUsable, onSave, onClose }: {
         <Field label="Quick key" hint="Press while dragging a file to run this preset">
           <KeyField value={draft.key} disabled={!keysUsable} onChange={(vk) => set("key", vk)} />
           {!keysUsable && <p className="text-xs text-muted-foreground">{KEYS_NOTE}</p>}
+          {clash && <p className="text-xs text-amber-400">Also used by {clash.name}</p>}
         </Field>
       </Group>
 
@@ -217,19 +227,35 @@ export function PresetEditor({ preset, isNew, keysUsable, onSave, onClose }: {
       </Group>
 
       <Group title="Picture">
-        <ChoiceField
-          label="Rotate"
-          value={String(draft.rotate)}
-          options={withCurrent([0, 90, 180, 270], draft.rotate).map((d): [string, string] => [String(d), `${d}°`])}
-          onChange={(v) => set("rotate", Number(v))}
-        />
-        <ChoiceField
-          label="Crop"
-          hint="Centred, to this aspect ratio"
-          value={draft.crop || "none"}
-          options={[["none", "None"], ...withCurrent(["1:1", "4:3", "16:9", "9:16"], draft.crop || "1:1").map((r): [string, string] => [r, r])]}
-          onChange={(v) => set("crop", v === "none" ? "" : v)}
-        />
+        <Field label="Rotate">
+          <IconChoice
+            label="Rotate"
+            value={String(draft.rotate)}
+            options={withCurrent([0, 90, 180, 270], draft.rotate).map((d) => ({
+              value: String(d),
+              label: d === 0 ? "No rotation" : `Rotate ${d}°`,
+              icon: d === 0 ? Ban : RotateCw,
+              text: d === 0 ? undefined : `${d}°`,
+            }))}
+            onChange={(v) => set("rotate", Number(v))}
+          />
+        </Field>
+        <Field label="Crop" hint="Centred, to this aspect ratio">
+          <IconChoice
+            label="Crop"
+            value={draft.crop || "none"}
+            options={[
+              { value: "none", label: "No crop", icon: Ban },
+              ...withCurrent(["1:1", "4:3", "16:9", "9:16"], draft.crop || "1:1").map((r) => ({
+                value: r,
+                label: `Crop ${r}`,
+                icon: RATIO_ICONS[r] ?? Crop,
+                text: r,
+              })),
+            ]}
+            onChange={(v) => set("crop", v === "none" ? "" : v)}
+          />
+        </Field>
         <ToggleField label="Grayscale" checked={draft.grayscale} onChange={(on) => set("grayscale", on)} />
         <ToggleField label="Favicon" hint="Image to a multi-size ICO" checked={draft.favicon} onChange={(on) => set("favicon", on)} />
         <ToggleField label="Lossless" hint="Smaller PNG, same pixels" checked={draft.lossless} onChange={(on) => set("lossless", on)} />
