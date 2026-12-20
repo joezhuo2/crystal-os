@@ -15,7 +15,7 @@ use super::dropcatch;
 
 static THREADS: Mutex<[u32; 2]> = Mutex::new([0; 2]);
 static PRESETS: Mutex<Vec<Preset>> = Mutex::new(Vec::new());
-static HELD: AtomicUsize = AtomicUsize::new(0);
+pub(super) static HELD: AtomicUsize = AtomicUsize::new(0);
 
 fn lock() -> MutexGuard<'static, [u32; 2]> {
   THREADS.lock().unwrap_or_else(PoisonError::into_inner)
@@ -71,7 +71,7 @@ fn run(ready: mpsc::Sender<u32>) {
   }
 }
 
-fn mouse_down() -> bool {
+pub(super) fn mouse_down() -> bool {
   unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
 }
 

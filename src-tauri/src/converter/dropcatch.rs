@@ -13,11 +13,11 @@ use windows::Win32::System::Ole::{
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, GetSystemMetrics, PostMessageW,
-  RegisterClassExW, SetLayeredWindowAttributes, SetWindowPos, ShowWindow, TranslateMessage, HWND_TOPMOST, LWA_ALPHA,
-  MA_NOACTIVATE, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE,
-  SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-  WS_EX_TOPMOST, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, GetSystemMetrics, KillTimer,
+  PostMessageW, RegisterClassExW, SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
+  HWND_TOPMOST, LWA_ALPHA, MA_NOACTIVATE, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+  SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_RBUTTONUP,
+  WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows_core::{implement, Ref};
 
@@ -27,6 +27,7 @@ use super::{entry, hook, import};
 pub(super) const SHOW: u32 = WM_APP + 1;
 pub(super) const HIDE: u32 = WM_APP + 2;
 const CLASS: PCWSTR = w!("CrystalOSDropCatch");
+const TIMER: usize = 1;
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static CHOSEN: Mutex<Option<Preset>> = Mutex::new(None);
@@ -37,6 +38,7 @@ impl Drop for Catcher {
   fn drop(&mut self) {
     unsafe {
       let _ = RevokeDragDrop(self.0);
+      let _ = KillTimer(Some(self.0), TIMER);
       let _ = DestroyWindow(self.0);
     }
   }
@@ -127,14 +129,21 @@ fn show(hwnd: HWND, index: usize) {
       GetSystemMetrics(SM_CYVIRTUALSCREEN),
       SWP_NOACTIVATE | SWP_SHOWWINDOW,
     );
+    SetTimer(Some(hwnd), TIMER, 100, None);
   }
 }
 
 fn hide(hwnd: HWND) {
   *chosen() = None;
   unsafe {
+    let _ = KillTimer(Some(hwnd), TIMER);
     let _ = ShowWindow(hwnd, SW_HIDE);
   }
+}
+
+fn release(hwnd: HWND) {
+  hook::HELD.store(0, Relaxed);
+  hide(hwnd);
 }
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -145,6 +154,16 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
     }
     HIDE => {
       hide(hwnd);
+      LRESULT(0)
+    }
+    WM_LBUTTONUP | WM_RBUTTONUP => {
+      release(hwnd);
+      LRESULT(0)
+    }
+    WM_TIMER if wparam.0 == TIMER => {
+      if !hook::mouse_down() {
+        release(hwnd);
+      }
       LRESULT(0)
     }
     WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
