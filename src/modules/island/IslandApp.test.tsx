@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
     },
   }),
 }));
-vi.mock("./api", () => ({ islandApi: { setExpanded: vi.fn(() => Promise.resolve()) } }));
+vi.mock("./api", () => ({ islandApi: { setExpanded: vi.fn(() => Promise.resolve()) }, call: vi.fn(() => new Promise(() => undefined)) }));
 vi.mock("./IslandDataProvider", () => ({ IslandDataProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./Pill", () => ({ Pill: () => null }));
 vi.mock("./tabs/HomeTab", () => ({ HomeTab: () => <p>home panel</p> }));
@@ -34,7 +34,7 @@ const selected = () => screen.getAllByRole("tab").find((t) => t.getAttribute("ar
 
 async function mount() {
   const view = render(<IslandApp />);
-  await waitFor(() => expect(tauri.events.has("converter://files") && tauri.drag !== null).toBe(true));
+  await waitFor(() => expect(tauri.events.has("converter://files") && tauri.events.has("converter://state") && tauri.drag !== null).toBe(true));
   return view;
 }
 
@@ -102,5 +102,28 @@ describe("IslandApp opening on Convert", () => {
     emit("converter://files", { paths: ["C:\\v\\a.mp4", "C:\\v\\b.mp4"] });
     expect(converterFiles.get()).toEqual(["C:\\v\\a.mp4", "C:\\v\\b.mp4"]);
     expect(localStorage.getItem("island.tab")).toBeNull();
+  });
+});
+
+describe("IslandApp pill width during a conversion", () => {
+  const RUNNING = { phase: "running", job: null, waiting: 0, result: null, recent: [], can_undo: false };
+  const clip = (container: HTMLElement) => (container.querySelector(".island-shell") as HTMLElement).style.clipPath;
+
+  it("widens the pill while a job runs or shows its result, then narrows it", async () => {
+    const { container } = await mount();
+    expect(clip(container)).toBe("inset(0 70px 364px 70px round 18px)");
+    emit("converter://state", RUNNING);
+    expect(clip(container)).toBe("inset(0 10px 364px 10px round 18px)");
+    emit("converter://state", { ...RUNNING, phase: "done" });
+    expect(clip(container)).toBe("inset(0 10px 364px 10px round 18px)");
+    emit("converter://state", { ...RUNNING, phase: "idle" });
+    expect(clip(container)).toBe("inset(0 70px 364px 70px round 18px)");
+  });
+
+  it("keeps the normal pill when conversion progress is off", async () => {
+    localStorage.setItem("island.settings", JSON.stringify({ pill: { converter: false } }));
+    const { container } = await mount();
+    emit("converter://state", RUNNING);
+    expect(clip(container)).toBe("inset(0 70px 364px 70px round 18px)");
   });
 });

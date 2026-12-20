@@ -5,7 +5,7 @@ import type { IslandTab, IslandWarningKind } from "./types";
 
 export const ISLAND_SETTINGS_KEY = "island.settings";
 
-export const PILL_ITEMS = ["cpu", "ram", "igpu", "dgpu", "timer", "orb", "ticker", "moments"] as const;
+export const PILL_ITEMS = ["cpu", "ram", "igpu", "dgpu", "timer", "orb", "ticker", "moments", "converter"] as const;
 export type PillItem = (typeof PILL_ITEMS)[number];
 
 export const ISLAND_TABS: readonly IslandTab[] = ["home", "claude", "system", "stocks", "focus", "notes", "convert"];

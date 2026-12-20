@@ -1,4 +1,4 @@
-export function ProgressCheck({ fraction, done, failed = false, size }: { fraction: number | null; done: boolean; failed?: boolean; size: number }) {
+export function ProgressCheck({ fraction, done, failed = false, still = false, size }: { fraction: number | null; done: boolean; failed?: boolean; still?: boolean; size: number }) {
   const stroke = Math.max(2, size / 12);
   const c = size / 2;
   const r = c - stroke / 2;
@@ -14,7 +14,7 @@ export function ProgressCheck({ fraction, done, failed = false, size }: { fracti
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     pathLength: 1,
-    className: "island-draw",
+    className: still ? undefined : "island-draw",
   };
   return (
     <svg
@@ -26,7 +26,7 @@ export function ProgressCheck({ fraction, done, failed = false, size }: { fracti
       className={`shrink-0 ${failed ? "text-red-300" : "text-white"}`}
     >
       <circle cx={c} cy={c} r={r} fill="none" stroke="currentColor" strokeOpacity={0.15} strokeWidth={stroke} />
-      <g className={waiting ? "convert-spin" : undefined}>
+      <g className={waiting && !still ? "convert-spin" : undefined}>
         <circle
           data-ring
           cx={c}
@@ -40,7 +40,7 @@ export function ProgressCheck({ fraction, done, failed = false, size }: { fracti
           strokeDasharray="1"
           strokeDashoffset={offset}
           transform={`rotate(-90 ${c} ${c})`}
-          className="convert-ring"
+          className={still ? undefined : "convert-ring"}
         />
       </g>
       {failed ? (

@@ -30,6 +30,7 @@ const PILL_LABELS: Record<PillItem, [string, string]> = {
   orb: ["Claude orb", "Claude Code status, including the amber needs-you state and the waiting count."],
   ticker: ["Pinned ticker", "The pinned stock and its change."],
   moments: ["Live moments", "Short messages such as a finished Claude task or a warning. They are still kept for the Home tab."],
+  converter: ["Conversion progress", "A running conversion, then its result. The pill widens until it is done."],
 };
 
 const TAB_LABELS: Record<IslandTab, string> = {

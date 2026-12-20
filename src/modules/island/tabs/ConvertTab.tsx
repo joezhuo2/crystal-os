@@ -32,7 +32,7 @@ import { composePreset, targetLabel, toggleChoice } from "../converter/compose";
 import { fileLabel, timeLeft } from "../converter/format";
 import { CategoryIcon, ChoiceIcon } from "../converter/icons";
 import { ProgressCheck } from "../converter/ProgressCheck";
-import { ConvertPanel, converterFiles, useConverter, useConverterFiles } from "../converter/useConverter";
+import { ConvertPanel, converterFiles, useConverter, useConverterFiles, useNow } from "../converter/useConverter";
 import type { Choice, ConverterState, Inspection, Kind, ToolStatus } from "../converter/types";
 import { fileName, useFileDrop } from "../fileDrop";
 
@@ -55,17 +55,6 @@ const rotated = (choice: Choice, deg: number): Choice => ({
   id: `${choice.id}:${deg}`,
   preset: { ...choice.preset, rotate: deg, name: `Rotate ${deg}°` },
 });
-
-function useNow(ticking: boolean) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!ticking) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [ticking]);
-  return now;
-}
 
 function SourceButtons({ say }: { say: Say }) {
   const load = (get: () => Promise<string[] | null>, empty?: string) =>

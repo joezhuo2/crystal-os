@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
 import { CONVERTER_FILES_EVENT } from "./converter/api";
-import { ConvertPanel, converterFiles } from "./converter/useConverter";
+import { ConvertPanel, converterFiles, useConverter } from "./converter/useConverter";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
 import { useIslandSettings, visibleTabs } from "./settings";
@@ -25,6 +25,7 @@ const POINTER_IN_EVENT = "island://pointer-in";
 const POINTER_OUT_EVENT = "island://pointer-out";
 const COLLAPSE_MS = 220;
 const PILL_CLIP = "inset(0 70px 364px 70px round 18px)";
+const WIDE_PILL_CLIP = "inset(0 10px 364px 10px round 18px)";
 const PANEL_CLIP = "inset(0 round 20px)";
 
 const TABS: { id: IslandTab; label: string; Icon: LucideIcon; Panel: () => React.ReactNode }[] = [
@@ -56,6 +57,8 @@ function Island() {
   const [opening, setOpening] = useState<IslandTab | null>(null);
   const dragOpens = useRef(false);
   const [settings] = useIslandSettings();
+  const converter = useConverter();
+  const wide = converter.phase !== "idle" && settings.pill.converter;
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);
     return TABS.filter((t) => ids.includes(t.id));
@@ -178,10 +181,10 @@ function Island() {
     >
       <div
         className="island-shell absolute inset-0 flex flex-col bg-[rgba(12,12,18,0.92)] text-white"
-        style={{ clipPath: shown ? PANEL_CLIP : PILL_CLIP }}
+        style={{ clipPath: shown ? PANEL_CLIP : wide ? WIDE_PILL_CLIP : PILL_CLIP }}
       >
-        <div className="mx-auto w-[300px] shrink-0 cursor-grab p-0.5" data-tauri-drag-region="deep">
-          <Pill />
+        <div className={`mx-auto ${wide ? "w-[420px]" : "w-[300px]"} shrink-0 cursor-grab p-0.5`} data-tauri-drag-region="deep">
+          <Pill converter={converter} held={shown} />
         </div>
         {open && (
           <div

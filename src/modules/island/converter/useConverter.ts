@@ -31,6 +31,17 @@ export function useConverter(): ConverterState {
   return state;
 }
 
+export function useNow(ticking: boolean) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [ticking]);
+  return now;
+}
+
 let files: string[] = [];
 const listeners = new Set<() => void>();
 const set = (next: string[]) => {
