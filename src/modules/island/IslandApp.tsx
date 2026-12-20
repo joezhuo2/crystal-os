@@ -24,6 +24,7 @@ import "./island.css";
 const POINTER_IN_EVENT = "island://pointer-in";
 const POINTER_OUT_EVENT = "island://pointer-out";
 const COLLAPSE_MS = 220;
+const SPRING_MS = 400;
 const PILL_CLIP = "inset(0 70px 364px 70px round 18px)";
 const WIDE_PILL_CLIP = "inset(0 10px 364px 10px round 18px)";
 const PANEL_CLIP = "inset(0 round 20px)";
@@ -133,9 +134,20 @@ function Island() {
   useEffect(() => {
     let alive = true;
     let stop = () => {};
+    let springTab: Element | null = null;
+    let springTimer: number | undefined;
+    const springTo = (position: { x: number; y: number } | null) => {
+      const hit = position && document.elementFromPoint(position.x / window.devicePixelRatio, position.y / window.devicePixelRatio);
+      const tab = hit?.closest('[role="tab"]') ?? null;
+      if (tab === springTab) return;
+      window.clearTimeout(springTimer);
+      springTab = tab;
+      if (tab) springTimer = window.setTimeout(() => setOpening(tab.id.replace("island-tab-", "") as IslandTab), SPRING_MS);
+    };
     import("@tauri-apps/api/webview")
       .then(({ getCurrentWebview }) =>
         getCurrentWebview().onDragDropEvent(({ payload }) => {
+          springTo(payload.type === "over" && openRef.current ? payload.position : null);
           if ((payload.type === "leave" || payload.type === "drop") && !openRef.current) {
             dragOpens.current = false;
             return setOpening(null);
@@ -151,6 +163,7 @@ function Island() {
     return () => {
       alive = false;
       stop();
+      window.clearTimeout(springTimer);
     };
   }, []);
 

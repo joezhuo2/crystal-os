@@ -630,7 +630,7 @@ The island's **Convert** tab converts and edits files with ffmpeg and a few othe
 
 **Starting a job**
 
-- Drag a file over the collapsed pill: the island opens on Convert with the drop box lit. Drop it there, or use **Browse**. Dragging over an open Notes or Claude tab still gives the drop to that tab.
+- Drag a file over the collapsed pill: the island opens on Convert with the drop box lit. Drop it there, or use **Browse**. To drop on another tab (Notes or a Claude card), hold the file over that tab's button for a moment: the island switches to it, and you drop there.
 - Right-click a file in Explorer and pick Convert with Crystal OS. Off by default; **Settings → Converter** turns it on. It runs the app with `--convert "<path>"`.
 - Two hotkeys, both unset until you set them in **Settings → Keyboard shortcuts**: **Convert the Explorer selection** and **Convert the clipboard** (copied files, a copied image, or a copied image URL).
 - While you drag files, a preset's quick key starts that preset at once.

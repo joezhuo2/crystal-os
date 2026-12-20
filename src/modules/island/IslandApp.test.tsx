@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 type Handler = (e: { payload: unknown }) => void;
@@ -25,12 +25,15 @@ vi.mock("./IslandDataProvider", () => ({ IslandDataProvider: ({ children }: { ch
 vi.mock("./Pill", () => ({ Pill: () => null }));
 vi.mock("./tabs/HomeTab", () => ({ HomeTab: () => <p>home panel</p> }));
 vi.mock("./tabs/ConvertTab", () => ({ ConvertTab: () => <p>convert panel</p> }));
+vi.mock("./tabs/NotesTab", () => ({ NotesTab: () => <p>notes panel</p> }));
 
 const { IslandApp } = await import("./IslandApp");
 const { converterFiles } = await import("./converter/useConverter");
 
 const emit = (name: string, payload: unknown = null) => act(() => tauri.events.get(name)!({ payload }));
 const dragEnter = () => act(() => tauri.drag!({ payload: { type: "enter", paths: ["C:\\v\\clip.mp4"], position: { x: 10, y: 10 } } }));
+const dragOver = () => act(() => tauri.drag!({ payload: { type: "over", position: { x: 10, y: 10 } } }));
+const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const selected = () => screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")?.getAttribute("aria-label");
 
 async function mount() {
@@ -104,6 +107,59 @@ describe("IslandApp opening on Convert", () => {
     expect(await screen.findByText("home panel")).toBeInTheDocument();
     expect(selected()).toBe("Home");
     expect(screen.queryByRole("tab", { name: "Convert" })).toBeNull();
+  });
+
+  describe("holding a file drag over a tab", () => {
+    const original = document.elementFromPoint;
+    let under: Element = document.body;
+
+    beforeEach(() => {
+      document.elementFromPoint = () => under;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      document.elementFromPoint = original;
+    });
+
+    async function openOnConvert() {
+      await mount();
+      emit("island://pointer-in");
+      dragEnter();
+      await screen.findByText("convert panel");
+      vi.useFakeTimers();
+      return screen.getByRole("tab", { name: "Notes" });
+    }
+
+    it("switches to that tab after 400 ms, without saving it", async () => {
+      under = (await openOnConvert()).firstElementChild!;
+      dragOver();
+      advance(399);
+      dragOver();
+      expect(selected()).toBe("Convert");
+      advance(1);
+      expect(selected()).toBe("Notes");
+      expect(screen.getByText("notes panel")).toBeInTheDocument();
+      expect(localStorage.getItem("island.tab")).toBeNull();
+    });
+
+    it("stays put when the drag moves off the tab sooner", async () => {
+      under = await openOnConvert();
+      dragOver();
+      advance(300);
+      under = document.body;
+      dragOver();
+      advance(1000);
+      expect(selected()).toBe("Convert");
+    });
+
+    it("stays put when the drag leaves or drops sooner", async () => {
+      under = await openOnConvert();
+      dragOver();
+      advance(300);
+      act(() => tauri.drag!({ payload: { type: "leave" } }));
+      advance(1000);
+      expect(selected()).toBe("Convert");
+    });
   });
 
   it("opens on Convert for files from Explorer and adds them to the ones already loaded", async () => {
