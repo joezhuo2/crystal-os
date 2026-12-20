@@ -257,7 +257,7 @@ function Tile({ choice, selected, hint, onPick, onPeek }: { choice: Choice; sele
   );
 }
 
-function Picker({ inspection, say }: { inspection: Inspection; say: Say }) {
+function Picker({ inspection, stale, say }: { inspection: Inspection; stale: boolean; say: Say }) {
   const { close } = useContext(ConvertPanel);
   const paths = useMemo(() => inspection.files.map((f) => f.path), [inspection]);
   const counts = { convert: 0, modify: 0 };
@@ -307,7 +307,7 @@ function Picker({ inspection, say }: { inspection: Inspection; say: Say }) {
   };
 
   const start = () => {
-    if (!composed) return;
+    if (!composed || stale) return;
     converterApi.start(paths, composed).then(
       () => {
         setSelected([]);
@@ -424,7 +424,7 @@ function Picker({ inspection, say }: { inspection: Inspection; say: Say }) {
           {selected.length ? targetLabel(selected) : "Pick a format or edits"}
           {estimate && <span className="ml-1.5 text-white/80">{estimate}</span>}
         </p>
-        <Button size="sm" className="h-7 gap-1 px-3 text-xs" disabled={!composed} onClick={start}>
+        <Button size="sm" className="h-7 gap-1 px-3 text-xs" disabled={!composed || stale} onClick={start}>
           <Play className="size-3" aria-hidden />
           Start
         </Button>
@@ -451,6 +451,7 @@ export function ConvertTab() {
   const state = useConverter();
   const paths = useConverterFiles();
   const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [inspected, setInspected] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolStatus[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -473,7 +474,10 @@ export function ConvertTab() {
         if (next.category === null) {
           setNotice("Nothing here can be converted");
           converterFiles.clear();
-        } else setInspection(next);
+        } else {
+          setInspection(next);
+          setInspected(paths);
+        }
       },
       (err) => alive && setNotice(errorText(err)),
     );
@@ -491,7 +495,7 @@ export function ConvertTab() {
       {state.phase !== "idle" && <JobPanel state={state} say={setNotice} />}
       {picking ? (
         inspection ? (
-          <Picker inspection={inspection} say={setNotice} />
+          <Picker inspection={inspection} stale={inspected !== paths} say={setNotice} />
         ) : (
           <PickerSkeleton />
         )

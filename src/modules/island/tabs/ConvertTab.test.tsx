@@ -193,6 +193,37 @@ describe("ConvertTab", () => {
     expect(await screen.findByText("Drop files here")).toBeInTheDocument();
   });
 
+  describe("when the files change after a pick", () => {
+    const B = "C:\\v\\b.mp4";
+    const BOTH: Inspection = { ...VIDEO, files: [...VIDEO.files, { path: B, name: "b.mp4", size: 1000, category: "video" }] };
+    let answer!: { resolve: (i: Inspection) => void; reject: (e: unknown) => void };
+
+    const pickThenAdd = async () => {
+      await view();
+      await loadClip();
+      fireEvent.click(screen.getByRole("button", { name: "WEBM" }));
+      api.inspect.mockReturnValue(new Promise((resolve, reject) => (answer = { resolve, reject })));
+      await addFiles([B]);
+    };
+
+    it("keeps Start off until the new files are inspected, then starts with them", async () => {
+      await pickThenAdd();
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      expect(api.start).not.toHaveBeenCalled();
+      await act(async () => answer.resolve(BOTH));
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      expect(api.start).toHaveBeenCalledWith([CLIP, B], expect.objectContaining({ format: "webm" }));
+    });
+
+    it("never starts with the old files after the new inspection fails", async () => {
+      await pickThenAdd();
+      await act(async () => answer.reject(new Error("cannot read b.mp4")));
+      expect(screen.getByRole("alert")).toHaveTextContent("cannot read b.mp4");
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      expect(api.start).not.toHaveBeenCalled();
+    });
+  });
+
   it("asks for the angle before picking Rotate", async () => {
     api.inspect.mockResolvedValue({ ...VIDEO, choices: [choice("modify:Rotate", "modify", { name: "Rotate", category: "video", rotate: 90 })] });
     await view();
