@@ -76,6 +76,25 @@ describe("IslandApp opening on Convert", () => {
     expect(await screen.findByText("home panel")).toBeInTheDocument();
   });
 
+  it("forgets a drag that left the collapsed island without opening it", async () => {
+    await mount();
+    dragEnter();
+    act(() => tauri.drag!({ payload: { type: "leave" } }));
+    emit("island://pointer-in");
+    expect(await screen.findByText("home panel")).toBeInTheDocument();
+    expect(selected()).toBe("Home");
+  });
+
+  it("does not switch tabs on a file drag when the Convert tab is off", async () => {
+    localStorage.setItem("island.settings", JSON.stringify({ tabs: { convert: false } }));
+    await mount();
+    emit("island://pointer-in");
+    dragEnter();
+    expect(await screen.findByText("home panel")).toBeInTheDocument();
+    expect(selected()).toBe("Home");
+    expect(screen.queryByRole("tab", { name: "Convert" })).toBeNull();
+  });
+
   it("opens on Convert for files from Explorer and adds them to the ones already loaded", async () => {
     await mount();
     emit("converter://files", { paths: ["C:\\v\\a.mp4"] });

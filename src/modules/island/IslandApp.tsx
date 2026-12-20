@@ -129,6 +129,10 @@ function Island() {
     import("@tauri-apps/api/webview")
       .then(({ getCurrentWebview }) =>
         getCurrentWebview().onDragDropEvent(({ payload }) => {
+          if ((payload.type === "leave" || payload.type === "drop") && !openRef.current) {
+            dragOpens.current = false;
+            return setOpening(null);
+          }
           const files = payload.type === "over" || (payload.type === "enter" && payload.paths.length > 0);
           if (!files || (openRef.current && !dragOpens.current)) return;
           dragOpens.current = false;
