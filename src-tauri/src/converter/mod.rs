@@ -38,6 +38,7 @@ use tauri::{AppHandle, Emitter, Runtime};
 use config::{Config, Preset};
 
 const SETTINGS_KEY: &str = "converter";
+const BACKUP_KEY: &str = "converter.bak";
 const FILES_EVENT: &str = "converter://files";
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -90,7 +91,19 @@ pub fn start_preset(app: &AppHandle, paths: Vec<PathBuf>, preset: Preset) {
 
 pub(crate) fn load_config(app: &AppHandle) -> Config {
   let config = match crate::settings::get(app, SETTINGS_KEY) {
-    Some(value) => serde_json::from_value(value).unwrap_or_default(),
+    Some(value) => serde_json::from_value(value.clone()).unwrap_or_else(|err| {
+      log::warn!("[converter] the saved config is unreadable, using the defaults: {err}");
+      let config = Config::default();
+      match crate::settings::set(app, BACKUP_KEY, value) {
+        Ok(()) => {
+          if let Err(err) = save_config(app, &config) {
+            log::warn!("[converter] could not save the config: {err}");
+          }
+        }
+        Err(err) => log::warn!("[converter] could not back up the config: {err}"),
+      }
+      config
+    }),
     None => {
       let config = imported().unwrap_or_default();
       if let Err(err) = save_config(app, &config) {
