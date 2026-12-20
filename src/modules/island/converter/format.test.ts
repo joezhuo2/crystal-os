@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileLabel, timeLeft } from "./format";
+import { fileLabel, timeLeft, vkFromCode, vkName } from "./format";
 
 describe("timeLeft", () => {
   it("projects the rest of the job from the time so far", () => {
@@ -23,5 +23,18 @@ describe("fileLabel", () => {
     expect(long).toHaveLength(32);
     expect(long.endsWith("-final.webm")).toBe(true);
     expect(long).toContain("…");
+  });
+});
+
+describe("quick key codes", () => {
+  it("maps a key to its Windows virtual-key code and back", () => {
+    expect(vkFromCode("KeyQ")).toBe(0x51);
+    expect(vkFromCode("Digit7")).toBe(0x37);
+    expect(vkFromCode("Numpad3")).toBe(0x63);
+    expect(vkFromCode("F12")).toBe(0x7b);
+    expect(vkFromCode("BracketLeft")).toBe(0xdb);
+    expect(vkFromCode("ShiftLeft")).toBeNull();
+    expect([0x51, 0x37, 0x63, 0x7b, 0xdb].map(vkName)).toEqual(["Q", "7", "Num 3", "F12", "["]);
+    expect(vkName(0xff)).toBe("Key 0xFF");
   });
 });
