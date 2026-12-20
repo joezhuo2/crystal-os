@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+type Handler = (e: { payload: unknown }) => void;
+const tauri = vi.hoisted(() => ({ events: new Map<string, Handler>(), drag: null as Handler | null }));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, cb: Handler) => {
+    tauri.events.set(name, cb);
+    return () => tauri.events.delete(name);
+  }),
+}));
+vi.mock("@tauri-apps/api/webview", () => ({
+  getCurrentWebview: () => ({
+    onDragDropEvent: async (cb: Handler) => {
+      tauri.drag = cb;
+      return () => undefined;
+    },
+  }),
+}));
+vi.mock("./api", () => ({ islandApi: { setExpanded: vi.fn(() => Promise.resolve()) } }));
+vi.mock("./IslandDataProvider", () => ({ IslandDataProvider: ({ children }: { children: ReactNode }) => children }));
+vi.mock("./Pill", () => ({ Pill: () => null }));
+vi.mock("./tabs/HomeTab", () => ({ HomeTab: () => <p>home panel</p> }));
+vi.mock("./tabs/ConvertTab", () => ({ ConvertTab: () => <p>convert panel</p> }));
+
+const { IslandApp } = await import("./IslandApp");
+const { converterFiles } = await import("./converter/useConverter");
+
+const emit = (name: string, payload: unknown = null) => act(() => tauri.events.get(name)!({ payload }));
+const dragEnter = () => act(() => tauri.drag!({ payload: { type: "enter", paths: ["C:\\v\\clip.mp4"], position: { x: 10, y: 10 } } }));
+const selected = () => screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")?.getAttribute("aria-label");
+
+async function mount() {
+  const view = render(<IslandApp />);
+  await waitFor(() => expect(tauri.events.has("converter://files") && tauri.drag !== null).toBe(true));
+  return view;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  converterFiles.clear();
+  tauri.events.clear();
+  tauri.drag = null;
+});
+
+describe("IslandApp opening on Convert", () => {
+  it("shows Convert when a file drag opens the collapsed island, without saving the tab", async () => {
+    await mount();
+    emit("island://pointer-in");
+    dragEnter();
+    await waitFor(() => expect(selected()).toBe("Convert"));
+    expect(screen.getByText("convert panel")).toBeInTheDocument();
+    expect(localStorage.getItem("island.tab")).toBeNull();
+  });
+
+  it("leaves the tab alone when a drag reaches an island that was already open", async () => {
+    const { container } = await mount();
+    emit("island://pointer-in");
+    await screen.findByText("home panel");
+    fireEvent.pointerMove(container.firstElementChild!);
+    dragEnter();
+    expect(selected()).toBe("Home");
+    expect(screen.queryByText("convert panel")).toBeNull();
+  });
+
+  it("goes back to the remembered tab on the next opening", async () => {
+    await mount();
+    emit("island://pointer-in");
+    dragEnter();
+    await screen.findByText("convert panel");
+    emit("island://pointer-out");
+    await waitFor(() => expect(screen.queryAllByRole("tab")).toHaveLength(0));
+    emit("island://pointer-in");
+    expect(await screen.findByText("home panel")).toBeInTheDocument();
+  });
+
+  it("opens on Convert for files from Explorer and adds them to the ones already loaded", async () => {
+    await mount();
+    emit("converter://files", { paths: ["C:\\v\\a.mp4"] });
+    await waitFor(() => expect(selected()).toBe("Convert"));
+    emit("converter://files", { paths: ["C:\\v\\a.mp4", "C:\\v\\b.mp4"] });
+    expect(converterFiles.get()).toEqual(["C:\\v\\a.mp4", "C:\\v\\b.mp4"]);
+    expect(localStorage.getItem("island.tab")).toBeNull();
+  });
+});

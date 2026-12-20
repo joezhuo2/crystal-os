@@ -6,7 +6,8 @@ import { GlassTip } from "@/components/ui/glass-tooltip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IslandDataProvider } from "./IslandDataProvider";
 import { islandApi } from "./api";
-import { ConvertPanel } from "./converter/useConverter";
+import { CONVERTER_FILES_EVENT } from "./converter/api";
+import { ConvertPanel, converterFiles } from "./converter/useConverter";
 import { ISLAND_TAB_KEY, useStored } from "./hooks";
 import { Pill } from "./Pill";
 import { useIslandSettings, visibleTabs } from "./settings";
@@ -52,6 +53,8 @@ function Island() {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const [tab, setTab] = useStored<IslandTab>(ISLAND_TAB_KEY, "home");
+  const [opening, setOpening] = useState<IslandTab | null>(null);
+  const dragOpens = useRef(false);
   const [settings] = useIslandSettings();
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);
@@ -71,6 +74,7 @@ function Island() {
     window.clearTimeout(closeTimer.current);
     if (openRef.current) return show(true);
     openRef.current = true;
+    dragOpens.current = true;
     setOpen(true);
     islandApi.setExpanded(true).catch(() => undefined);
     requestAnimationFrame(() => openRef.current && show(true));
@@ -84,7 +88,9 @@ function Island() {
     closeTimer.current = window.setTimeout(
       () => {
         openRef.current = false;
+        dragOpens.current = false;
         setOpen(false);
+        setOpening(null);
       },
       reducedMotion() ? 0 : COLLAPSE_MS,
     );
@@ -100,6 +106,11 @@ function Island() {
         listen(POINTER_OUT_EVENT, () => {
           if (!typingInField()) collapse();
         }),
+        listen<{ paths: string[] }>(CONVERTER_FILES_EVENT, ({ payload }) => {
+          converterFiles.add(payload.paths);
+          setOpening("convert");
+          expand();
+        }),
       ]);
       const stop = () => stops.forEach((fn) => fn());
       if (cancelled) return stop();
@@ -112,15 +123,39 @@ function Island() {
     };
   }, [expand, collapse]);
 
+  useEffect(() => {
+    let alive = true;
+    let stop = () => {};
+    import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent(({ payload }) => {
+          const files = payload.type === "over" || (payload.type === "enter" && payload.paths.length > 0);
+          if (!files || (openRef.current && !dragOpens.current)) return;
+          dragOpens.current = false;
+          setOpening("convert");
+        }),
+      )
+      .then((unlisten) => (alive ? (stop = unlisten) : unlisten()))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+
   const panel = useMemo(() => ({ close: collapse }), [collapse]);
-  const active = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const active = tabs.find((t) => t.id === opening) ?? tabs.find((t) => t.id === tab) ?? tabs[0];
+  const choose = (id: IslandTab) => {
+    setOpening(null);
+    setTab(id);
+  };
 
   const onTabKey = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const next = tabs[(tabs.indexOf(active) + step + tabs.length) % tabs.length];
-    setTab(next.id);
+    choose(next.id);
     tabRefs.current[next.id]?.focus();
   };
 
@@ -129,6 +164,9 @@ function Island() {
     <div
       className="relative h-screen w-screen overflow-hidden"
       onPointerEnter={expand}
+      onPointerMove={() => {
+        dragOpens.current = false;
+      }}
       onFocus={expand}
       onKeyDown={(e) => {
         if (e.key === "Escape") collapse();
@@ -160,7 +198,7 @@ function Island() {
                   aria-selected={active.id === id}
                   aria-controls="island-panel"
                   tabIndex={active.id === id ? 0 : -1}
-                  onClick={() => setTab(id)}
+                  onClick={() => choose(id)}
                   className={`flex h-7 flex-1 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${
                     active.id === id ? "text-white" : "text-white/55 hover:text-white"
                   }`}
