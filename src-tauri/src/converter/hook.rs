@@ -3,43 +3,50 @@ use std::sync::{mpsc, Mutex, MutexGuard, PoisonError};
 
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-  CallNextHookEx, DispatchMessageW, GetMessageW, PostThreadMessageW, SetWindowsHookExW, TranslateMessage,
-  UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT,
-  WM_SYSKEYDOWN,
+  CallNextHookEx, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION,
+  KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
 };
 
 use super::config::Preset;
 use super::dropcatch;
 
-static THREAD: Mutex<u32> = Mutex::new(0);
+static THREADS: Mutex<[u32; 2]> = Mutex::new([0; 2]);
 static PRESETS: Mutex<Vec<Preset>> = Mutex::new(Vec::new());
 static HELD: AtomicUsize = AtomicUsize::new(0);
 
-fn lock() -> MutexGuard<'static, u32> {
-  THREAD.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock() -> MutexGuard<'static, [u32; 2]> {
+  THREADS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn quit(thread: &mut u32) {
-  if *thread != 0 {
+fn quit(threads: &mut [u32; 2]) {
+  for thread in threads.iter_mut().filter(|thread| **thread != 0) {
     let _ = unsafe { PostThreadMessageW(*thread, WM_QUIT, WPARAM(0), LPARAM(0)) };
     *thread = 0;
   }
 }
 
+fn spawn(run: fn(mpsc::Sender<u32>)) -> u32 {
+  let (ready, id) = mpsc::channel();
+  std::thread::spawn(move || run(ready));
+  id.recv().unwrap_or(0)
+}
+
 pub(super) fn start(presets: Vec<Preset>) {
-  let mut thread = lock();
-  quit(&mut thread);
+  let mut threads = lock();
+  quit(&mut threads);
   if !presets.iter().any(|p| p.key != 0) {
     return;
   }
   *PRESETS.lock().unwrap_or_else(PoisonError::into_inner) = presets;
-  let (ready, id) = mpsc::channel();
-  std::thread::spawn(move || run(ready));
-  *thread = id.recv().ok().flatten().unwrap_or(0);
+  let catcher = spawn(dropcatch::run);
+  let hook = if catcher != 0 { spawn(run) } else { 0 };
+  *threads = [hook, catcher];
+  if hook == 0 {
+    quit(&mut threads);
+  }
 }
 
 pub(super) fn stop() {
@@ -50,28 +57,17 @@ pub(super) fn preset(index: usize) -> Option<Preset> {
   PRESETS.lock().unwrap_or_else(PoisonError::into_inner).get(index).cloned()
 }
 
-fn run(ready: mpsc::Sender<Option<u32>>) {
+fn run(ready: mpsc::Sender<u32>) {
   unsafe {
-    let ole = OleInitialize(None).is_ok();
-    let catcher = dropcatch::create();
     let module: Option<HINSTANCE> = GetModuleHandleW(None).ok().map(Into::into);
-    let hook = catcher
-      .as_ref()
-      .and_then(|_| SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0).ok());
-    let _ = ready.send(hook.map(|_| GetCurrentThreadId()));
+    let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0).ok();
+    let _ = ready.send(hook.map_or(0, |_| GetCurrentThreadId()));
     if let Some(hook) = hook {
       let mut msg = MSG::default();
-      while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-        let _ = TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-      }
+      while GetMessageW(&mut msg, None, 0, 0).0 > 0 {}
       let _ = UnhookWindowsHookEx(hook);
     }
     HELD.store(0, Relaxed);
-    drop(catcher);
-    if ole {
-      OleUninitialize();
-    }
   }
 }
 

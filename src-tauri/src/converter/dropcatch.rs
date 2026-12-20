@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
-use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{mpsc, Mutex, MutexGuard, Once, PoisonError};
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINTL, WPARAM};
@@ -7,14 +7,17 @@ use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{
-  IDropTarget, IDropTarget_Impl, RegisterDragDrop, RevokeDragDrop, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE,
+  IDropTarget, IDropTarget_Impl, OleInitialize, OleUninitialize, RegisterDragDrop, RevokeDragDrop, DROPEFFECT,
+  DROPEFFECT_COPY, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DestroyWindow, GetSystemMetrics, PostMessageW, RegisterClassExW,
-  SetLayeredWindowAttributes, SetWindowPos, ShowWindow, HWND_TOPMOST, LWA_ALPHA, MA_NOACTIVATE, SM_CXVIRTUALSCREEN,
-  SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP,
-  WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, GetSystemMetrics, PostMessageW,
+  RegisterClassExW, SetLayeredWindowAttributes, SetWindowPos, ShowWindow, TranslateMessage, HWND_TOPMOST, LWA_ALPHA,
+  MA_NOACTIVATE, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE,
+  SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+  WS_EX_TOPMOST, WS_POPUP,
 };
 use windows_core::{implement, Ref};
 
@@ -28,7 +31,7 @@ const CLASS: PCWSTR = w!("CrystalOSDropCatch");
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static CHOSEN: Mutex<Option<Preset>> = Mutex::new(None);
 
-pub(super) struct Catcher(HWND);
+struct Catcher(HWND);
 
 impl Drop for Catcher {
   fn drop(&mut self) {
@@ -39,7 +42,26 @@ impl Drop for Catcher {
   }
 }
 
-pub(super) fn create() -> Option<Catcher> {
+pub(super) fn run(ready: mpsc::Sender<u32>) {
+  unsafe {
+    let ole = OleInitialize(None).is_ok();
+    let catcher = create();
+    let _ = ready.send(catcher.as_ref().map_or(0, |_| GetCurrentThreadId()));
+    if catcher.is_some() {
+      let mut msg = MSG::default();
+      while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+        let _ = TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+      }
+    }
+    drop(catcher);
+    if ole {
+      OleUninitialize();
+    }
+  }
+}
+
+fn create() -> Option<Catcher> {
   unsafe {
     let instance: HINSTANCE = GetModuleHandleW(None).ok()?.into();
     static REGISTERED: Once = Once::new();
@@ -169,11 +191,11 @@ impl IDropTarget_Impl for DropTarget_Impl {
     effect: *mut DROPEFFECT,
   ) -> windows_core::Result<()> {
     let preset = chosen().take();
+    hide(window());
     let files = match (data.ok(), &preset) {
       (Ok(data), Some(_)) => import::dropped_files(data),
       _ => Vec::new(),
     };
-    hide(window());
     let start = preset.filter(|_| !files.is_empty()).zip(entry::app().cloned());
     set_effect(effect, start.is_some());
     if let Some((preset, app)) = start {
