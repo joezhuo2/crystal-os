@@ -58,7 +58,7 @@ function Island() {
   const dragOpens = useRef(false);
   const [settings] = useIslandSettings();
   const converter = useConverter();
-  useConverterDismiss(converter, shown, settings.pill.converter);
+  useConverterDismiss(converter, shown);
   const wide = converter.phase !== "idle";
   const tabs = useMemo(() => {
     const ids = visibleTabs(settings);

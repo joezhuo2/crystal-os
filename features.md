@@ -652,7 +652,7 @@ The tab reads the type from the file's first bytes. For a mixed batch it uses th
 
 **Queue.** A job started while another runs waits its turn. The pill shows how many are waiting. Cancel a job any time.
 
-**Progress.** After **Start** the panel closes and the pill widens to show a ring with the stage, percent, time left and speed. When the job ends the ring becomes a check with the result (`report.pdf saved`, `4 of 5 done, 1 failed`), then the pill shrinks. A failed job shows a short reason, **Copy error** and **Open log**. Jobs of 10 seconds or more also send a Windows notification while the island is hidden. The PC stays awake during a job and ffmpeg runs at below-normal priority.
+**Progress.** After **Start** the panel closes and the pill widens to show a ring with the stage, percent, time left and speed. When the job ends the ring becomes a check with the result (`report.pdf saved`, `4 of 5 done, 1 failed`), then the pill shrinks. A failed job shows a short reason, **Copy error** and **Open log**, and stays until you open and close the island or press **Dismiss**. Jobs of 10 seconds or more also send a Windows notification while the island is hidden. The PC stays awake during a job and ffmpeg runs at below-normal priority.
 
 **Where output goes.** Next to the original, or in a folder you pick (**Save to**); images copied from the clipboard go to Pictures. A name that exists gets a number, never overwritten. **Replace original** (off by default) moves the original to the Recycle Bin after a success. Done offers **Show in folder**, **Copy to clipboard** (or **Copy when done**) and **Undo last conversion**; the empty tab lists the last 8 outputs from this session.
 

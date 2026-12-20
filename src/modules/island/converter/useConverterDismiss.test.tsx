@@ -18,8 +18,8 @@ const FAILED: ConverterState = {
   result: { outputs: [], failed: ["C:\\v\\clip.mp4"], total: 1, message: "clip.mp4 failed", error: "ffmpeg exited with code 1", seconds: 3 },
 };
 
-type Props = { state: ConverterState; held: boolean; pill: boolean };
-const setup = (props: Props) => renderHook((p: Props) => useConverterDismiss(p.state, p.held, p.pill), { initialProps: props });
+type Props = { state: ConverterState; held: boolean };
+const setup = (props: Props) => renderHook((p: Props) => useConverterDismiss(p.state, p.held), { initialProps: props });
 const flush = () => act(async () => {});
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
@@ -35,14 +35,14 @@ afterEach(() => {
 
 describe("useConverterDismiss", () => {
   it("does nothing while idle", async () => {
-    setup({ state: IDLE_STATE, held: false, pill: true });
+    setup({ state: IDLE_STATE, held: false });
     await flush();
     advance(60_000);
     expect(api.dismiss).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("dismisses the done state after the close delay (pill item %s)", async (pill) => {
-    setup({ state: DONE, held: false, pill });
+  it("dismisses the done state after the close delay", async () => {
+    setup({ state: DONE, held: false });
     await flush();
     advance(1499);
     expect(api.dismiss).not.toHaveBeenCalled();
@@ -52,42 +52,35 @@ describe("useConverterDismiss", () => {
 
   it("falls back to 1.5 s when the config cannot be read", async () => {
     api.config.mockRejectedValue(new Error("no config"));
-    setup({ state: DONE, held: false, pill: true });
+    setup({ state: DONE, held: false });
     await flush();
     advance(1500);
     expect(api.dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it.each([true, false])("holds while the island is open and starts the delay again when it closes (pill item %s)", async (pill) => {
-    const { rerender } = setup({ state: DONE, held: false, pill });
+  it("holds while the island is open and starts the delay again when it closes", async () => {
+    const { rerender } = setup({ state: DONE, held: false });
     await flush();
     advance(1000);
-    rerender({ state: DONE, held: true, pill });
+    rerender({ state: DONE, held: true });
     advance(5000);
     expect(api.dismiss).not.toHaveBeenCalled();
-    rerender({ state: DONE, held: false, pill });
+    rerender({ state: DONE, held: false });
     advance(1499);
     expect(api.dismiss).not.toHaveBeenCalled();
     advance(1);
     expect(api.dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("never dismisses a failure on its own while the pill item is on", async () => {
-    setup({ state: FAILED, held: false, pill: true });
+  it("keeps a failure until the island has been opened and closed", async () => {
+    const { rerender } = setup({ state: FAILED, held: false });
     await flush();
     advance(60_000);
     expect(api.dismiss).not.toHaveBeenCalled();
-  });
-
-  it("keeps a failure until the island has been opened and closed when the pill item is off", async () => {
-    const { rerender } = setup({ state: FAILED, held: false, pill: false });
-    await flush();
+    rerender({ state: FAILED, held: true });
     advance(60_000);
     expect(api.dismiss).not.toHaveBeenCalled();
-    rerender({ state: FAILED, held: true, pill: false });
-    advance(60_000);
-    expect(api.dismiss).not.toHaveBeenCalled();
-    rerender({ state: FAILED, held: false, pill: false });
+    rerender({ state: FAILED, held: false });
     advance(1499);
     expect(api.dismiss).not.toHaveBeenCalled();
     advance(1);
