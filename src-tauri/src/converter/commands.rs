@@ -253,8 +253,9 @@ fn tool_statuses() -> Vec<ToolStatus> {
       tools::find(tool),
       installable,
     );
-    if tool == Tool::Whisper {
-      row.found &= tools::model_path(&config::whisper_model()).exists();
+    if tool == Tool::Whisper && !tools::model_path(&config::whisper_model()).exists() {
+      row.found = false;
+      row.path = None;
     }
     list.push(row);
   }
