@@ -126,7 +126,7 @@ function KeyField({ value, disabled, onChange }: { value: number; disabled: bool
         variant="outline"
         size="sm"
         className="min-w-28 justify-start"
-        aria-label="Quick key"
+        aria-label={`Quick key: ${recording ? "press a key" : value ? vkName(value) : "none"}`}
         aria-pressed={recording}
         disabled={disabled}
         data-popup={recording ? "" : undefined}

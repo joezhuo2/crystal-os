@@ -151,11 +151,13 @@ describe("ConverterSettingsSection presets", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add preset" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Tiny" } });
-    const key = within(dialog).getByRole("button", { name: "Quick key" });
+    const key = within(dialog).getByRole("button", { name: "Quick key: none" });
     fireEvent.click(key);
+    expect(key).toHaveAccessibleName("Quick key: press a key");
     fireEvent.keyDown(key, { key: "Shift", code: "ShiftLeft" });
     fireEvent.keyDown(key, { key: "q", code: "KeyQ" });
     expect(key).toHaveTextContent("Q");
+    expect(key).toHaveAccessibleName("Quick key: Q");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(saved().presets.at(-1)).toMatchObject({ name: "Tiny", key: 0x51, wheel: "modify", speed: 1 });
@@ -183,7 +185,7 @@ describe("ConverterSettingsSection presets", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Web" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByText(/Also used by/)).toBeNull();
-    const key = within(dialog).getByRole("button", { name: "Quick key" });
+    const key = within(dialog).getByRole("button", { name: /^Quick key:/ });
     fireEvent.click(key);
     fireEvent.keyDown(key, { key: "q", code: "KeyQ" });
     expect(within(dialog).getByText("Also used by Taken")).toBeInTheDocument();
@@ -271,7 +273,7 @@ describe("ConverterSettingsSection without the island", () => {
     expect(row("Explorer menu")).toHaveTextContent(note);
     fireEvent.click(screen.getByRole("button", { name: "Edit Web" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Quick key" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: /^Quick key:/ })).toBeDisabled();
     expect(within(dialog).getByText(note)).toBeInTheDocument();
   });
 
