@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-converter-config"
+description = "Enables the converter_config command without any pre-configured scope."
+commands.allow = ["converter_config"]
+
+[[permission]]
+identifier = "deny-converter-config"
+description = "Denies the converter_config command without any pre-configured scope."
+commands.deny = ["converter_config"]

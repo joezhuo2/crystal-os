@@ -174,6 +174,27 @@ pub fn run() {
       island::window::island_set_enabled,
       island::window::island_set_expanded,
       island::window::island_open_tab,
+      converter::commands::converter_inspect,
+      converter::commands::converter_estimate,
+      converter::commands::converter_start,
+      converter::commands::converter_cancel,
+      converter::commands::converter_state,
+      converter::commands::converter_dismiss,
+      converter::commands::converter_undo,
+      converter::commands::converter_reveal,
+      converter::commands::converter_copy,
+      converter::commands::converter_copy_error,
+      converter::commands::converter_open_log,
+      converter::commands::converter_config,
+      converter::commands::converter_set_config,
+      converter::commands::converter_presets_export,
+      converter::commands::converter_presets_import,
+      converter::commands::converter_restore_presets,
+      converter::commands::converter_tools,
+      converter::commands::converter_install_tool,
+      converter::commands::converter_import_selection,
+      converter::commands::converter_import_clipboard,
+      converter::commands::converter_set_active,
     ])
     .setup(|_app| {
       hotkey::init(_app.handle());
@@ -181,6 +202,7 @@ pub fn run() {
       autostart::init(_app.handle());
       portal::allow_main_geolocation(_app.handle());
       island::window::init(_app.handle());
+      converter::init(_app.handle());
 
       // The window starts hidden (tauri.conf.json). The login entry keeps it
       // in the tray; any other launch shows it.

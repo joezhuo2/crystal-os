@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-converter-dismiss"
+description = "Enables the converter_dismiss command without any pre-configured scope."
+commands.allow = ["converter_dismiss"]
+
+[[permission]]
+identifier = "deny-converter-dismiss"
+description = "Denies the converter_dismiss command without any pre-configured scope."
+commands.deny = ["converter_dismiss"]

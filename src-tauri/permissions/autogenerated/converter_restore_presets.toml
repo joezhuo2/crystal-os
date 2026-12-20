@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-converter-restore-presets"
+description = "Enables the converter_restore_presets command without any pre-configured scope."
+commands.allow = ["converter_restore_presets"]
+
+[[permission]]
+identifier = "deny-converter-restore-presets"
+description = "Denies the converter_restore_presets command without any pre-configured scope."
+commands.deny = ["converter_restore_presets"]
