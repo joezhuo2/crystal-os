@@ -120,6 +120,13 @@ function ToolNotice({ tool, onInstalled, say }: { tool: ToolStatus; onInstalled:
 function JobPanel({ state, say }: { state: ConverterState; say: Say }) {
   const running = state.phase === "running" && state.job !== null;
   const now = useNow(running);
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [wasRunning, setWasRunning] = useState(running);
+  const [morph, setMorph] = useState(false);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    setMorph(!running && state.phase === "done" && !still);
+  }
   const act = (job: Promise<unknown>) => void job.catch((err) => say(errorText(err)));
 
   if (running) {
@@ -128,7 +135,7 @@ function JobPanel({ state, say }: { state: ConverterState; say: Say }) {
     return (
       <section aria-label="Current job" className="island-enter space-y-1.5 rounded-xl bg-white/5 p-2">
         <div className="flex items-center gap-2">
-          <ProgressCheck fraction={job.fraction} done={false} size={22} />
+          <ProgressCheck fraction={job.fraction} done={false} still={still} size={22} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium" title={job.name}>
               {job.name}
@@ -155,9 +162,10 @@ function JobPanel({ state, say }: { state: ConverterState; say: Say }) {
   if (!result) return null;
   const failed = state.phase === "failed";
   return (
-    <section aria-label="Last job" className="island-enter space-y-1 rounded-xl bg-white/5 p-2">
+    <section aria-label="Last job" className="island-enter relative space-y-1 rounded-xl bg-white/5 p-2">
+      {morph && <Progress value={100} aria-hidden className="convert-bar-out absolute inset-x-2 top-9 h-1.5 bg-white/10" onAnimationEnd={() => setMorph(false)} />}
       <div className="flex items-center gap-2">
-        <ProgressCheck fraction={1} done={!failed} failed={failed} size={22} />
+        <ProgressCheck fraction={1} done={!failed} failed={failed} still={still} size={22} />
         <p role="status" className="min-w-0 flex-1 truncate font-medium" title={result.message}>
           {result.message}
         </p>

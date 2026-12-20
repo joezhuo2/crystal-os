@@ -23,9 +23,15 @@ const api = vi.hoisted(() => ({
   browse: vi.fn(),
 }));
 const drag = vi.hoisted(() => ({ handler: null as null | ((e: { payload: unknown }) => void) }));
+const events = vi.hoisted(() => new Map<string, (e: { payload: unknown }) => void>());
 
 vi.mock("../converter/api", () => ({ converterApi: api, CONVERTER_STATE_EVENT: "converter://state", CONVERTER_FILES_EVENT: "converter://files" }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, cb: (e: { payload: unknown }) => void) => {
+    events.set(name, cb);
+    return () => events.delete(name);
+  }),
+}));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
     onDragDropEvent: async (cb: (e: { payload: unknown }) => void) => {
@@ -263,6 +269,43 @@ describe("ConvertTab", () => {
     } finally {
       document.elementFromPoint = original;
     }
+  });
+
+  describe("when the job finishes", () => {
+    const finish = async () => {
+      withState({
+        phase: "running",
+        job: { id: 1, name: "clip.mp4", target: "webm", index: 0, total: 1, fraction: 0.9, speed: null, started_at: Date.now() },
+      });
+      await view();
+      await screen.findByRole("progressbar");
+      await act(async () =>
+        events.get("converter://state")!({
+          payload: { ...IDLE_STATE, phase: "done", result: { outputs: ["C:\\v\\clip.webm"], failed: [], total: 1, message: "clip.webm saved", error: null, seconds: 2 } },
+        }),
+      );
+      expect(screen.getByRole("img", { name: "Done" })).toBeInTheDocument();
+    };
+
+    it("shrinks the bar into the check, then drops the bar", async () => {
+      await finish();
+      const bar = document.querySelector(".convert-bar-out");
+      expect(bar).not.toBeNull();
+      fireEvent.animationEnd(bar!);
+      expect(document.querySelector('[role="progressbar"]')).toBeNull();
+    });
+
+    it("swaps the bar for the check with no motion when reduced motion is on", async () => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes("reduce") })) as typeof window.matchMedia;
+      try {
+        await finish();
+        expect(document.querySelector('[role="progressbar"]')).toBeNull();
+        expect(document.querySelector(".convert-bar-out, .island-draw, .convert-ring")).toBeNull();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
+    });
   });
 
   it("shows why a job failed with its log actions", async () => {

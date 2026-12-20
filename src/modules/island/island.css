@@ -91,6 +91,18 @@
     stroke 200ms ease-out;
 }
 
+.convert-bar-out {
+  transform-origin: 11px 50%;
+  animation: convert-bar-out 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes convert-bar-out {
+  to {
+    transform: translateY(-20px) scaleX(0);
+    opacity: 0;
+  }
+}
+
 .convert-spin {
   transform-box: fill-box;
   transform-origin: center;
@@ -132,6 +144,10 @@
   .convert-spin,
   .convert-bob {
     animation: none;
+  }
+
+  .convert-bar-out {
+    display: none;
   }
 
   .island-ripple {
