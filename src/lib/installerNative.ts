@@ -35,7 +35,7 @@ export interface InstallerStatus {
   currentVersion: string;
   repo: string;
   sourceDir: string | null;
-  /** False when `sourceDir` is set but is no longer a Crystal OS checkout. */
+  /** False when `sourceDir` is set but is no longer a Luma checkout. */
   sourceOk: boolean;
   building: boolean;
   downloading: boolean;

@@ -11,7 +11,7 @@ export interface HomeLayout {
   sizes: Record<string, WidgetSize>;
 }
 
-export const HOME_LAYOUT_KEY = "crystal-os-home-layout";
+export const HOME_LAYOUT_KEY = "luma-home-layout";
 
 const isSize = (n: unknown): n is WidgetSize => n === 1 || n === 2 || n === 3;
 

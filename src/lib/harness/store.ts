@@ -24,9 +24,9 @@ import type {
 import { DEFAULT_THEME } from "./types";
 import type { DiscoverySummary, EnvStatus } from "./native";
 
-export const THEME_KEY = "crystal-os-nebula-theme";
-export const PREFS_KEY = "crystal-os-nebula-prefs";
-export const ACTIVE_KEY = "crystal-os-nebula-active-chat";
+export const THEME_KEY = "luma-nebula-theme";
+export const PREFS_KEY = "luma-nebula-prefs";
+export const ACTIVE_KEY = "luma-nebula-active-chat";
 
 export interface ChatRuntime {
   loaded: boolean;

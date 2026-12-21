@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { AiChoice, AiProvider } from "./ai";
 
-export const VAULT_SETTINGS_KEY = "crystal-os-vault";
+export const VAULT_SETTINGS_KEY = "luma-vault";
 
 export interface VaultSettings {
   aiProvider: AiChoice;

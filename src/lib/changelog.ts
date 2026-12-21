@@ -1,4 +1,4 @@
-export const LAST_VERSION_KEY = "crystal-os-last-version";
+export const LAST_VERSION_KEY = "luma-last-version";
 
 const HEADING = /^## \[v?(\d+(?:\.\d+)*)\][^\n]*$/gm;
 

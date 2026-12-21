@@ -84,7 +84,7 @@ export function createAiMiddleware(ai: AiConfig, requireUser?: RequireUser): Con
 export function aiApi(ai: AiConfig, requireUser?: RequireUser): Plugin {
   const middleware = createAiMiddleware(ai, requireUser);
   return {
-    name: "crystal-os:ai-api",
+    name: "luma:ai-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

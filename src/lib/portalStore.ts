@@ -9,8 +9,8 @@
 
 import { badgeTotal, parseBadge, parseStoredApps, type PortalApp, type PortalBadge } from "@/lib/portalApps";
 
-export const APPS_KEY = "crystal-os-portal-apps";
-export const ACTIVE_KEY = "crystal-os-portal-active";
+export const APPS_KEY = "luma-portal-apps";
+export const ACTIVE_KEY = "luma-portal-active";
 
 export interface PortalState {
   apps: PortalApp[];

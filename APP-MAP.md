@@ -1,4 +1,4 @@
-# Crystal OS app map
+# Luma app map
 
 Which source file draws each visible part of the screen. Tauri + React (Vite, Tailwind, shadcn).
 

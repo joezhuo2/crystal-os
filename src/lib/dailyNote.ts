@@ -31,11 +31,11 @@ export interface TodayEntry {
 
 export const DAILY_TAG = "daily";
 const FALLBACK_FOLDER = "Daily";
-const OPEN = "<!-- crystal-os:today -->";
-const CLOSE = "<!-- /crystal-os:today -->";
+const OPEN = "<!-- luma:today -->";
+const CLOSE = "<!-- /luma:today -->";
 const TRADING_HEAD = "**Trading notes:**";
 const HABIT_NOTE_RE = /^\*\*Habit note — (.+?):\*\*[ \t]*(.*)$/gm;
-const BLOCK_RE = /<!-- crystal-os:today -->[\s\S]*?<!-- \/crystal-os:today -->/;
+const BLOCK_RE = /<!-- luma:today -->[\s\S]*?<!-- \/luma:today -->/;
 const DAY_FILE_RE = /^(?:(.*)\/)?(\d{4}-\d{2}-\d{2})\.md$/i;
 
 export const EMPTY_ENTRY: TodayEntry = { focus: "", mood: null, reflection: "" };

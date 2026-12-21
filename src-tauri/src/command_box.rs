@@ -27,7 +27,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
   let app = app.clone();
   std::thread::spawn(move || {
     let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("lite.html".into()))
-      .title("Crystal OS command")
+      .title("Luma command")
       .initialization_script(MARKER)
       .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)
       .inner_size(640.0, 84.0)

@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { timeToMinutes, type CapacityWindow } from "@/lib/capacity";
 
-export const CAPACITY_SETTINGS_KEY = "crystal-os-capacity";
+export const CAPACITY_SETTINGS_KEY = "luma-capacity";
 
 export interface CapacitySettings {
   /** "HH:MM", when the work window opens. */

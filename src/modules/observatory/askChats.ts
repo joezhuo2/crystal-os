@@ -27,7 +27,7 @@ export interface AskChat {
 export interface ChatHead { id: string; title: string; pinned: boolean; used: number; text: string; path?: string }
 
 export const ALL_TOPICS = "_all";
-const KEY = "crystal-os-observatory-ask-chats";
+const KEY = "luma-observatory-ask-chats";
 const TYPE = "observatory-chat";
 const MAX_CHARS = 2_500_000;
 const MAX_TITLE = 60;

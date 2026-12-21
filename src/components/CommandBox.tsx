@@ -68,7 +68,7 @@ export default function CommandBox() {
     await emit(COMMAND_RUN_EVENT, text);
     timer.current = window.setTimeout(() => {
       setWaiting(false);
-      setStatus({ ok: false, message: "Crystal OS did not answer. Open it and sign in, then try again." });
+      setStatus({ ok: false, message: "Luma did not answer. Open it and sign in, then try again." });
     }, ANSWER_TIMEOUT_MS);
   };
 

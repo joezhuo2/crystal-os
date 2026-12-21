@@ -87,7 +87,7 @@ describe("Jumping to a section from the command palette", () => {
       expect(section("shortcuts").hidden).toBe(true);
       expect(navButton({ name: "Performance" })).toHaveAttribute("aria-current", "page");
       expect(section("performance").hasAttribute("data-flash")).toBe(true);
-      expect(localStorage.getItem("crystal-os-settings-section")).toBe("performance");
+      expect(localStorage.getItem("luma-settings-section")).toBe("performance");
       expect(appUi.getState().settingsSection).toBeNull();
 
       act(() => vi.advanceTimersByTime(2000));

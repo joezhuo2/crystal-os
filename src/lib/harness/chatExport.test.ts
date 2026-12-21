@@ -35,7 +35,7 @@ const messages: ChatMessage[] = [
 
 describe("chatNotePath", () => {
   it("files the chat under its project, with names the vault accepts", () => {
-    expect(chatNotePath(chat, "crystal/os")).toBe("Nebula/crystal os/Fix the build CI CD (01234567).md");
+    expect(chatNotePath(chat, "lu/ma")).toBe("Nebula/lu ma/Fix the build CI CD (01234567).md");
     expect(chatNotePath({ ...chat, title: "???" }, "")).toBe("Nebula/Project/Chat (01234567).md");
   });
 });

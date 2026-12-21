@@ -113,7 +113,7 @@ export function sendCallbackPage(
     <main>
       <h1>${escapeHtml(heading)}</h1>
       <p>${escapeHtml(detail)}</p>
-      ${ok || returnUrl === null ? "" : `<p style="margin-top:1rem"><a href="${escapeHtml(returnUrl)}">Back to Crystal OS</a></p>`}
+      ${ok || returnUrl === null ? "" : `<p style="margin-top:1rem"><a href="${escapeHtml(returnUrl)}">Back to Luma</a></p>`}
     </main>
   </body>
 </html>`);
@@ -186,8 +186,8 @@ async function handleAuthCallback(
     200,
     "Google Calendar connected",
     returnUrl === null
-      ? "You can close this tab and return to Crystal OS."
-      : "Returning to Crystal OS...",
+      ? "You can close this tab and return to Luma."
+      : "Returning to Luma...",
     returnUrl,
   );
 
@@ -381,7 +381,7 @@ export function calendarApi(
   const middleware = createCalendarMiddleware(config, requireUser);
 
   return {
-    name: "crystal-os:calendar-api",
+    name: "luma:calendar-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

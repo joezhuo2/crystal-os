@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const KEY = "crystal-os-observatory";
+const KEY = "luma-observatory";
 
 beforeEach(() => {
   localStorage.clear();

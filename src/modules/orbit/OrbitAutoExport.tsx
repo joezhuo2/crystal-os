@@ -38,7 +38,7 @@ function AutoExportKind({ kind, period }: { kind: ReviewKind; period: ReviewPeri
           orbitStore.markAutoExported(kind, period.key);
           return;
         }
-        console.warn("[crystal-os] Orbit auto-export failed:", err);
+        console.warn("[luma] Orbit auto-export failed:", err);
       });
   }, [done, loading, study.loading, study.markdown, review, historyError, period, kind, queryClient]);
 

@@ -36,7 +36,7 @@ src/
 │   └── orbit-backdrop.webp     # The Orbit's pale black hole background
 ├── components/
 │   ├── layout/
-│   │   ├── AppSplash.tsx       # "Crystal OS / Loading…" splash while the session restores (Orbit black hole under glass), plus the shared CrystalGem
+│   │   ├── AppSplash.tsx       # "Luma / Loading…" splash while the session restores (Orbit black hole under glass), plus the shared CrystalGem
 │   │   ├── Navigation.tsx      # Sidebar + BottomNav (Terminal/Portal/Nebula/Atmosphere/Archive/Horizon/Engine restyle the sidebar); the sidebar expands over the page
 │   │   ├── BackdropSlot.tsx    # Keeps a left tab's backdrop mounted, hidden and paused, so switching back is instant
 │   │   ├── TerminalStatic.tsx  # Static-noise backdrop for the Terminal tab
@@ -217,7 +217,7 @@ src-tauri/
 
 ## Data storage
 
-Tasks, transactions, categories, habits and review history are stored on your device, one JSON file per table, in `data/` under the app config directory (`%APPDATA%\com.crystalos.desktop\` on desktop, the project root in development):
+Tasks, transactions, categories, habits and review history are stored on your device, one JSON file per table, in `data/` under the app config directory (`%APPDATA%\com.luma.desktop\` on desktop, the project root in development):
 
 ```sql
 tasks                (id, name, start_date, start_time, end_date,

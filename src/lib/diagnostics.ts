@@ -133,7 +133,7 @@ export async function buildDiagnosticsReport(now: Date = new Date()): Promise<st
   const desktop = isDesktop();
   const version = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "unknown";
   const header = [
-    `Crystal OS ${version} (${desktop ? "desktop" : "web"})`,
+    `Luma ${version} (${desktop ? "desktop" : "web"})`,
     `Generated: ${now.toISOString()}`,
     `User agent: ${navigator.userAgent}`,
     `Online: ${navigator.onLine ? "yes" : "no"}`,

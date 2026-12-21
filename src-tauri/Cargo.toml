@@ -1,7 +1,7 @@
 [package]
-name = "crystal-os"
+name = "luma"
 version = "0.21.21"
-description = "Crystal OS desktop shell"
+description = "Luma desktop shell"
 authors = ["Joe Zhuo"]
 license = ""
 repository = ""
@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "crystal_os_lib"
+name = "luma_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

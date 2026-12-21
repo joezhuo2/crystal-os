@@ -1,5 +1,5 @@
 /**
- * Shared types for the Nebula tab (ADR 0003). Chats are stored by Crystal OS;
+ * Shared types for the Nebula tab (ADR 0003). Chats are stored by Luma;
  * dsh and claude only hold the session ids needed to resume.
  */
 

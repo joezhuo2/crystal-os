@@ -1,6 +1,6 @@
 import type { TodayEntry } from "@/lib/dailyNote";
 
-const KEY = "crystal-os-orbit-today-drafts";
+const KEY = "luma-orbit-today-drafts";
 const KEEP_DAYS = 14;
 
 export interface TodayDraft {

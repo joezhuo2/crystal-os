@@ -26,7 +26,7 @@ export function createSessionMiddleware(token: string): Connect.NextHandleFuncti
 export function localSessionApi(token: string): Plugin {
   const middleware = createSessionMiddleware(token);
   return {
-    name: "crystal-os:local-session",
+    name: "luma:local-session",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

@@ -388,7 +388,7 @@ fn end_processes(name: String) -> Result<u32, String> {
     }
   }
   match (ended, refused) {
-    (0, 0) => Err(format!("{name} is not running, or belongs to Crystal OS")),
+    (0, 0) => Err(format!("{name} is not running, or belongs to Luma")),
     (0, _) => Err(format!("Windows refused to end {name}; it may need administrator rights")),
     _ => Ok(ended),
   }

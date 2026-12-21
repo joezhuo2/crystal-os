@@ -65,18 +65,18 @@ const PASS_HOSTS = [/(^|\.)weather\.gc\.ca$/, /(^|\.)fonts\.(googleapis|gstatic)
 const SKELETONS = "main .skeleton-shimmer, main .animate-pulse, main [class*='skeleton']";
 
 const storage: Record<string, string> = {
-  "crystal-os-privacy-mode": "false",
-  "crystal-os-theme": "default",
-  "crystal-os-flux-lines": "1",
-  "crystal-os-modules": JSON.stringify({ uninstalled: [] }),
-  "crystal-os-observatory": JSON.stringify(sample.observatorySettings),
-  "crystal-os-weather-city": "on-143",
-  "crystal-os-atmosphere-auto-locate": "0",
-  "crystal-os-onboarding-dismissed": "1",
-  "crystal-os-show-changelog": "false",
-  "crystal-os-last-version": VERSION,
-  "crystal-os:mail-connected": "1",
-  "crystal-os:calendar-connected": "1",
+  "luma-privacy-mode": "false",
+  "luma-theme": "default",
+  "luma-flux-lines": "1",
+  "luma-modules": JSON.stringify({ uninstalled: [] }),
+  "luma-observatory": JSON.stringify(sample.observatorySettings),
+  "luma-weather-city": "on-143",
+  "luma-atmosphere-auto-locate": "0",
+  "luma-onboarding-dismissed": "1",
+  "luma-show-changelog": "false",
+  "luma-last-version": VERSION,
+  "luma:mail-connected": "1",
+  "luma:calendar-connected": "1",
 };
 
 const notes = sample.vaultNotes.map(({ raw: _raw, ...note }) => note);
@@ -361,7 +361,7 @@ test("README tour", async ({ browser, baseURL }) => {
   await wrap();
   await context.close();
 
-  const out = path.join(OUT, "crystal-os-tour.avif");
+  const out = path.join(OUT, "luma-tour.avif");
   ffmpeg("-i", film, "-c:v", "libsvtav1", "-preset", "3", "-crf", "26", "-pix_fmt", "yuv420p10le", "-svtav1-params", "tune=0", "-loop", "0", out);
   report(blocked);
   expect(statSync(out).size, "tour over 10 MB").toBeLessThan(10 * 1024 * 1024);

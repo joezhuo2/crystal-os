@@ -1,6 +1,6 @@
 # Features
 
-Everything Crystal OS does, page by page. For a short overview and how to install it, see the [README](README.md). For pictures, see [screenshots.md](screenshots.md).
+Everything Luma does, page by page. For a short overview and how to install it, see the [README](README.md). For pictures, see [screenshots.md](screenshots.md).
 
 **Pages:** [The Pulse](#the-pulse-home) · [The Orbit](#the-orbit-reviews-and-habits) · [The Engine](#the-engine-tasks) · [The Horizon](#the-horizon-google-calendar) · [The Courier](#the-courier-mail) · [The Vault](#the-vault-money) · [The Ledger](#the-ledger-trades) · [The Atmosphere](#the-atmosphere-weather) · [The Archive](#the-archive-obsidian-vault) · [The Observatory](#the-observatory-study) · [The Nebula](#the-nebula-coding-agent) · [The Portal](#the-portal-web-apps) · [The Arcade](#the-arcade-daily-games) · [Terminal](#terminal) · [Settings](#settings)
 
@@ -157,7 +157,7 @@ Stored in `tasks.snoozed_until` and `tasks.someday` ([migration 0007](supabase/m
 - In the List, completed tasks are hidden behind a **Show N completed** button (**Hide N completed** while open) at the foot of the list, above the snoozed button. They always group at the bottom, whatever the sort order. The group opens and closes on the same 200 ms ease, stays open when you change the sort or filters, and is not saved across reloads. The button is absent when there are none, or when **Hide done** is on. The Board's Done column is unchanged.
 - Filters look only at top-level tasks, and a parent that matches keeps all its subtasks.
 
-Saved per device in `localStorage` (`crystal-os-task-view`). The rules live in `src/lib/taskView.ts` (unit-tested).
+Saved per device in `localStorage` (`luma-task-view`). The rules live in `src/lib/taskView.ts` (unit-tested).
 
 ### Pomodoro and tasks
 
@@ -252,7 +252,7 @@ Your Gmail and Outlook inboxes, read-only, sorted into what needs you.
 - **Background mail.** **Settings → The Courier → Auto fetch in the background** refreshes on an interval, even from the tray, and notifies you of new mail. Off by default.
 
 > [!NOTE]
-> Crystal OS only reads mail. It never sends, moves, marks or deletes any.
+> Luma only reads mail. It never sends, moves, marks or deletes any.
 
 ---
 
@@ -273,13 +273,13 @@ Transactions, budgets, accounts and goals, filled in from your banks and your ma
 Connect your banks and their accounts, balances and transactions appear in The Vault, checked every 6 hours and whenever you press **Sync**.
 
 1. Create an account at [dashboard.plaid.com](https://dashboard.plaid.com), ask for production access, and copy the client ID and the production secret from **Developers → Keys**.
-2. Enter both in **Settings → Startup → Local API keys**, then restart Crystal OS.
+2. Enter both in **Settings → Startup → Local API keys**, then restart Luma.
 3. In The Vault, press **Connect a bank** at the bottom of the Accounts card and sign in to your bank in the browser window that opens. Up to a year of history follows within a few minutes.
 
 > [!IMPORTANT]
 > Plaid's free Trial plan allows 10 bank connections in total. Disconnecting one does not give it back.
 
-- **Read-only.** Only Plaid's transactions product is requested, so nothing can move money. You sign in on Plaid's page; Crystal OS never sees your bank password.
+- **Read-only.** Only Plaid's transactions product is requested, so nothing can move money. You sign in on Plaid's page; Luma never sees your bank password.
 - **Access tokens** stay on this computer, encrypted for your Windows account, and never reach the app's pages. Bank connections need Windows for this.
 - **No duplicates.** A purchase already logged by hand, from mail or from a CSV is linked to the bank's copy when the amount, currency and direction match and the dates are within 3 days.
 - **Card payments and moves between your own accounts** become one transfer instead of an expense and an income.
@@ -319,7 +319,7 @@ The weather tab draws a Living Sky behind its panels (`src/components/layout/Atm
 - **Background image.** By default a misty forest lake (`src/assets/atmosphere-backdrop.webp`), loaded once there is no image of your own, so a saved image never flashes the default first. Choose a PNG or JPEG (up to 25 MB) in Settings to replace it, or remove yours to go back to the default. Your image is checked, scaled down to 2560 px on its longest side, and stored in IndexedDB on this device (`src/lib/atmosphereImage.ts`). The image is shown under frosted glass behind the page and the Home box; the sky becomes a light tint of the current phase over it, and the sun, moon, stars, aurora and weather draw on top.
 - **Image blur** (0–100%, default 50%). How much the glass frosts the image, up to a 40 px blur. The store bakes a blurred 1600 px copy on a canvas whenever the image or the setting changes (the slider commits on release), and the page shows that copy as a plain image. There is no live CSS blur and no blend mode on the aurora: together with the aurora's large moving layers, they could make the desktop WebView drop the photo on high-DPI screens.
 
-Both switches work together or apart; with both off you get the background image under the sky's tint for the time of day (the plain sky only if the image cannot load). The city picked on the page is shared with the Home box and the backdrop (`src/lib/atmosphereStore.ts`, same `crystal-os-weather-city` key as before). The picker searches every Environment Canada city page location by name or forecast region, and suggests the nine GTA-area cities before you type. **Update location on launch** (Settings → The Atmosphere, off by default) does the same once at the start of every launch, silently, and leaves the city alone if the position cannot be found. **Use my location**, at the top of the picker, opens a themed confirmation (centred, in the sky's colours) and then asks the system for a rough position (Windows Location on desktop, so location services must be on) and picks the nearest location within 100 km (`nearestCity` in `src/hooks/useWeather.ts`); the position is used once and never stored or sent. If access is off, the request times out, or you are outside Canada, the row says so and the city is left as it was. Every canvas pauses while the window is hidden, and performance mode or reduced motion shows a still frame with no lightning.
+Both switches work together or apart; with both off you get the background image under the sky's tint for the time of day (the plain sky only if the image cannot load). The city picked on the page is shared with the Home box and the backdrop (`src/lib/atmosphereStore.ts`, same `luma-weather-city` key as before). The picker searches every Environment Canada city page location by name or forecast region, and suggests the nine GTA-area cities before you type. **Update location on launch** (Settings → The Atmosphere, off by default) does the same once at the start of every launch, silently, and leaves the city alone if the position cannot be found. **Use my location**, at the top of the picker, opens a themed confirmation (centred, in the sky's colours) and then asks the system for a rough position (Windows Location on desktop, so location services must be on) and picks the nearest location within 100 km (`nearestCity` in `src/hooks/useWeather.ts`); the position is used once and never stored or sent. If access is off, the request times out, or you are outside Canada, the row says so and the city is left as it was. Every canvas pauses while the window is hidden, and performance mode or reduced motion shows a still frame with no lightning.
 
 **Air, UV and daylight.** Under the hourly and 7-day forecasts, The Atmosphere has four cards: Air Quality, UV Index, Sun & Moon and Wind Details.
 
@@ -339,7 +339,7 @@ Browse, search, read and edit your Obsidian vault in-app — frontmatter, tags, 
 - It sits at the top of the sidebar's bottom group and has its own vault search.
 - Its own amethyst theme: glass crystals lining the screen edges, glowing sparkles, and a cursor light the crystals reflect.
 
-Crystal OS reads your vault directly off disk, through one of two backends behind the same hooks (`src/hooks/useVault.ts`):
+Luma reads your vault directly off disk, through one of two backends behind the same hooks (`src/hooks/useVault.ts`):
 
 - **Web** — a Vite middleware plugin. `fast-glob` and `gray-matter` are Node-only and the vault is a local directory, so that work happens server-side and the browser bundle only ever sees JSON. The vault is set with `OBSIDIAN_VAULT_PATH`.
 - **Desktop** — Rust commands in `src-tauri/src/vault.rs`, on a folder picked in the app. See [Desktop App → Vault](#the-vault-on-desktop).
@@ -431,7 +431,7 @@ Study topics stored as Obsidian vault markdown: one folder per topic with a `_co
 A coding agent for your project folders (desktop).
 
 - Three model tiers: Low (OmniRoute), Medium (NVIDIA NIM Kimi K3 → DeepSeek V4 Flash → Nemotron 3 → OmniRoute), and High (Claude Code).
-- Also: Claude-style effort levels and Auto/Manual/Plan modes, your Claude skills and MCP servers, chat history per project, a context-window meter, per-model token counts, a **Save to vault** button that writes the chat to your Obsidian vault, **project instructions** (free text per project from the project menu, sent to the agent at the start of each chat, kept in localStorage as `crystal-os-nebula-project-instructions`, separate from the folder's own CLAUDE.md/AGENTS.md), **saved prompts** per project (the book button beside the composer inserts one, saves the current input, and edits or deletes them; kept in localStorage as `crystal-os-nebula-saved-prompts`), **Ask my data** (the database button beside the composer attaches a read-only snapshot of your open tasks, the next 14 days of calendar, the last 60 days of transactions and up to five matching vault notes to each question, while it is on), a **Changes** pane after each run to review, revert and commit what the agent changed, and a swirling three-colour nebula.
+- Also: Claude-style effort levels and Auto/Manual/Plan modes, your Claude skills and MCP servers, chat history per project, a context-window meter, per-model token counts, a **Save to vault** button that writes the chat to your Obsidian vault, **project instructions** (free text per project from the project menu, sent to the agent at the start of each chat, kept in localStorage as `luma-nebula-project-instructions`, separate from the folder's own CLAUDE.md/AGENTS.md), **saved prompts** per project (the book button beside the composer inserts one, saves the current input, and edits or deletes them; kept in localStorage as `luma-nebula-saved-prompts`), **Ask my data** (the database button beside the composer attaches a read-only snapshot of your open tasks, the next 14 days of calendar, the last 60 days of transactions and up to five matching vault notes to each question, while it is on), a **Changes** pane after each run to review, revert and commit what the agent changed, and a swirling three-colour nebula.
 - Keyboard shortcuts: **N** new chat, **P** new project, **E** cycle effort, **M** cycle mode (rebindable in Settings).
 
 The Nebula is a coding agent tab in the desktop app. It works inside project folders you choose, keeps a history of chats for each project, and runs on three model tiers.
@@ -439,7 +439,7 @@ The Nebula is a coding agent tab in the desktop app. It works inside project fol
 ### Setup
 
 1. Install **Node.js 22 or newer**. For the High tier, also install **Claude Code** and sign in: run `claude`, then `/login`.
-2. Open **The Nebula** and click **Install DeepSeek Harness**. This installs the pinned `@deepseek-ai/dsh` into `%APPDATA%\com.crystalos.desktop\dsh` once.
+2. Open **The Nebula** and click **Install DeepSeek Harness**. This installs the pinned `@deepseek-ai/dsh` into `%APPDATA%\com.luma.desktop\dsh` once.
 3. In **Settings → The Nebula**, paste your **NVIDIA NIM** API key (used by Medium). For Low, make sure OmniRoute is running on `localhost:20128`, and add an **OmniRoute** key only if your OmniRoute needs one.
 4. Click **New project**, open or create a folder, and start chatting.
 
@@ -473,40 +473,40 @@ The download button between the token chip and the look button saves the open ch
 
 - API keys and MCP server environment values never reach the webview. Keys are write-only in Settings.
 - Claude Code is launched:
-  - without any `ANTHROPIC_*` or `CLAUDE*` variables inherited from Crystal OS;
+  - without any `ANTHROPIC_*` or `CLAUDE*` variables inherited from Luma;
   - with an override that points it back at api.anthropic.com;
   - with arguments built only from validated enums, ids, and paths.
 
   `bypassPermissions` is never used.
-- Every agent process joins a kill-on-close Windows Job Object. Closing Crystal OS or reloading the page ends the agents and everything they started.
+- Every agent process joins a kill-on-close Windows Job Object. Closing Luma or reloading the page ends the agents and everything they started.
 - In Auto mode the agent runs tools inside the project folder without asking. Use Manual to approve each action, or Plan to explore without making changes.
 
 ---
 
 ## The Portal (web apps)
 
-Discord, Instagram, and any other https web app as signed-in pages inside Crystal OS: its own app navbar, per-app sessions, unread badges (hidden while a Pomodoro focus phase is running), and a warm black hole behind glass (desktop; the web build opens apps in new tabs).
+Discord, Instagram, and any other https web app as signed-in pages inside Luma: its own app navbar, per-app sessions, unread badges (hidden while a Pomodoro focus phase is running), and a warm black hole behind glass (desktop; the web build opens apps in new tabs).
 
 The orbit icon above Terminal opens **The Portal**, where web apps such as Discord and Instagram run as real pages that you sign in to once. See [ADR 0002](docs/adr/0002-portal-child-webviews.md) for how it works.
 
 - **Connect an app** with **+** in the Portal's navbar: pick a preset (Discord, Instagram, LinkedIn, Spotify, X, Reddit, Gmail, Outlook) or add any `https://` site by name and address. Two presets carry WebView2 limits: Google blocks sign-in from embedded webviews, so Gmail may send you to a real browser for the password step, and Spotify's web player needs Widevine DRM that WebView2 does not ship, so it browses but does not play.
 - **Use it like a browser tab.** Click a pill to switch apps (the pages cross-fade). **Back**, **Forward**, **Reload**, and **Open in browser** act on the app on screen. Links to other sites open in your default browser.
 - **Organise.** Drag pills to reorder them. Right-click a pill to reload it, return to its home page, open it in the browser, toggle **Keep loaded in background**, **Keep live in background** or **Notify on new messages**, **Sign out…**, or **Remove…**.
-- **Sessions.** Each app keeps its cookies and storage in its own folder, `%APPDATA%\com.crystalos.desktop\portal\<app id>\`, so you stay signed in across restarts and apps never share a login. **Sign out** clears that app's cookies and storage; **Remove** deletes its folder too.
+- **Sessions.** Each app keeps its cookies and storage in its own folder, `%APPDATA%\com.luma.desktop\portal\<app id>\`, so you stay signed in across restarts and apps never share a login. **Sign out** clears that app's cookies and storage; **Remove** deletes its folder too.
 - **Loading.** While an app's page loads (first open, **Reload**, **Back to home page**, **Sign out**), the frame shows a skeleton of a web app in the theme's colours with "Loading <app>…". The page appears, fading in, once it has finished loading, or after 20 seconds if it never reports that.
-- **Always on.** Apps load the first time you open The Portal after launching Crystal OS, then keep running while you use other tabs. Unread counts from their page titles show on each pill and on the sidebar's Portal icon.
-- **Background cost.** An app you are not looking at is throttled — its timers and animations are slowed, but it is not suspended, so its connection stays open and messages still arrive. After 30 seconds off screen it also drops its render caches, and picks them back up when you return to it. Hiding Crystal OS to the tray does both at once, for every app and for Crystal OS's own interface. If an app needs full speed while hidden, for a voice call or a live notification stream, right-click its pill and turn on **Keep live in background**; that costs CPU for as long as it is on, so it is off by default. Toggling it rebuilds that app's page, which does not sign you out.
+- **Always on.** Apps load the first time you open The Portal after launching Luma, then keep running while you use other tabs. Unread counts from their page titles show on each pill and on the sidebar's Portal icon.
+- **Background cost.** An app you are not looking at is throttled — its timers and animations are slowed, but it is not suspended, so its connection stays open and messages still arrive. After 30 seconds off screen it also drops its render caches, and picks them back up when you return to it. Hiding Luma to the tray does both at once, for every app and for Luma's own interface. If an app needs full speed while hidden, for a voice call or a live notification stream, right-click its pill and turn on **Keep live in background**; that costs CPU for as long as it is on, so it is off by default. Toggling it rebuilds that app's page, which does not sign you out.
 - **Keep loaded in background** (on by default). Turn it off for an app you only check now and then, and its page is closed once it has been off screen for the **Portal unload delay** (**Settings → Performance**, 60 seconds by default, 0 closes it as soon as you switch away). That frees the app's whole WebView2 process. Reopening it loads it again, still signed in, but anything that lived only in the page is gone: unsent drafts, scroll position, open threads. Its unread badge disappears while it is closed, because a closed page reports no title. Menus and dialogs opened over the Portal never start the countdown, and turning the setting off for an app that is already in the background starts it at once. **Keep live** is greyed out while **Keep loaded** is off.
 - **Look.** A warm black hole (cream photon ring, peach and dusty-rose disk) sits blurred behind the page, and the app sits in a glass bezel with a soft peach glow. The navbar, sidebar, dialogs and the Home box take the same cream, peach and rose palette. There is no theme setting.
-- **Keyboard shortcuts (desktop).** While a Portal app is on screen: **Ctrl+Tab** cycles to the next app, **Ctrl+Shift+Tab** cycles to the previous one, **Ctrl+W** opens the Remove confirmation, and **Ctrl+R** reloads the active app. They also work while you are typing inside an app page (Windows): the app's webview catches them before the page does. In Crystal OS's own UI they are disabled while a dialog is open or the focus is inside a text field. `Ctrl+R` prevents Tauri's default full-page reload, which would otherwise drop you to the Home tab.
+- **Keyboard shortcuts (desktop).** While a Portal app is on screen: **Ctrl+Tab** cycles to the next app, **Ctrl+Shift+Tab** cycles to the previous one, **Ctrl+W** opens the Remove confirmation, and **Ctrl+R** reloads the active app. They also work while you are typing inside an app page (Windows): the app's webview catches them before the page does. In Luma's own UI they are disabled while a dialog is open or the focus is inside a text field. `Ctrl+R` prevents Tauri's default full-page reload, which would otherwise drop you to the Home tab.
 - **Web build.** Browsers refuse to embed these sites in another page, so there the Portal keeps your app list and opens each app in a new tab.
-- The app pages draw above Crystal OS's own UI, so menus and dialogs (such as the pill right-click menu or the Quick Add dialog) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Crystal OS commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
+- The app pages draw above Luma's own UI, so menus and dialogs (such as the pill right-click menu or the Quick Add dialog) hide the app while they are open. A still picture of the page stays in its place behind them. The pages get no access to Luma commands. The view talks to Rust through the `portal_*` commands in `src/lib/portalNative.ts`.
 
 ---
 
 ## The Arcade (daily games)
 
-Daily games (Wordle, Connections, Contexto, Krillion, or any https address) as pages inside Crystal OS.
+Daily games (Wordle, Connections, Contexto, Krillion, or any https address) as pages inside Luma.
 
 - Clicking a game's **Share** button saves the day's result; each game shows its streak, today's and yesterday's score, the 7-day average against the week before, and the last 7 days; a game you leave is closed after the **Portal unload delay** to free memory, and reloads when you go back (desktop; the web build opens games in new tabs, and **Log clipboard** saves a copied result).
 
@@ -514,7 +514,7 @@ Daily games (Wordle, Connections, Contexto, Krillion, or any https address) as p
 
 ## Terminal
 
-The terminal icon above Settings opens a PowerShell terminal (PowerShell 7 if installed, otherwise Windows PowerShell) running on a real pseudoconsole, so colours, tab completion, and interactive prompts work. Shells keep running while you switch tabs and are killed when Crystal OS quits.
+The terminal icon above Settings opens a PowerShell terminal (PowerShell 7 if installed, otherwise Windows PowerShell) running on a real pseudoconsole, so colours, tab completion, and interactive prompts work. Shells keep running while you switch tabs and are killed when Luma quits.
 
 - **Up to 5 terminals at once.** The strip above the frame has one tab per shell, **+** to open another (disabled at the limit, shown as `n/5`), and **×** to close one. Middle-click also closes a tab. The last terminal cannot be closed. Every shell keeps running in the background; switching tabs never interrupts a command. Coming back to the Terminal page reopens the tab you last used.
 - **Split view, up to 4 shells on screen.** Drag a tab over the terminal: the pane under the pointer shows an outline of where it would land. Near an edge it splits that pane in half (left, right, top or bottom); in the middle it takes that pane's place, or swaps with it if the dragged shell is already on screen. Once 4 panes are showing, a fifth tab can only replace one. Each pane has a title bar you can drag to rearrange, and a button that takes it off screen without closing the shell. Drag a divider to resize (double-click resets it to half). Clicking a pane focuses it (Refresh and the header follow the focused pane); clicking a tab that is not on screen puts it in the focused pane. The split comes back when you return to the Terminal page. Layout logic lives in `src/lib/terminalLayout.ts`.
@@ -523,7 +523,7 @@ The terminal icon above Settings opens a PowerShell terminal (PowerShell 7 if in
 - Ctrl+C copies when text is selected and interrupts otherwise; Ctrl+V pastes.
 - The shells run in Rust (`src-tauri/src/terminal.rs`) and the view talks to them through `terminal_list`, `terminal_open`, `terminal_attach`, `terminal_restart`, `terminal_close`, `terminal_write`, and `terminal_resize` (`src/lib/terminalNative.ts`). Every command after `terminal_open` takes the shell's `id`; the Rust side enforces the limit of 5.
 - **Cascadia Mono is bundled with the app** (`@fontsource/cascadia-mono`), not read from the machine, so the terminal looks the same whether or not Windows Terminal is installed. Only the subsets a shell draws ship: latin, latin-ext, and the box-drawing block TUIs use for borders, in regular and bold. The view waits for the face to load before opening xterm, because xterm measures the character cell once and keeps those metrics for the life of the terminal.
-- While the tab is open the window switches to a black, glitching monochrome look. The page title and the sidebar's Crystal OS mark glitch with white and grey ghost copies that are clipped away at rest, so the title stays white when animations are stopped (performance mode, reduced motion, hidden window).
+- While the tab is open the window switches to a black, glitching monochrome look. The page title and the sidebar's Luma mark glitch with white and grey ghost copies that are clipped away at rest, so the title stays white when animations are stopped (performance mode, reduced motion, hidden window).
 
 ---
 
@@ -533,12 +533,12 @@ Dedicated sidebar page for every preference: hotkeys, launch at login, notificat
 
 - A search box (Ctrl+F) hides sections that don't match and unfolds the ones that do.
 - **In-app shortcuts** lists every single-key shortcut by page, plus, on the web, **Open search bar** under General (Ctrl+K by default; on desktop the one search shortcut is under **Keyboard shortcuts**); click one to record a new key (Esc cancels), with a warning if another action on that page or a general one already uses it, a Reset per row and a **Reset all**.
-- Shortcuts are single keys and are ignored while you type or a dialog is open; rebinds are saved in localStorage (`crystal-os-keymap`).
+- Shortcuts are single keys and are ignored while you type or a dialog is open; rebinds are saved in localStorage (`luma-keymap`).
 - Click a section's header to fold it away (remembered on this device); switches and sliders glide instead of snapping.
 - **Diagnostics** copies recent errors (unhandled rejections, uncaught errors, failed Supabase saves) with the app version for a bug report; on desktop they are also logged to `diagnostics.log`.
 - The page sits on a rose-and-indigo black hole tearing a star apart, with dark rose glass panels, pink highlights in place of the green accent (menus and switches too), a rose sidebar and Crystal logo, and a matching search bar.
 
-The gear at the bottom of the sidebar opens **Settings**, which holds every desktop preference: all three global hotkeys, **Launch at login**, the vault folder, and **Install & update**. Each section's header folds it open and closed with a short height animation; which sections are folded is saved in `localStorage` (`crystal-os-settings-collapsed`). Switches, sliders and the fold animation are marked `data-smooth` and keep their short transitions in performance mode, which otherwise makes transitions instant. The palette's **Open Settings** row goes there too. Click the Crystal OS mark at the top of the sidebar to return to **The Pulse** (home) from any page.
+The gear at the bottom of the sidebar opens **Settings**, which holds every desktop preference: all three global hotkeys, **Launch at login**, the vault folder, and **Install & update**. Each section's header folds it open and closed with a short height animation; which sections are folded is saved in `localStorage` (`luma-settings-collapsed`). Switches, sliders and the fold animation are marked `data-smooth` and keep their short transitions in performance mode, which otherwise makes transitions instant. The palette's **Open Settings** row goes there too. Click the Luma mark at the top of the sidebar to return to **The Pulse** (home) from any page.
 
 ### Packages
 
@@ -550,15 +550,15 @@ The gear at the bottom of the sidebar opens **Settings**, which holds every desk
 
 ### Install & update
 
-The last panel in Settings keeps Crystal OS current without leaving the app.
+The last panel in Settings keeps Luma current without leaving the app.
 
 - **Update notice.** On every launch the desktop app runs the same check in the background. When a newer release exists, a toast offers **Update now**, which installs it as below; nothing shows when you are up to date or offline.
 
-- **Check for updates.** Asks the newest GitHub release for its `latest.json`. When it is newer than the running build, **Update to vX** downloads the installer, checks its signature against the updater public key, closes Crystal OS (stopping the sidecar, shells and agents first) and runs the installer in passive mode, which opens the app again when it finishes. An installer that fails the signature check is never run. Pre-releases are not offered here; download one below instead.
+- **Check for updates.** Asks the newest GitHub release for its `latest.json`. When it is newer than the running build, **Update to vX** downloads the installer, checks its signature against the updater public key, closes Luma (stopping the sidecar, shells and agents first) and runs the installer in passive mode, which opens the app again when it finishes. An installer that fails the signature check is never run. Pre-releases are not offered here; download one below instead.
 
-- **Download an installer.** The panel lists every published release of `joezhuo2/crystal-os` and pre-selects the newest stable one that has a Windows installer attached. **Download** saves it to your Downloads folder with a progress bar, then offers **Show in folder**. Run the installer yourself when you are ready; Crystal OS never installs over itself.
+- **Download an installer.** The panel lists every published release of `joezhuo2/luma` and pre-selects the newest stable one that has a Windows installer attached. **Download** saves it to your Downloads folder with a progress bar, then offers **Show in folder**. Run the installer yourself when you are ready; Luma never installs over itself.
 - **Choose a different version.** The dropdown holds every release, each labelled where it matters — `installed`, `newer`, `pre-release`, or `no installer`. Pick an older version to roll back, or a pre-release to try one early. A release with no Windows asset can be selected but not downloaded; build it from source instead.
-- **Build the latest from source.** Runs `npm run build:desktop` in a Crystal OS checkout and streams the build log into the panel, with **Stop** to end the whole process tree. It needs Node.js and the Rust toolchain, and takes several minutes. The packaged app ships no source, so **Choose folder** points it at a checkout; the path is saved as `installerSourceDir` in `settings.json` and is rejected if the folder has no `build:desktop` script. Under `dev:desktop` the checkout the binary was compiled in is used automatically.
+- **Build the latest from source.** Runs `npm run build:desktop` in a Luma checkout and streams the build log into the panel, with **Stop** to end the whole process tree. It needs Node.js and the Rust toolchain, and takes several minutes. The packaged app ships no source, so **Choose folder** points it at a checkout; the path is saved as `installerSourceDir` in `settings.json` and is rejected if the folder has no `build:desktop` script. Under `dev:desktop` the checkout the binary was compiled in is used automatically.
 - **Why it runs in Rust.** `api.github.com` is deliberately absent from the webview's `connect-src`, the webview cannot write to Downloads, and a build has to spawn a process. `installer_reveal` only opens files under the Downloads folder or the checkout's `target` directory, so it cannot be used to browse the disk.
 
 ---
@@ -571,14 +571,14 @@ Native Tauri window with PowerShell terminal, tray, always-on global hotkeys, an
 
 Six combos work from any app:
 
-- `Alt+Space` shows Crystal OS; press it again while the app is in front to hide it, including while you are typing in a Portal app. It does not touch the search bar. Saved as `globalShortcut`.
-- `Alt+Shift+Space` shows Crystal OS and opens the search bar over the current page. Saved as `paletteShortcut`.
-- `Alt+Shift+H` shows Crystal OS if it is hidden and opens the Home page; if the window is already open it just switches to Home, from any tab. Saved as `homeShortcut`.
-- `Alt+Shift+D` turns Do Not Disturb on or off without showing Crystal OS. A toast confirms it while the window is focused; from another app a desktop notification does, even as DND turns on. Saved as `dndShortcut`.
-- `Alt+Shift+C` opens the **command box**: a one-line box over whichever app is in front, without showing Crystal OS. `task buy milk` adds a task for today, `focus 25` starts a 25-minute focus (`focus` alone uses the current length), and anything else (or `note …`) is appended to `Inbox.md` in the vault. Enter runs it and the box says what happened; Esc, or clicking away, closes it. Crystal OS has to be running and signed in. Saved as `commandShortcut`.
-- `Alt+Shift+I` hides the dynamic island, or brings it back, without taking focus from the app you are in. It does nothing while the island is turned off, and a hidden island comes back the next time Crystal OS starts. Saved as `islandShortcut`.
+- `Alt+Space` shows Luma; press it again while the app is in front to hide it, including while you are typing in a Portal app. It does not touch the search bar. Saved as `globalShortcut`.
+- `Alt+Shift+Space` shows Luma and opens the search bar over the current page. Saved as `paletteShortcut`.
+- `Alt+Shift+H` shows Luma if it is hidden and opens the Home page; if the window is already open it just switches to Home, from any tab. Saved as `homeShortcut`.
+- `Alt+Shift+D` turns Do Not Disturb on or off without showing Luma. A toast confirms it while the window is focused; from another app a desktop notification does, even as DND turns on. Saved as `dndShortcut`.
+- `Alt+Shift+C` opens the **command box**: a one-line box over whichever app is in front, without showing Luma. `task buy milk` adds a task for today, `focus 25` starts a 25-minute focus (`focus` alone uses the current length), and anything else (or `note …`) is appended to `Inbox.md` in the vault. Enter runs it and the box says what happened; Esc, or clicking away, closes it. Luma has to be running and signed in. Saved as `commandShortcut`.
+- `Alt+Shift+I` hides the dynamic island, or brings it back, without taking focus from the app you are in. It does nothing while the island is turned off, and a hidden island comes back the next time Luma starts. Saved as `islandShortcut`.
 
-Change any of them with **Change** in Settings. All are saved in `%APPDATA%\com.crystalos.desktop\settings.json`, and no two can share a combo. If another app already owns one, Crystal OS still starts and shows a toast.
+Change any of them with **Change** in Settings. All are saved in `%APPDATA%\com.luma.desktop\settings.json`, and no two can share a combo. If another app already owns one, Luma still starts and shows a toast.
 
 ### Keyboard shortcuts
 
@@ -586,21 +586,21 @@ Inside the app, **J** goes to the next page down the sidebar and **K** to the pr
 
 ### Always ready
 
-The hotkeys only work while Crystal OS is running, so the app stays running in the tray:
+The hotkeys only work while Luma is running, so the app stays running in the tray:
 
 - **Launch at login** is on by default. The first time you open the packaged app it registers itself to start at sign-in with `--hidden`, which keeps the window in the tray until you press a hotkey. Turn it off in Settings; the choice is saved as `launchAtLogin` in `settings.json`. Debug builds (`npm run dev:desktop`) never register.
-- **Closing the window hides it to the tray.** Use **Quit Crystal OS** in the tray to exit.
-- **One instance.** Opening Crystal OS while it is already running shows the existing window.
+- **Closing the window hides it to the tray.** Use **Quit Luma** in the tray to exit.
+- **One instance.** Opening Luma while it is already running shows the existing window.
 
 ### Tray
 
-Crystal OS adds a gem icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
+Luma adds a gem icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
 
-- **Show / Hide Crystal OS**
+- **Show / Hide Luma**
 - **Show / Hide dynamic island** — the same as `Alt+Shift+I`.
 - **Settings** — shows the window on the Settings page.
 - **Toggle privacy mode**, the update status and **Check for updates**
-- **Quit Crystal OS**
+- **Quit Luma**
 
 The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomodoro.ts`, so it keeps running when you leave the Tasks page and the tooltip and the on-page timer always agree. It counts down from a wall-clock deadline and wakes once a second, timed for the moment the shown second changes. `src/lib/tray.ts` reports every visible change to Rust (`update_tray_pomodoro` in `src-tauri/src/tray.rs`).
 
@@ -611,9 +611,9 @@ The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomod
 An optional second window (desktop): a small pill at the top centre of the primary screen that stays above other apps. Turn it on in **Settings → Dynamic island**, where each pill item, tab, warning and sound has its own switch. It is off by default.
 
 - **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it. While it is open, drag the pill to move the island; the position is saved as `islandPosition` in `settings.json`. Click the orb to open that chat in Claude Desktop.
-- **Home.** A row of icons opens any installed page in Crystal OS. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
-- **Claude.** Two Claude Code session cards per page when both fit without scrolling, otherwise one; drop files on a card to add their paths to the message. Each card shows: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop; the card lists each waiting message, then shows the last one as sent. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Crystal OS starts).
-- **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search. Each row has an End button that asks once more, then ends every process with that name (`island_end_process`); Windows system processes and Crystal OS's own processes are refused.
+- **Home.** A row of icons opens any installed page in Luma. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
+- **Claude.** Two Claude Code session cards per page when both fit without scrolling, otherwise one; drop files on a card to add their paths to the message. Each card shows: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop; the card lists each waiting message, then shows the last one as sent. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Luma starts).
+- **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search. Each row has an End button that asks once more, then ends every process with that name (`island_end_process`); Windows system processes and Luma's own processes are refused.
 - **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill. The watchlist is also saved as `islandStocks` in `settings.json` and restored if WebView storage loses it.
 - **Focus.** The Pomodoro timer: click the time while paused to type minutes, search for the task it counts toward, and start, reset or skip.
 - **Notes.** Append a tagged note to a vault file. Drop a PDF, PNG or JPG on the tab to attach it: on Save the main window copies it into an `attachments` folder beside the note (`import_vault_file`) and embeds it.
@@ -631,7 +631,7 @@ The island's **Convert** tab converts and edits files with ffmpeg and a few othe
 **Starting a job**
 
 - Drag a file over the collapsed pill: the island opens on Convert with the drop box lit. Drop it there, or use **Browse**. To drop on another tab (Notes or a Claude card), hold the file over that tab's button for a moment: the island switches to it, and you drop there.
-- Right-click a file in Explorer and pick Convert with Crystal OS. Off by default; **Settings → Converter** turns it on. It runs the app with `--convert "<path>"`.
+- Right-click a file in Explorer and pick Convert with Luma. Off by default; **Settings → Converter** turns it on. It runs the app with `--convert "<path>"`.
 - Two hotkeys, both unset until you set them in **Settings → Keyboard shortcuts**: **Convert the Explorer selection** and **Convert the clipboard** (copied files, a copied image, or a copied image URL).
 - While you drag files, a preset's quick key starts that preset at once.
 
@@ -674,7 +674,7 @@ Global search over tasks, transactions, Courier mail (by subject, sender, compan
 
 - With nothing typed it shows a line saying what you can search for, then your 8 most recently opened tasks, notes and events to reopen in one step, then Vault (Quick Add).
 
-The palette is an overlay over whichever page is open. On desktop one shortcut does both jobs (`Alt+Shift+Space` by default, changed under **Settings → Keyboard shortcuts**): from any app it shows Crystal OS and opens the palette, and while Crystal OS is focused it opens or closes it. On the web, `Cmd/Ctrl + K` opens and closes it (not while typing in the Terminal). The page behind it is lightly blurred and dimmed; `Escape` or a click outside the panel closes it, and focus goes back where it was. It renders inside the page root, so its panel, borders, selection, keys and result icons take the open page's palette (the Portal's and the Nebula's hex palettes are mapped in `.search-overlay` in `index.css`); over The Portal the native webview is swapped for a snapshot while it is open. It filters tasks and transactions locally and searches vault notes server-side (2+ characters, debounced 250 ms), and understands three natural-language prefixes:
+The palette is an overlay over whichever page is open. On desktop one shortcut does both jobs (`Alt+Shift+Space` by default, changed under **Settings → Keyboard shortcuts**): from any app it shows Luma and opens the palette, and while Luma is focused it opens or closes it. On the web, `Cmd/Ctrl + K` opens and closes it (not while typing in the Terminal). The page behind it is lightly blurred and dimmed; `Escape` or a click outside the panel closes it, and focus goes back where it was. It renders inside the page root, so its panel, borders, selection, keys and result icons take the open page's palette (the Portal's and the Nebula's hex palettes are mapped in `.search-overlay` in `index.css`); over The Portal the native webview is swapped for a snapshot while it is open. It filters tasks and transactions locally and searches vault notes server-side (2+ characters, debounced 250 ms), and understands three natural-language prefixes:
 
 | Input | Result |
 |-------|--------|
@@ -708,26 +708,26 @@ Append a timestamped, tagged capture to any vault note without leaving the dashb
 
 ## Notifications
 
-Desktop toasts before a task is due (from the start of its day or a set number of minutes ahead, once or on every launch), when a task reaches its end time, before each timed calendar event (30 minutes by default, set in Settings; with **Pulse**, 10 minutes before it is time to leave for an event with a location), when a Pomodoro focus or break runs out, when a Portal app's unread count goes up while Crystal OS is not focused or you are in another Portal app (per app, from its right-click menu), when an Orbit review is ready, and when a habit is not ticked by its reminder time.
+Desktop toasts before a task is due (from the start of its day or a set number of minutes ahead, once or on every launch), when a task reaches its end time, before each timed calendar event (30 minutes by default, set in Settings; with **Pulse**, 10 minutes before it is time to leave for an event with a location), when a Pomodoro focus or break runs out, when a Portal app's unread count goes up while Luma is not focused or you are in another Portal app (per app, from its right-click menu), when an Orbit review is ready, and when a habit is not ticked by its reminder time.
 
 - A switch per kind, a Do Not Disturb switch and a daily Do Not Disturb schedule in **Settings → Notifications**.
 
-Crystal OS shows native toasts (Windows notifications on desktop through `tauri-plugin-notification`, the browser's Notification API on the web). The first one asks for permission. **Settings → Notifications** has a switch for each kind, the reminder lead time, a **Do Not Disturb** switch that silences them all without touching the others (also on a global hotkey, `Alt+Shift+D` by default, changed in **Settings → Keyboard shortcuts**), **Scheduled Do Not Disturb** that does the same every day between **Quiet from** and **Quiet until** (10 PM to 7 AM by default; a start later than the end runs past midnight, equal times mean no quiet hours), and **Send test**. Reminders held during scheduled quiet hours show once they end, as after the manual switch. **What's new after updates** (off by default) opens the changelog popup on the first launch after an update.
+Luma shows native toasts (Windows notifications on desktop through `tauri-plugin-notification`, the browser's Notification API on the web). The first one asks for permission. **Settings → Notifications** has a switch for each kind, the reminder lead time, a **Do Not Disturb** switch that silences them all without touching the others (also on a global hotkey, `Alt+Shift+D` by default, changed in **Settings → Keyboard shortcuts**), **Scheduled Do Not Disturb** that does the same every day between **Quiet from** and **Quiet until** (10 PM to 7 AM by default; a start later than the end runs past midnight, equal times mean no quiet hours), and **Send test**. Reminders held during scheduled quiet hours show once they end, as after the manual switch. **What's new after updates** (off by default) opens the changelog popup on the first launch after an update.
 
 - **Task due times.** When an open task reaches its end time ("Due now: File taxes", with the priority if it is high or urgent), including each occurrence of a repeating task. A due time is still announced up to 10 minutes late, so a sleeping timer or opening the app just after it does not lose it.
-- **Task reminders.** A heads-up before an open task is due, ahead of its "Due now" toast. **Remind tasks** picks **At the start of the day** (every open task ending today, untimed ones too, until its end time: "Due today: File taxes") or **Minutes before** (timed tasks within **Remind before tasks** of their end time, 30 by default, 1 to 1440, across midnight too: "Due soon: File taxes", "Due at 5:00 PM, in 20 min"). **Show task reminders** picks **On one launch** (once per task and day) or **On every launch** (again each time Crystal OS starts while the reminder still applies). While Do Not Disturb is on nothing is shown or recorded, so a reminder still due appears once it is turned off. Completed and snoozed tasks stay quiet.
+- **Task reminders.** A heads-up before an open task is due, ahead of its "Due now" toast. **Remind tasks** picks **At the start of the day** (every open task ending today, untimed ones too, until its end time: "Due today: File taxes") or **Minutes before** (timed tasks within **Remind before tasks** of their end time, 30 by default, 1 to 1440, across midnight too: "Due soon: File taxes", "Due at 5:00 PM, in 20 min"). **Show task reminders** picks **On one launch** (once per task and day) or **On every launch** (again each time Luma starts while the reminder still applies). While Do Not Disturb is on nothing is shown or recorded, so a reminder still due appears once it is turned off. Completed and snoozed tasks stay quiet.
 - **Calendar reminders.** Before each timed event in the Google calendar picked in The Horizon: 30 minutes by default, 0 (as it starts) to 1440. Opening the app inside that window still reminds, with the time actually left ("In 8 min, at 3:00 PM · Main St"). All-day events get none. **Pulse reminders** (on by default) time the drive from where you are now to the location of each event in the next 6 hours, and remind 10 minutes before it is time to leave instead ("In 55 min, at 3:00 PM · Leave by 2:15 PM (45 min drive) · Main St"). The address is found with OpenStreetMap Nominatim and the drive timed with the public OSRM server, every 30 minutes; meeting links, places that cannot be found and a refused location fall back to the default lead. The next 50 hours of events are fetched every 10 minutes, also while the window is hidden in the tray; on desktop nothing is fetched until the calendar has been connected once, so the sidecar is not started for nothing.
 - **Pomodoro.** When a focus session or a break runs out, wherever it was started. Pausing and resetting stay quiet.
-- **Portal messages.** When a Portal app's unread count goes up while Crystal OS is not focused, even if it was left on The Portal, or while you are in a different Portal app (not in the app itself, where a rise is your own send or read; and not while a Pomodoro focus phase is running: see [Pomodoro and tasks](#pomodoro-and-tasks)) ("Discord: 2 new · 5 unread", or "New activity" for a site that only shows a dot). The count an app opens with is not announced. Only loaded apps report, so an app with **Keep loaded in background** off stays quiet once it closes. Turn it off for one app with **Notify on new messages** in its right-click menu.
-- **Orbit reviews.** When a weekly, monthly or yearly review becomes ready (6 PM on Sunday, the month's last day or December 31), or the next time the app opens if it was closed then and the review has not been opened. Each review is announced once, as an in-app toast ("Weekly review ready", with the period) whose **Open** goes to The Orbit on that review, plus a native notification while Crystal OS is not focused. Reviews ready together, such as a week and a month ending the same Sunday, share one toast ("Weekly and monthly reviews ready"). While the switch or Do Not Disturb is off, nothing is announced or recorded, so a review still unopened is announced once they allow it again. Announced periods are kept in `localStorage` (`crystal-os-orbit-notified`).
+- **Portal messages.** When a Portal app's unread count goes up while Luma is not focused, even if it was left on The Portal, or while you are in a different Portal app (not in the app itself, where a rise is your own send or read; and not while a Pomodoro focus phase is running: see [Pomodoro and tasks](#pomodoro-and-tasks)) ("Discord: 2 new · 5 unread", or "New activity" for a site that only shows a dot). The count an app opens with is not announced. Only loaded apps report, so an app with **Keep loaded in background** off stays quiet once it closes. Turn it off for one app with **Notify on new messages** in its right-click menu.
+- **Orbit reviews.** When a weekly, monthly or yearly review becomes ready (6 PM on Sunday, the month's last day or December 31), or the next time the app opens if it was closed then and the review has not been opened. Each review is announced once, as an in-app toast ("Weekly review ready", with the period) whose **Open** goes to The Orbit on that review, plus a native notification while Luma is not focused. Reviews ready together, such as a week and a month ending the same Sunday, share one toast ("Weekly and monthly reviews ready"). While the switch or Do Not Disturb is off, nothing is announced or recorded, so a review still unopened is announced once they allow it again. Announced periods are kept in `localStorage` (`luma-orbit-notified`).
 - **Budget alerts.** When a category reaches 80% of its monthly budget in The Vault, and again when it is used up, once each per month.
 - **Bill reminders.** The day before and on the day a bill found in your mail is due, until it is logged or dismissed in The Vault.
 - **Card payments.** When a credit card account's payment in The Vault is three days away or less, and again on its due day ("Visa payment due in 3 days"). They follow the **Bill reminders** switch.
 - **New mail.** With **Settings → The Courier → Auto fetch in the background** set to a number of minutes (0, the default, is off), mail is fetched on that interval, even from the tray, and one toast announces what is new: the sender and subject, or a count.
 - **Job follow-up reminders.** When a job application or interview found in your mail has had no reply for a week ("Follow up with Acme"), shown when you open The Courier.
-- **Habit reminders.** Set a time on a habit with the bell in The Orbit's habit manager ("Habit: Read", "Not ticked yet today · reminder set for 8:00 PM"). From that time it reminds once an hour while the habit is not ticked today, up to its **times a day** (1 by default, 0 for no limit until midnight). **Remind habits on every startup** also reminds once on each launch for every habit past its time and not ticked, even after its count for the day. Reminder times are kept on this device in `localStorage` (`crystal-os-habit-reminders`); archived habits stay quiet.
+- **Habit reminders.** Set a time on a habit with the bell in The Orbit's habit manager ("Habit: Read", "Not ticked yet today · reminder set for 8:00 PM"). From that time it reminds once an hour while the habit is not ticked today, up to its **times a day** (1 by default, 0 for no limit until midnight). **Remind habits on every startup** also reminds once on each launch for every habit past its time and not ticked, even after its count for the day. Reminder times are kept on this device in `localStorage` (`luma-habit-reminders`); archived habits stay quiet.
 
-What to say and when lives in `src/lib/notifications.ts` (pure, tested); `src/components/NotificationScheduler.tsx` checks tasks and events every 30 s while signed in, and the Pomodoro and Portal stores are watched from `main.tsx`. Each task and event reminder is shown once: its key is kept in `localStorage` (`crystal-os-notified`, two days), so a restart does not repeat it. Settings are saved in `crystal-os-notifications`.
+What to say and when lives in `src/lib/notifications.ts` (pure, tested); `src/components/NotificationScheduler.tsx` checks tasks and events every 30 s while signed in, and the Pomodoro and Portal stores are watched from `main.tsx`. Each task and event reminder is shown once: its key is kept in `localStorage` (`luma-notified`, two days), so a restart does not repeat it. Settings are saved in `luma-notifications`.
 
 ---
 
@@ -736,14 +736,14 @@ What to say and when lives in `src/lib/notifications.ts` (pure, tested); `src/co
 **Settings → Performance** has a master switch, four switches and a Blur choice that can each be set alone, six more options, and a Portal setting. All apply at once and are saved in `localStorage`.
 
 - **Performance mode** (off by default) turns the four switches below, from Load views on demand to Still backdrops, on or off together and sets Blur to Off (or back to Full). It reads as on only while all four are on and Blur is Off, so changing one on its own turns it off. A browser that saved the old single flag keeps its four switches on; Blur starts at Full, so the master reads off until you turn it on.
-- **Load views on demand**. No view is fetched ahead: each loads the first time you open it. Off, the three views you open most (counted in `localStorage`, `crystal-os:tab-visits`; Engine and Horizon on a fresh install) are fetched one at a time at the first idle moment after Home has settled. The Nebula, Terminal and Portal pages are lazy chunks like the rest; the work they keep running in the background lives in their stores and in Rust, which load with the app.
+- **Load views on demand**. No view is fetched ahead: each loads the first time you open it. Off, the three views you open most (counted in `localStorage`, `luma:tab-visits`; Engine and Horizon on a fresh install) are fetched one at a time at the first idle moment after Home has settled. The Nebula, Terminal and Portal pages are lazy chunks like the rest; the work they keep running in the background lives in their stores and in Rust, which load with the app.
 - **Free cached data sooner**. Data no view is using is dropped after the time chosen in **Free cached data after** (1 to 60 minutes, 1 by default) instead of five. Each query keeps its own `staleTime`, so a view reopened in time shows its data without refetching.
 - **Reduce transitions**. Page transitions and CSS animations jump to their end state, and Motion animations drop their movement (loading spinners and the small `data-smooth` controls keep moving). The page backdrops are not touched by this switch.
 - **Still backdrops**. The backdrops behind every page (stars, aurora, rain, nebula, terminal static, sparkles, and the image backdrops' animation) hold one frame. Work the Nebula, Terminal and Portal do in the background is never paused by it.
 - **Blur** (Full, Reduced or Off). Reduced scales every blur radius down to about a third through the `--blur-scale` CSS variable; Off replaces the frosted glass behind cards, panels and toasts with solid panels. The old Reduce blur switch carries over as Off.
 - **Backdrop frame rate** (Full or Half, not part of Performance mode; shown while Still backdrops is off). Half draws the animated backdrops at half their frame rate, at the same motion speed.
 - **Background refresh** (on by default, not part of Performance mode). Off, weather, calendar events and travel times stop refreshing while the window is hidden; reminders still fire.
-- **Cache calendar events** (on by default, not part of Performance mode). The last Google Calendar events fetched are kept in `localStorage` (`crystal-os:calendar-events-cache`, the 12 most recent ranges), so The Horizon, Home and reminders show them at once on launch while fresh ones load. Off, or disconnecting, deletes the saved copy. The Horizon's **Reconnect** button (next to Disconnect) checks the connection and reloads every event from Google.
+- **Cache calendar events** (on by default, not part of Performance mode). The last Google Calendar events fetched are kept in `localStorage` (`luma:calendar-events-cache`, the 12 most recent ranges), so The Horizon, Home and reminders show them at once on launch while fresh ones load. Off, or disconnecting, deletes the saved copy. The Horizon's **Reconnect** button (next to Disconnect) checks the connection and reloads every event from Google.
 - **Still button borders** (not part of Performance mode). The light circling the border of default-theme buttons holds still. Still backdrops stops it too.
 - **No card glow** (not part of Performance mode). Default-theme cards stop lighting up around the cursor, and the pointer listener stops writing the glow position.
 - **Smooth scrolling** (off by default, not part of Performance mode). The mouse wheel eases each scroll to its stop, in the main window and the island, at the same speed on any refresh rate (`src/lib/smoothScrollAll.ts`). It stays off while the system asks for reduced motion; the Terminal and Portal apps always scroll natively.
@@ -762,7 +762,7 @@ Whatever the switches say, hiding the window to the tray or minimising it now st
 - **The Archive.** Note names and search previews in the list, and the names of linked and related notes, until you open the note.
 - **Home.** The note names on the Archive card, event names on the Horizon card, task names and the next-task nudge on the Engine card, and the last chat's title on the Nebula card. Counts, times and app names stay readable.
 
-`src/lib/privacySettings.ts` keeps the switch in `localStorage` (`crystal-os-privacy-mode`); `src/lib/appActivity.ts` puts `privacy-mode` on `<html>`, and `index.css` blurs every element with `data-private` while it is there.
+`src/lib/privacySettings.ts` keeps the switch in `localStorage` (`luma-privacy-mode`); `src/lib/appActivity.ts` puts `privacy-mode` on `<html>`, and `index.css` blurs every element with `data-private` while it is there.
 
 ---
 
@@ -770,7 +770,7 @@ Whatever the switches say, hiding the window to the tray or minimising it now st
 
 Task and transaction changes made while the local API is unreachable are kept in the browser's storage and replayed in order once it answers again (on reconnect, every 30 s, and at the next start), instead of failing the save.
 
-Every task, transaction and completion write goes through `saveWrite` in `src/contexts/AppContext.tsx`. When the browser is offline, or a request gets no answer (or a 401, 408, 429, 502, 503 or 504), the write is not reported as failed: it is added to a queue in `localStorage` (`crystal-os-offline-queue:<user id>`), the list updates as if it had saved, and a "Saved on this device" notice appears. The queue (`src/lib/offlineQueue.ts`) is replayed in order on the browser's `online` event, every 30 s while it is not empty, and before the data loads at sign-in or app start. A write the server rejects during replay is reported and dropped; anything after it still goes through.
+Every task, transaction and completion write goes through `saveWrite` in `src/contexts/AppContext.tsx`. When the browser is offline, or a request gets no answer (or a 401, 408, 429, 502, 503 or 504), the write is not reported as failed: it is added to a queue in `localStorage` (`luma-offline-queue:<user id>`), the list updates as if it had saved, and a "Saved on this device" notice appears. The queue (`src/lib/offlineQueue.ts`) is replayed in order on the browser's `online` event, every 30 s while it is not empty, and before the data loads at sign-in or app start. A write the server rejects during replay is reported and dropped; anything after it still goes through.
 
 - **Ids come from the device.** Inserts send a `crypto.randomUUID()` id, so a task added offline can be edited, completed or deleted before it is sent. Edits to a queued row fold into its queued insert; deleting a queued row drops it from the queue. A replayed insert that had already landed (duplicate key) counts as sent.
 - **Order is kept.** While anything is queued, new writes queue behind it rather than going straight out, and a replay stops at the first write that still can't get through.

@@ -10,7 +10,7 @@ export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 /** Longest side kept. The image is shown blurred, so more pixels only cost memory. */
 export const MAX_IMAGE_SIDE = 2560;
 
-const DB_NAME = "crystal-os-atmosphere";
+const DB_NAME = "luma-atmosphere";
 const STORE = "images";
 const KEY = "background";
 

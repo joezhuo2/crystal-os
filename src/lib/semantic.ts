@@ -66,7 +66,7 @@ function embed(texts: string[]): Promise<number[][]> {
   });
 }
 
-const DB = "crystal-os-semantic";
+const DB = "luma-semantic";
 
 async function loadIndex(): Promise<SemanticIndex> {
   try {
