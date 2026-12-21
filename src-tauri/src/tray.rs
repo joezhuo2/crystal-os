@@ -1,4 +1,4 @@
-//! System tray: Show/Hide, the dynamic island, Settings, updates, and Quit.
+//! System tray: Show/Hide, the dynamic island, Settings, privacy, Do Not Disturb, updates, and Quit.
 //!
 //! The Pomodoro timer lives in the webview (`src/lib/pomodoro.ts`), which
 //! calls [`update_tray_pomodoro`] so the tooltip follows the store. Rust never
@@ -20,6 +20,7 @@ const ID_SHOW_HIDE: &str = "show-hide";
 const ID_ISLAND: &str = "island";
 const ID_SETTINGS: &str = "settings";
 const ID_PRIVACY: &str = "privacy";
+const ID_DND: &str = "dnd";
 const ID_CHECK_UPDATE: &str = "check-update";
 const ID_INSTALL_UPDATE: &str = "update-status";
 const ID_QUIT: &str = "quit";
@@ -51,6 +52,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
   let island = MenuItem::with_id(app, ID_ISLAND, "Show / Hide dynamic island", true, None::<&str>)?;
   let settings = MenuItem::with_id(app, ID_SETTINGS, "Settings", true, None::<&str>)?;
   let privacy = MenuItem::with_id(app, ID_PRIVACY, "Toggle privacy mode", true, None::<&str>)?;
+  let dnd = MenuItem::with_id(app, ID_DND, "Toggle Do Not Disturb", true, None::<&str>)?;
   let version = app.package_info().version.to_string();
   let update = MenuItem::with_id(app, ID_INSTALL_UPDATE,update_label(None, &version), false, None::<&str>)?;
   let check_update = MenuItem::with_id(app, ID_CHECK_UPDATE, "Check for updates", true, None::<&str>)?;
@@ -64,6 +66,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
       &settings,
       &PredefinedMenuItem::separator(app)?,
       &privacy,
+      &dnd,
       &PredefinedMenuItem::separator(app)?,
       &update,
       &check_update,
@@ -113,6 +116,9 @@ fn handle_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
     ID_SETTINGS => window::open_tab(app, "settings"),
     ID_PRIVACY => {
       let _ = app.emit(PRIVACY_EVENT, ());
+    }
+    ID_DND => {
+      let _ = app.emit(crate::hotkey::TOGGLE_DND_EVENT, ());
     }
     ID_CHECK_UPDATE => {
       let _ = app.emit(CHECK_UPDATE_EVENT, ());

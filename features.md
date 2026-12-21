@@ -599,7 +599,9 @@ Luma adds a gem icon to the system tray (a monochrome template icon in the macOS
 - **Show / Hide Luma**
 - **Show / Hide dynamic island** — the same as `Alt+Shift+I`.
 - **Settings** — shows the window on the Settings page.
-- **Toggle privacy mode**, the update status and **Check for updates**
+- **Toggle privacy mode**
+- **Toggle Do Not Disturb** — the same as `Alt+Shift+D`.
+- The update status and **Check for updates**
 - **Quit Luma**
 
 The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomodoro.ts`, so it keeps running when you leave the Tasks page and the tooltip and the on-page timer always agree. It counts down from a wall-clock deadline and wakes once a second, timed for the moment the shown second changes. `src/lib/tray.ts` reports every visible change to Rust (`update_tray_pomodoro` in `src-tauri/src/tray.rs`).
