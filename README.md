@@ -5,14 +5,14 @@
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-2353%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.22-6366F1)
+![Version](https://img.shields.io/badge/version-0.21.23-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal dashboard for Windows: tasks, calendar, mail, money, trades, study, weather and your Obsidian notes, behind one glass interface and one command palette. Your data stays on your device.
 
 <p align="center"><img src="docs/images/luma-tour.avif" alt="A tour of Luma: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory, The Archive, The Portal and Settings" width="100%"></p>
 
-Current release: **v0.21.22** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.23** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick start](#-quick-start) • [Screenshots](screenshots.md) • [Project structure](project-structure.md) • [Contributing](CONTRIBUTING.md) • [License](#-license)
 
@@ -48,7 +48,7 @@ Across the app: a [command palette](features.md#command-palette), [global hotkey
 
 ## 💾 Install (Windows)
 
-1. Download `Luma_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/luma/releases/latest) and run it. It installs for your user only and adds a gem icon to the tray.
+1. Download `Luma_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/luma/releases/latest) and run it. It installs for your user only and adds a star icon to the tray.
 2. On Home, use the **Finish setting up** card to add the keys for the services you want. All of them are optional.
 3. In **The Archive**, choose your Obsidian vault folder if you have one.
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.23] - 2026-12-21 - A new Luma star icon and banner.
+
+### Changed
+
+- **New Luma icon.** The app, installer, tray, browser tab, splash screen and sign-in screen show the new glowing star; the macOS menu bar shows its silhouette. The README has the new banner.
+
+### Fixed
+
+- **The sidebar still said "Crystal OS".** The header at the top of the sidebar now reads Luma, and shows an L when collapsed.
+
 ## [v0.21.22] - 2026-12-20 - Crystal OS is now Luma, with Do Not Disturb in the tray and PDF rotation.
 
 ### Changed

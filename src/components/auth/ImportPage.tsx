@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CrystalGem } from "@/components/layout/AppSplash";
+import { LumaIcon } from "@/components/layout/AppSplash";
 
 /**
  * Shown once, when Supabase keys are still configured and nothing has been
@@ -34,7 +34,7 @@ export default function ImportPage() {
     return (
       <div className="auth-screen boot-scene min-h-screen flex items-center justify-center p-4 sm:p-6">
         <div className="auth-card boot-glass w-full max-w-sm space-y-5 p-8 text-center">
-          <CrystalGem id="login-gem" className="auth-gem mx-auto" />
+          <LumaIcon className="auth-gem mx-auto" />
           <h1 className="boot-splash-title">Luma</h1>
           <p role="alert" className="text-sm text-destructive">
             The local API could not be reached: {apiError}
@@ -51,7 +51,7 @@ export default function ImportPage() {
     <div className="auth-screen boot-scene min-h-screen flex items-center justify-center p-4 sm:p-6">
       <form onSubmit={handleSubmit} className="auth-card boot-glass w-full max-w-sm space-y-5 p-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <CrystalGem id="login-gem" className="auth-gem" />
+          <LumaIcon className="auth-gem" />
           <h1 className="boot-splash-title">Luma</h1>
           <p className="text-sm text-muted-foreground">
             Your data now lives on this device. Sign in to Supabase one last time to copy your tasks, transactions,

@@ -26,7 +26,7 @@ const ID_INSTALL_UPDATE: &str = "update-status";
 const ID_QUIT: &str = "quit";
 
 /// macOS menu-bar icons are monochrome templates the system tints for light
-/// and dark menu bars. Windows and Linux trays show the colour gem.
+/// and dark menu bars. Windows and Linux trays show the colour star.
 #[cfg(target_os = "macos")]
 const ICON: &[u8] = include_bytes!("../icons/tray/tray-template.png");
 #[cfg(not(target_os = "macos"))]
