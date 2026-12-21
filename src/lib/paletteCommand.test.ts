@@ -70,7 +70,7 @@ describe("recent commands", () => {
   });
 
   it("survives broken storage", () => {
-    localStorage.setItem("crystal-os-recent-commands", "{oops");
+    localStorage.setItem("luma-recent-commands", "{oops");
     expect(readRecentCommands()).toEqual([]);
   });
 });

@@ -37,7 +37,7 @@ describe("calendar events cache", () => {
     perfSettings.setSwitch("cacheCalendar", false);
     const gcal = await load();
     await gcal.calendarEventsQuery(range).queryFn();
-    expect(localStorage.getItem("crystal-os:calendar-events-cache")).toBeNull();
+    expect(localStorage.getItem("luma:calendar-events-cache")).toBeNull();
     expect(gcal.calendarEventsQuery(range).initialData()).toBeUndefined();
   });
 });

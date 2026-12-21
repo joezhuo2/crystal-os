@@ -73,7 +73,7 @@ export function LocationDialog({
                   Use your location?
                 </AlertDialog.Title>
                 <AlertDialog.Description className="mt-1 text-sm text-muted-foreground">
-                  Crystal OS asks your system for a rough position once to pick
+                  Luma asks your system for a rough position once to pick
                   the nearest Environment Canada location. It is not stored or
                   sent anywhere.
                 </AlertDialog.Description>

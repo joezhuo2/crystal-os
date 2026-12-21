@@ -36,7 +36,7 @@ const OPEN_PALETTE_EVENT: &str = "palette://open";
 const OPEN_HOME_EVENT: &str = "home://open";
 
 /// Event the webview listens for to flip Do Not Disturb.
-const TOGGLE_DND_EVENT: &str = "dnd://toggle";
+pub(crate) const TOGGLE_DND_EVENT: &str = "dnd://toggle";
 
 /// No shortcut registered for an action.
 const NO_ID: u32 = 0;
@@ -107,7 +107,7 @@ impl HotkeyAction {
 
   fn label(self) -> &'static str {
     match self {
-      HotkeyAction::Toggle => "show or hide Crystal OS",
+      HotkeyAction::Toggle => "show or hide Luma",
       HotkeyAction::Palette => "open the search bar",
       HotkeyAction::Home => "go to Home",
       HotkeyAction::Dnd => "turn Do Not Disturb on or off",

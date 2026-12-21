@@ -93,7 +93,7 @@ function Packages() {
   useInstalledModules();
   const { top, bottom } = navLayout(nav, isInstalled);
   return (
-    <nav aria-label="Open in Crystal OS" className="flex max-h-[56px] flex-wrap gap-1 overflow-hidden p-0.5">
+    <nav aria-label="Open in Luma" className="flex max-h-[56px] flex-wrap gap-1 overflow-hidden p-0.5">
       {[...top, ...bottom].map((id) => {
         const { label, icon: Icon } = moduleById[id];
         return (

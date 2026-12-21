@@ -1,9 +1,9 @@
 import { makeResult, parseStoredResults, upsertResult, type FunResult } from "@/lib/funGames";
 import { parseStoredApps, type PortalApp } from "@/lib/portalApps";
 
-export const GAMES_KEY = "crystal-os-fun-games";
-export const ACTIVE_KEY = "crystal-os-fun-active";
-export const RESULTS_KEY = "crystal-os-fun-results";
+export const GAMES_KEY = "luma-fun-games";
+export const ACTIVE_KEY = "luma-fun-active";
+export const RESULTS_KEY = "luma-fun-results";
 
 export interface FunState {
   games: PortalApp[];

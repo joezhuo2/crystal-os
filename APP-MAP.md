@@ -1,4 +1,4 @@
-# Crystal OS app map
+# Luma app map
 
 Which source file draws each visible part of the screen. Tauri + React (Vite, Tailwind, shadcn).
 
@@ -280,7 +280,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 | Subtopic panel | Subtopic detail, links, drafts | `src/modules/observatory/TopicPanel.tsx`, `TopicLinks.tsx`, `TopicDrafts.tsx` | file names |
 | Inbox / pool | Unsorted PDFs, question pool; header icon buttons Accept all / Accept selected / Reject selected / Reject all, per-question icon buttons (Edit, Show source, Re-read, Accept, Reject, Restore) | `src/modules/observatory/InboxView.tsx`, `PoolView.tsx`, `IconAction.tsx` | `InboxView`, `PoolView`, `PoolAction` |
 | Review (flashcards) | FSRS review | `src/modules/observatory/ReviewView.tsx`, `QuestionEditor.tsx` | `ReviewView`, `QuestionEditor` |
-| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, drag to move, drag an edge to resize, delete button, toolbar Hide/Show AI marks); toolbar Show in File Explorer; half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
+| PDF reader | Reader + AI; animated full screen; AI mark overlay on each page (hover or focus shows a note, drag to move, drag an edge to resize, delete button, toolbar Hide/Show AI marks); toolbar Show in File Explorer; toolbar Rotate left (90° counterclockwise per click); half a screen of blank space after the last page | `src/modules/observatory/ReaderView.tsx`, `ReaderAi.tsx`, `marks.ts` | `ReaderView`, `PageView`, `MarkView`, `ReaderAi` |
 | AI tab and Ask about every topic | Past chats (new, search, pin, rename, delete); the chat with diagrams and embedded PDF pages, and its provider, model and effort under it; tokens, context window and file list; side chat about highlighted text; drag the dividers to resize | `src/modules/observatory/AskWorkspace.tsx`, `AskDivider.tsx`, `askChats.ts`, `AskButton.tsx` (home button) | `AskWorkspace`, `AskDivider`, `AskButton` |
 | AI chat | Ask panel; reader chats saved per PDF and restored on reopen; highlighted answer text quoted above the question box | `src/modules/observatory/AiChat.tsx`, `quote.ts`, `AiHistory.tsx`, `chatStore.ts` | file names |
 | Priority map, work input | Study planning | `src/modules/observatory/PriorityMap.tsx`, `WorkInput.tsx`, `WorkReview.tsx` | file names |

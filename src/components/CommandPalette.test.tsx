@@ -44,7 +44,7 @@ let nebulaMessages: Record<string, ChatMessage[]> = {};
 vi.mock("@/hooks/useHarness", () => ({
   useNebulaSearchIndex: () => ({
     chats: nebulaChats,
-    projects: [{ id: "p1", name: "crystal-os", path: "C:/code/crystal-os", createdAt: 0 }],
+    projects: [{ id: "p1", name: "luma", path: "C:/code/luma", createdAt: 0 }],
     messagesOf: (id: string) => nebulaMessages[id],
   }),
 }));
@@ -247,7 +247,7 @@ describe("Command palette Nebula chats", () => {
     nebulaChats = [chat("c1", "Fix login")];
     renderPalette();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "login" } });
-    expect(screen.getByText("crystal-os")).toBeTruthy();
+    expect(screen.getByText("luma")).toBeTruthy();
   });
 });
 
@@ -360,8 +360,8 @@ describe("Command palette jumps", () => {
 
   it("lists a Nebula project and an in-app shortcut", () => {
     renderPalette();
-    type("crystal");
-    fireEvent.click(screen.getByText("C:/code/crystal-os"));
+    type("luma");
+    fireEvent.click(screen.getByText("C:/code/luma"));
     expect(onNavigate).toHaveBeenCalledWith("nebula");
     type(KEYMAP[0].title);
     expect(screen.getByText(`${KEYMAP_CATEGORY_LABELS[KEYMAP[0].category]} shortcut`)).toBeInTheDocument();

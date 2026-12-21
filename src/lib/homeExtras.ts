@@ -22,7 +22,7 @@ export function journalPrompt(date: Date): string {
   return PROMPTS[dayOfYear % PROMPTS.length];
 }
 
-export const SECOND_ZONE_KEY = "crystal-os-home-second-zone";
+export const SECOND_ZONE_KEY = "luma-home-second-zone";
 
 export function isTimeZone(zone: string): boolean {
   if (!zone) return false;
@@ -91,7 +91,7 @@ export function runningTotal(values: readonly number[]): number[] {
   return values.map((v) => (sum += v));
 }
 
-export const MAIL_SEEN_KEY = "crystal-os-mail-seen-at";
+export const MAIL_SEEN_KEY = "luma-mail-seen-at";
 
 export function mailSeenAt(): string {
   try {

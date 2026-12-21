@@ -1,4 +1,7 @@
-export function idbStore(db: string, mode: IDBTransactionMode): Promise<IDBObjectStore> {
+import { legacyReady } from "@/lib/legacy";
+
+export async function idbStore(db: string, mode: IDBTransactionMode): Promise<IDBObjectStore> {
+  await legacyReady;
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(db, 1);
     open.onupgradeneeded = () => open.result.createObjectStore("data");

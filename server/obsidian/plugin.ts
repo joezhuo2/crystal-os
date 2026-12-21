@@ -215,7 +215,7 @@ export function obsidianApi(
   const middleware = createObsidianMiddleware(vaultPath, requireUser);
 
   return {
-    name: "crystal-os:obsidian-api",
+    name: "luma:obsidian-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

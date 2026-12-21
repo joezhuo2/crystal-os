@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { MODULES, isModuleId, moduleById, type TabId } from "@/modules/registry";
 
-export const INSTALLED_MODULES_KEY = "crystal-os-modules";
+export const INSTALLED_MODULES_KEY = "luma-modules";
 
 export interface InstalledModules {
   uninstalled: TabId[];

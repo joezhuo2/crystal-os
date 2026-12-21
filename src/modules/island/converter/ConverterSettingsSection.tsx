@@ -416,7 +416,7 @@ export function ConverterSettingsSection({ Row }: { Row: RowComponent }) {
           onCommit={(close_delay_ms) => update({ close_delay_ms })}
         />
       </Row>
-      <Row title="Explorer menu" description={`Adds Convert with Crystal OS to the right-click menu in File Explorer.${usable ? "" : ` ${KEYS_NOTE}`}`}>
+      <Row title="Explorer menu" description={`Adds Convert with Luma to the right-click menu in File Explorer.${usable ? "" : ` ${KEYS_NOTE}`}`}>
         <Switch checked={config.context_menu} disabled={!usable} onCheckedChange={(context_menu) => update({ context_menu })} aria-label="Explorer menu" />
       </Row>
       <Alert text={error} />

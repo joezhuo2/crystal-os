@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { anchorPdfMarks, anchorQuote, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark } from "./marks";
+import { anchorPdfMarks, anchorQuote, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, turnRect, type Capture, type Mark } from "./marks";
 
 const page = {
   width: 600,
@@ -121,11 +121,11 @@ describe("mark storage", () => {
     saveMarks("a.pdf", []);
     expect(loadMarks("a.pdf")).toEqual([]);
     expect(loadMarks("b.pdf")).toHaveLength(1);
-    localStorage.setItem("crystal-os-observatory-marks", JSON.stringify({ c: [m("4"), { id: "x" }, { ...m("5"), shape: "zig", w: 9 }] }));
+    localStorage.setItem("luma-observatory-marks", JSON.stringify({ c: [m("4"), { id: "x" }, { ...m("5"), shape: "zig", w: 9 }] }));
     expect(loadMarks("c.pdf")).toEqual([]);
     expect(loadMarks("c")).toHaveLength(2);
     expect(loadMarks("c")[1]).toMatchObject({ shape: "highlight", w: 0.9 });
-    localStorage.setItem("crystal-os-observatory-marks", "not json");
+    localStorage.setItem("luma-observatory-marks", "not json");
     expect(loadMarks("c")).toEqual([]);
   });
 
@@ -158,5 +158,19 @@ describe("dragging a mark", () => {
     expect(edgeCursor(edgesAt(box, 50, 4))).toBe("move");
     expect(edgeCursor(edgesAt(box, 99, 4))).toBe("ew-resize");
     expect(edgeCursor(edgesAt(box, 1, 1))).toBe("nwse-resize");
+  });
+});
+
+describe("turnRect", () => {
+  it("turns a rect a quarter left and back", () => {
+    const r = { x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
+    const left = turnRect(r, 1);
+    expect(left.x).toBeCloseTo(0.2);
+    expect(left.y).toBeCloseTo(0.6);
+    expect([left.w, left.h]).toEqual([0.4, 0.3]);
+    const back = turnRect(left, -1);
+    expect(back.x).toBeCloseTo(r.x);
+    expect(back.y).toBeCloseTo(r.y);
+    expect(turnRect(r, 4)).toEqual(r);
   });
 });

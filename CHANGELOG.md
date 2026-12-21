@@ -1,11 +1,26 @@
 # Changelog
 
-All notable changes to Crystal OS are documented in this file.
+All notable changes to Luma (formerly Crystal OS) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [v0.21.22] - 2026-12-20 - Crystal OS is now Luma, with Do Not Disturb in the tray and PDF rotation.
+
+### Changed
+
+- **Crystal OS is now Luma.** The app, installer, tray, windows and repository (`joezhuo2/luma`) use the new name. On first launch Luma moves your settings, chats, saved data, launch-at-login and Explorer menu entries from Crystal OS, so nothing needs setting up again. Uninstall Crystal OS from Windows Settings afterwards.
+
+### Added
+
+- **Do Not Disturb in the tray menu.** Right-click the tray icon and pick **Toggle Do Not Disturb**, the same as `Alt+Shift+D`.
+- **Rotate PDFs in The Observatory.** **Rotate left** in the reader toolbar turns the pages 90° counterclockwise per click. AI marks and region captures turn with them.
+
+### Fixed
+
+- **CPU speed always showed the base clock.** The island's System tab now shows the live clock speed, boost included, as Task Manager does.
 
 ## [v0.21.21] - 2026-12-20 - The island shows again in the installed app.
 

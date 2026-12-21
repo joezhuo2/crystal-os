@@ -91,7 +91,7 @@ export function useHabitsData() {
 }
 
 function fail(action: string, error: { message: string }) {
-  console.error(`[crystal-os] ${action} failed:`, error.message);
+  console.error(`[luma] ${action} failed:`, error.message);
   toast.error(`Could not ${action}`, { description: error.message });
 }
 

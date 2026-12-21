@@ -8,7 +8,7 @@ import { usesSidecar } from "@/lib/platform";
 import { toLocalDateStr } from "@/lib/utils";
 
 /** Matches CalendarPage's key, so free time follows the calendar picked in The Horizon. */
-const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
+const CALENDAR_STORAGE_KEY = "luma-google-calendar";
 
 export function pickedCalendarId(): string {
   try {

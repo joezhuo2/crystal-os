@@ -333,8 +333,8 @@ export default function PortalNavbar({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === "signout"
-                ? "Clears this app's cookies and saved data in Crystal OS. Your other apps stay signed in."
-                : "Removes the app from The Portal and deletes its saved sign-in and data in Crystal OS. Your account itself is not affected."}
+                ? "Clears this app's cookies and saved data in Luma. Your other apps stay signed in."
+                : "Removes the app from The Portal and deletes its saved sign-in and data in Luma. Your account itself is not affected."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

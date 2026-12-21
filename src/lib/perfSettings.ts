@@ -6,21 +6,21 @@
 
 import { useSyncExternalStore } from "react";
 
-export const PERF_MODE_KEY = "crystal-os-performance-mode";
-export const UNLOAD_DELAY_KEY = "crystal-os-portal-unload-delay";
-export const LAZY_VIEWS_KEY = "crystal-os-perf-lazy-views";
-export const FREE_CACHE_KEY = "crystal-os-perf-free-cache";
-export const CACHE_MINUTES_KEY = "crystal-os-perf-cache-minutes";
-export const REDUCE_TRANSITIONS_KEY = "crystal-os-perf-no-transitions";
-export const STILL_BACKDROPS_KEY = "crystal-os-perf-still-backdrops";
-export const REDUCE_BLUR_KEY = "crystal-os-perf-reduce-blur";
-export const BACKGROUND_REFRESH_KEY = "crystal-os-perf-background-refresh";
-export const BACKDROP_FRAME_SCALE_KEY = "crystal-os-perf-backdrop-frame-scale";
-export const STILL_BUTTONS_KEY = "crystal-os-perf-still-buttons";
-export const UNLOAD_COMMAND_BOX_KEY = "crystal-os-perf-unload-command-box";
-export const NO_CARD_GLOW_KEY = "crystal-os-perf-no-card-glow";
-export const CACHE_CALENDAR_KEY = "crystal-os-perf-cache-calendar";
-export const SMOOTH_SCROLL_KEY = "crystal-os-perf-smooth-scroll";
+export const PERF_MODE_KEY = "luma-performance-mode";
+export const UNLOAD_DELAY_KEY = "luma-portal-unload-delay";
+export const LAZY_VIEWS_KEY = "luma-perf-lazy-views";
+export const FREE_CACHE_KEY = "luma-perf-free-cache";
+export const CACHE_MINUTES_KEY = "luma-perf-cache-minutes";
+export const REDUCE_TRANSITIONS_KEY = "luma-perf-no-transitions";
+export const STILL_BACKDROPS_KEY = "luma-perf-still-backdrops";
+export const REDUCE_BLUR_KEY = "luma-perf-reduce-blur";
+export const BACKGROUND_REFRESH_KEY = "luma-perf-background-refresh";
+export const BACKDROP_FRAME_SCALE_KEY = "luma-perf-backdrop-frame-scale";
+export const STILL_BUTTONS_KEY = "luma-perf-still-buttons";
+export const UNLOAD_COMMAND_BOX_KEY = "luma-perf-unload-command-box";
+export const NO_CARD_GLOW_KEY = "luma-perf-no-card-glow";
+export const CACHE_CALENDAR_KEY = "luma-perf-cache-calendar";
+export const SMOOTH_SCROLL_KEY = "luma-perf-smooth-scroll";
 
 export type BlurLevel = "full" | "reduced" | "off";
 

@@ -538,7 +538,7 @@ fn hold_kind(event: &HookEvent) -> Option<&'static str> {
 }
 
 fn injection(event_name: &str, messages: &[String]) -> Value {
-  let text = format!("The user sent this from the Crystal OS island while you worked:\n\n{}", messages.join("\n\n"));
+  let text = format!("The user sent this from the Luma island while you worked:\n\n{}", messages.join("\n\n"));
   if event_name == "Stop" {
     json!({ "decision": "block", "reason": text })
   } else {
@@ -550,7 +550,7 @@ fn permission_reply(allow: bool) -> Value {
   let decision = if allow {
     json!({ "behavior": "allow" })
   } else {
-    json!({ "behavior": "deny", "message": "The user denied this from the Crystal OS island." })
+    json!({ "behavior": "deny", "message": "The user denied this from the Luma island." })
   };
   json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision } })
 }
@@ -621,7 +621,7 @@ fn process(event: HookEvent) -> Result<Value, ()> {
   Ok(reply)
 }
 
-fn config_dir() -> PathBuf {
+pub(crate) fn config_dir() -> PathBuf {
   std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| {
     PathBuf::from(std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).unwrap_or_default()).join(".claude")
   })
@@ -629,7 +629,7 @@ fn config_dir() -> PathBuf {
 
 fn token_in(dir: &std::path::Path) -> Result<String, String> {
   fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-  let path = dir.join("crystal-os-island-token");
+  let path = dir.join("luma-island-token");
   if let Ok(existing) = fs::read_to_string(&path) {
     let existing = existing.trim().to_string();
     if !existing.is_empty() && existing.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
@@ -704,7 +704,7 @@ fn configure_in(dir: &std::path::Path, install: bool) -> Result<(), String> {
   let token = if install { token_in(dir)? } else { String::new() };
   merge_hooks(&mut settings, &token, install)?;
   fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-  let staging = dir.join("settings.crystal-os.tmp");
+  let staging = dir.join("settings.luma.tmp");
   fs::write(&staging, serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
   fs::rename(&staging, dir.join("settings.json")).map_err(|e| {
     let _ = fs::remove_file(&staging);
@@ -961,7 +961,7 @@ mod tests {
     configure_in(dir.path(), false).unwrap();
     assert!(!installed_in(dir.path()));
     assert_eq!(read_settings(dir.path()).unwrap(), original);
-    assert!(!dir.path().join("settings.crystal-os.tmp").exists());
+    assert!(!dir.path().join("settings.luma.tmp").exists());
   }
 
   #[test]

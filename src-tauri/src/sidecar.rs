@@ -37,7 +37,7 @@ impl Default for SidecarState {
 }
 
 /// Starts the sidecar unless it is already running. Reads `.env.local` from
-/// the app config dir, e.g. `%APPDATA%\com.crystalos.desktop\.env.local`.
+/// the app config dir, e.g. `%APPDATA%\com.luma.desktop\.env.local`.
 #[cfg(not(debug_assertions))]
 fn spawn_if_stopped<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
   use tauri_plugin_shell::{process::CommandEvent, ShellExt};

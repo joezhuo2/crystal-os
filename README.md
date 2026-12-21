@@ -1,18 +1,18 @@
-<p align="center"><img src="docs/images/banner.png" alt="Crystal OS" width="100%"></p>
+<p align="center"><img src="docs/images/banner.png" alt="Luma" width="100%"></p>
 
 ![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-2350%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.21-6366F1)
+![Tests](https://img.shields.io/badge/tests-2353%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.21.22-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal dashboard for Windows: tasks, calendar, mail, money, trades, study, weather and your Obsidian notes, behind one glass interface and one command palette. Your data stays on your device.
 
-<p align="center"><img src="docs/images/crystal-os-tour.avif" alt="A tour of Crystal OS: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory, The Archive, The Portal and Settings" width="100%"></p>
+<p align="center"><img src="docs/images/luma-tour.avif" alt="A tour of Luma: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory, The Archive, The Portal and Settings" width="100%"></p>
 
-Current release: **v0.21.21** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.21.22** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick start](#-quick-start) • [Screenshots](screenshots.md) • [Project structure](project-structure.md) • [Contributing](CONTRIBUTING.md) • [License](#-license)
 
@@ -48,7 +48,7 @@ Across the app: a [command palette](features.md#command-palette), [global hotkey
 
 ## 💾 Install (Windows)
 
-1. Download `Crystal.OS_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/crystal-os/releases/latest) and run it. It installs for your user only and adds a gem icon to the tray.
+1. Download `Luma_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/luma/releases/latest) and run it. It installs for your user only and adds a gem icon to the tray.
 2. On Home, use the **Finish setting up** card to add the keys for the services you want. All of them are optional.
 3. In **The Archive**, choose your Obsidian vault folder if you have one.
 
@@ -67,7 +67,7 @@ There is no account and no sign-in. These keys unlock the connected pages:
 | Bank sync | Plaid client ID and secret | [Bank connections](features.md#bank-connections-plaid) |
 | AI features | Claude, NVIDIA NIM or OmniRoute | **Settings → AI** |
 
-Enter the first two in **Settings → Startup → Local API keys**, then restart from the tray with **Quit Crystal OS**.
+Enter the first two in **Settings → Startup → Local API keys**, then restart from the tray with **Quit Luma**.
 
 > [!NOTE]
 > Coming from v0.16 or older? Your data was in Supabase. The first launch copies it to this device, asking for your old email and password if you were signed out. Nothing is deleted there. **Start fresh without importing** skips it; to be asked again, delete `data\meta.json` in the folder below.
@@ -76,9 +76,9 @@ Enter the first two in **Settings → Startup → Local API keys**, then restart
 
 | What | Where |
 |------|-------|
-| Tasks, money, habits, reviews | `%APPDATA%\com.crystalos.desktop\data\` |
-| Settings, keys, connected accounts, chats | `%APPDATA%\com.crystalos.desktop\` |
-| Logs | `%LOCALAPPDATA%\com.crystalos.desktop\logs\` |
+| Tasks, money, habits, reviews | `%APPDATA%\com.luma.desktop\data\` |
+| Settings, keys, connected accounts, chats | `%APPDATA%\com.luma.desktop\` |
+| Logs | `%LOCALAPPDATA%\com.luma.desktop\logs\` |
 
 > [!IMPORTANT]
 > Nothing is backed up for you. Copy the `data` folder to back up or move your data. [docs/PRIVACY.md](docs/PRIVACY.md) lists everything stored and everything sent, and to whom.
@@ -90,8 +90,8 @@ Enter the first two in **Settings → Startup → Local API keys**, then restart
 To run from source you need Node.js 20 or newer. An Obsidian vault is optional.
 
 ```bash
-git clone https://github.com/joezhuo2/crystal-os.git
-cd crystal-os
+git clone https://github.com/joezhuo2/luma.git
+cd luma
 npm install
 cp .env.example .env.local
 npm run dev

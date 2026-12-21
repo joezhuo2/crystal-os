@@ -26,7 +26,7 @@ import { useOrbitStore } from "@/lib/orbitStore";
 import { addDays, toLocalDateStr } from "@/lib/utils";
 
 /** Matches CalendarPage's key, so the review reads the calendar picked there. */
-const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
+const CALENDAR_STORAGE_KEY = "luma-google-calendar";
 
 function calendarId(): string {
   try {

@@ -28,24 +28,24 @@ export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
 
 export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: string }> = {
   toggle: {
-    title: "Show / hide Crystal OS",
-    description: "Shows Crystal OS from any app. Press it again while Crystal OS is focused to hide it.",
+    title: "Show / hide Luma",
+    description: "Shows Luma from any app. Press it again while Luma is focused to hide it.",
   },
   palette: {
     title: "Open search bar",
-    description: "Shows Crystal OS from any app and opens the search bar over the current page. Press it again while Crystal OS is focused to close the bar.",
+    description: "Shows Luma from any app and opens the search bar over the current page. Press it again while Luma is focused to close the bar.",
   },
   home: {
     title: "Go to Home",
-    description: "Shows Crystal OS from any app and opens the Home page, from whichever tab you were on.",
+    description: "Shows Luma from any app and opens the Home page, from whichever tab you were on.",
   },
   dnd: {
     title: "Do Not Disturb",
-    description: "Turns Do Not Disturb on or off from any app, without showing Crystal OS.",
+    description: "Turns Do Not Disturb on or off from any app, without showing Luma.",
   },
   command: {
     title: "Command box",
-    description: "Opens a one-line box over any app, without showing Crystal OS. Type \"task buy milk\", \"focus 25\" or just an idea, then Enter.",
+    description: "Opens a one-line box over any app, without showing Luma. Type \"task buy milk\", \"focus 25\" or just an idea, then Enter.",
   },
   island: {
     title: "Show / hide dynamic island",

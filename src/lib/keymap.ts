@@ -40,7 +40,7 @@ export const KEYMAP: KeymapAction[] = [
   ...ORBIT_KEYS,
 ];
 
-export const KEYMAP_KEY = "crystal-os-keymap";
+export const KEYMAP_KEY = "luma-keymap";
 
 const MODIFIER_CODES = new Set([
   "ControlLeft", "ControlRight", "AltLeft", "AltRight",

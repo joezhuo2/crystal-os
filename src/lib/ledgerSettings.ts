@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { AiChoice, AiProvider } from "./ai";
 
-export const LEDGER_SETTINGS_KEY = "crystal-os-ledger";
+export const LEDGER_SETTINGS_KEY = "luma-ledger";
 
 export type ResultUnit = "dollars" | "r";
 

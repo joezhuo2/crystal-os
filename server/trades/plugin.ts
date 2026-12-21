@@ -417,7 +417,7 @@ export function createTradesMiddleware(
 export function tradesApi(config: MailConfig, requireUser?: RequireUser): Plugin {
   const middleware = createTradesMiddleware(config, requireUser);
   return {
-    name: "crystal-os:trades-api",
+    name: "luma:trades-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

@@ -37,7 +37,7 @@ export const LazyTransactionDrawer = lazy(() =>
 
 /* ── Visit counts ── */
 
-const VISITS_KEY = "crystal-os:tab-visits";
+const VISITS_KEY = "luma:tab-visits";
 
 /** How many views are fetched ahead after startup. */
 export const PRELOAD_COUNT = 3;

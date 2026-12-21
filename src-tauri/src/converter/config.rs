@@ -308,7 +308,7 @@ pub fn whisper_model() -> String {
 pub fn dir() -> PathBuf {
     DIR.get().cloned().unwrap_or_else(|| {
         PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
-            .join("crystal-os")
+            .join("luma")
             .join("converter")
     })
 }

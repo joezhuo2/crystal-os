@@ -124,7 +124,7 @@ export function createMailMiddleware(
       res,
       200,
       `${email} connected`,
-      returnUrl === null ? "You can close this tab and return to Crystal OS." : "Returning to Crystal OS...",
+      returnUrl === null ? "You can close this tab and return to Luma." : "Returning to Luma...",
       returnUrl,
       PAGE_TITLE,
     );
@@ -260,7 +260,7 @@ export function createMailMiddleware(
 export function mailApi(config: MailConfig, requireUser?: RequireUser, ai?: AiConfig): Plugin {
   const middleware = createMailMiddleware(config, requireUser, { ai });
   return {
-    name: "crystal-os:mail-api",
+    name: "luma:mail-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

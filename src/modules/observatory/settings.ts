@@ -45,7 +45,7 @@ const FLAGS: Flag[] = [
 ];
 const AI_CHOICES: readonly AiChoice[] = ["none", "claude", "nim", "omniroute"];
 
-const KEY = "crystal-os-observatory";
+const KEY = "luma-observatory";
 const DEFAULTS: ObservatorySettings = {
   folder: "Observatory", retention: 0.9, newPerDay: 10, dailyGoal: 3, keywordSort: true,
   focusOnTopic: true, focusOnResource: true, focusOnAnswer: true, focusAsk: true, focusAutoStop: true, idleMinutes: 5,

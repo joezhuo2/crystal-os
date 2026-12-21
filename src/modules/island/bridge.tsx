@@ -21,7 +21,7 @@ import { attachmentPath, composeNote, converterActiveMirror, focusTasks, islandL
 import { useIslandSettings } from "./settings";
 import type { IslandAction, IslandNoteResult, IslandSnapshot } from "./types";
 
-const CALENDAR_STORAGE_KEY = "crystal-os-google-calendar";
+const CALENDAR_STORAGE_KEY = "luma-google-calendar";
 const TICK_MS = 30_000;
 const FOCUS_TODAY_KEY = ["island", "focus-today"];
 

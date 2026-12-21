@@ -427,7 +427,7 @@ const daily = (offset: number, focus: string, mood: string, reflection: string):
   path: `Daily/${day(offset)}.md`,
   tags: ["daily"],
   offset,
-  body: `# ${day(offset)}\n\n## Log\n- Morning stretch done\n- Worked on the roadmap draft\n\n<!-- crystal-os:today -->\n**Focus:** ${focus}\n**Mood:** ${mood}\n**Reflection:** ${reflection}\n<!-- /crystal-os:today -->\n`,
+  body: `# ${day(offset)}\n\n## Log\n- Morning stretch done\n- Worked on the roadmap draft\n\n<!-- luma:today -->\n**Focus:** ${focus}\n**Mood:** ${mood}\n**Reflection:** ${reflection}\n<!-- /luma:today -->\n`,
 });
 
 const noteSeeds: NoteSeed[] = [

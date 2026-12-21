@@ -103,7 +103,7 @@ export function createDataMiddleware(
 export function dataApi(config: DataConfig, requireUser?: RequireUser): Plugin {
   const middleware = createDataMiddleware(config, requireUser);
   return {
-    name: "crystal-os:data-api",
+    name: "luma:data-api",
     configureServer(server) {
       server.middlewares.use(middleware);
     },

@@ -22,7 +22,7 @@
 
 ## Review Focus
 
-1. Stale `crystal-os-portal-theme` key in localStorage from an older version: store must load normally and ignore it. Pinned in Task 5.
+1. Stale `luma-portal-theme` key in localStorage from an older version: store must load normally and ignore it. Pinned in Task 5.
 2. Dialogs, dropdowns and toasts opened from The Portal portal to `<body>`: they must pick up the new palette via `body.portal-theme`, and lose it on leaving the tab. Pinned in Task 3 (class toggle) and checked in Task 6 preview.
 3. Settings search for "portal" or "theme": must not crash or show an empty Portal section; the Performance section (which mentions "portal unload delay") must still match. Pinned in Task 2.
 4. `prefers-reduced-motion`: no Portal rule left animating except the ones already listed under reduced motion. Checked in Task 3/4 CSS.
@@ -61,7 +61,7 @@
 - [ ] **Step 1: Copy the image**
 
 ```bash
-cp "C:/Users/Joe/AppData/Local/Temp/claude/C--Users-Joe-Documents-crystal-os/ec2f0337-71ca-4994-97f6-9de8cffb31f9/images/1.webp" src/assets/portal-backdrop.webp
+cp "C:/Users/Joe/AppData/Local/Temp/claude/C--Users-Joe-Documents-luma/ec2f0337-71ca-4994-97f6-9de8cffb31f9/images/1.webp" src/assets/portal-backdrop.webp
 ```
 
 - [ ] **Step 2: Register it in `imageBackdrop.ts`**
@@ -516,7 +516,7 @@ Replace the first two cases with:
   });
 
   it("ignores a theme saved by an older version", () => {
-    localStorage.setItem("crystal-os-portal-theme", "stargate");
+    localStorage.setItem("luma-portal-theme", "stargate");
     localStorage.setItem(APPS_KEY, JSON.stringify([discord]));
     portal._reset();
     expect(portal.getState().apps.map((a) => a.id)).toEqual(["discord"]);
