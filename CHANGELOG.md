@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.22] - 2026-12-20 - Crystal OS is now Luma, with Do Not Disturb in the tray and PDF rotation.
+
 ### Changed
 
 - **Crystal OS is now Luma.** The app, installer, tray, windows and repository (`joezhuo2/luma`) use the new name. On first launch Luma moves your settings, chats, saved data, launch-at-login and Explorer menu entries from Crystal OS, so nothing needs setting up again. Uninstall Crystal OS from Windows Settings afterwards.
