@@ -18,7 +18,7 @@ afterAll(async () => {
 describe("ai config", () => {
   it("falls back to the defaults with an empty env", () => {
     expect(createAiConfig({}).status()).toEqual({
-      claude: { configured: false, model: "claude-sonnet-5-5" },
+      claude: { configured: false, model: "claude-sonnet-5-6" },
       nim: { configured: false, baseUrl: "https://integrate.api.nvidia.com/v1", model: "moonshotai/kimi-k3" },
       omniroute: { configured: true, hasKey: false, baseUrl: "http://localhost:20128/v1", model: "auto/coding" },
     });
@@ -64,7 +64,7 @@ describe("ai config", () => {
     expect(env).toContain("OMNIROUTE_BASE_URL=http://127.0.0.1:9000/v1");
 
     await ai.update({ claude: { apiKey: null, model: "" }, omniroute: { baseUrl: "" } });
-    expect(ai.status().claude).toEqual({ configured: false, model: "claude-sonnet-5-5" });
+    expect(ai.status().claude).toEqual({ configured: false, model: "claude-sonnet-5-6" });
     expect(ai.status().omniroute.baseUrl).toBe("http://localhost:20128/v1");
     env = await readFile(path.join(dir, ".env.local"), "utf-8");
     expect(env).not.toContain("ANTHROPIC_API_KEY");

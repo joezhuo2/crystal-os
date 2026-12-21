@@ -24,7 +24,7 @@ describe("chat", () => {
     expect(url).toBe("https://api.anthropic.com/v1/messages");
     expect(init.headers).toMatchObject({ "x-api-key": "sk-ant-master-key", "anthropic-version": "2023-06-01" });
     expect(JSON.parse(init.body)).toEqual({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       max_tokens: 32000,
       system: "Be brief",
       messages: [
