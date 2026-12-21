@@ -117,16 +117,16 @@ impl Sampler {
     let ram_used = self.sys.used_memory();
 
     #[cfg(windows)]
-    let (gpus, cpu_temp, disk_active) = self.gpu.as_ref().map(win::Gpu::read).unwrap_or_default();
+    let (gpus, cpu_temp, disk_active, live_mhz) = self.gpu.as_ref().map(win::Gpu::read).unwrap_or_default();
     #[cfg(not(windows))]
-    let (gpus, cpu_temp, disk_active) = (Vec::new(), None, None);
+    let (gpus, cpu_temp, disk_active, live_mhz) = (Vec::new(), None, None, None::<u32>);
     let cpus = self.sys.cpus();
     let mhz = cpus.iter().map(|c| c.frequency()).sum::<u64>() / cpus.len().max(1) as u64;
 
     let stats = IslandStats {
       cpu: self.sys.global_cpu_usage().clamp(0.0, 100.0),
       cpu_temp,
-      cpu_mhz: (mhz > 0).then_some(mhz as u32),
+      cpu_mhz: live_mhz.or((mhz > 0).then_some(mhz as u32)),
       disk_active,
       ram: percent(ram_used, ram_total),
       ram_used,
@@ -431,11 +431,15 @@ mod win {
   const ENGINE: usize = 1;
   const VRAM: usize = 2;
   const DISK_IDLE: usize = 3;
-  const PATHS: [&str; 4] = [
+  const CPU_PERFORMANCE: usize = 4;
+  const CPU_BASE_MHZ: usize = 5;
+  const PATHS: [&str; 6] = [
     r"\Thermal Zone Information(*)\High Precision Temperature",
     r"\GPU Engine(*)\Utilization Percentage",
     r"\GPU Adapter Memory(*)\Dedicated Usage",
     r"\PhysicalDisk(_Total)\% Idle Time",
+    r"\Processor Information(_Total)\% Processor Performance",
+    r"\Processor Information(_Total)\Processor Frequency",
   ];
   const INTEGRATED_BELOW: u64 = 1024 * 1024 * 1024;
 
@@ -546,10 +550,12 @@ mod win {
       })
     }
 
-    pub fn read(&self) -> (Vec<IslandGpu>, Option<f32>, Option<f32>) {
+    pub fn read(&self) -> (Vec<IslandGpu>, Option<f32>, Option<f32>, Option<u32>) {
       if !self.query.collect() {
-        return (Vec::new(), None, None);
+        return (Vec::new(), None, None, None);
       }
+      let first = |index| self.query.items(index).first().map(|(_, v)| *v);
+      let cpu_mhz = first(CPU_BASE_MHZ).zip(first(CPU_PERFORMANCE)).and_then(|(base, perf)| live_mhz(base, perf));
       let disk_active = self
         .query
         .items(DISK_IDLE)
@@ -575,7 +581,7 @@ mod win {
           vram_total: (a.dedicated > 0).then_some(a.dedicated),
         })
         .collect();
-      (gpus, cpu_temp, disk_active)
+      (gpus, cpu_temp, disk_active, cpu_mhz)
     }
   }
 
@@ -605,6 +611,11 @@ mod win {
     } else {
       "discrete"
     }
+  }
+
+  pub fn live_mhz(base: f64, performance: f64) -> Option<u32> {
+    let mhz = base * performance / 100.0;
+    (mhz.is_finite() && mhz >= 1.0).then(|| mhz.round() as u32)
   }
 
   pub fn decikelvin_to_c(dk: f64) -> Option<f32> {
@@ -773,6 +784,12 @@ mod win {
     fn converts_decikelvin() {
       assert_eq!(decikelvin_to_c(3231.5), Some(50.0));
       assert_eq!(decikelvin_to_c(0.0), None);
+    }
+
+    #[test]
+    fn scales_base_clock_by_performance() {
+      assert_eq!(live_mhz(3000.0, 140.0), Some(4200));
+      assert_eq!(live_mhz(3000.0, 0.0), None);
     }
 
     #[test]
