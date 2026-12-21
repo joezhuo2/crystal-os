@@ -1,3 +1,4 @@
+import "./lib/legacy";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 // Self-hosted: the desktop CSP blocks Google Fonts, so a CDN link would

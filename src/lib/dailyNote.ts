@@ -7,6 +7,7 @@
  */
 
 import { upsertFrontmatterTags } from "@/lib/vaultCore";
+import { LEGACY_TODAY_MARK } from "@/lib/legacy";
 
 export const MOODS = ["rough", "low", "okay", "good", "great"] as const;
 export type Mood = (typeof MOODS)[number];
@@ -80,7 +81,7 @@ function renderBlock({ focus, mood, reflection, moodTags, moodNote, tradingNotes
 /** The note with the Today block written in (replaced, or appended) and the daily tag added. */
 export function mergeToday(raw: string | null, entry: TodayEntry): string {
   const block = renderBlock(entry);
-  const tagged = upsertFrontmatterTags(raw ?? "", [DAILY_TAG]).content;
+  const tagged = upsertFrontmatterTags((raw ?? "").replace(LEGACY_TODAY_MARK, "<!-- $1luma:today -->"), [DAILY_TAG]).content;
   if (BLOCK_RE.test(tagged)) return tagged.replace(BLOCK_RE, () => block);
   const body = tagged.replace(/\s*$/, "");
   return `${body}\n\n${block}\n`;
@@ -88,7 +89,7 @@ export function mergeToday(raw: string | null, entry: TodayEntry): string {
 
 /** The Today block's fields, or an empty entry when the note has none. */
 export function parseToday(raw: string): TodayEntry {
-  const whole = raw.match(BLOCK_RE)?.[0];
+  const whole = raw.replace(LEGACY_TODAY_MARK, "<!-- $1luma:today -->").match(BLOCK_RE)?.[0];
   if (!whole) return { ...EMPTY_ENTRY };
   const body = whole.slice(OPEN.length, -CLOSE.length);
   const split = body.indexOf(`\n${TRADING_HEAD}`);

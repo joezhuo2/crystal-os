@@ -10,6 +10,7 @@ mod harness;
 mod hotkey;
 mod installer;
 mod island;
+mod legacy;
 mod portal;
 mod settings;
 mod setup;
@@ -32,6 +33,7 @@ pub(crate) fn stop_children(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  legacy::migrate(&island::claude::config_dir());
   let app = tauri::Builder::default()
     // Must be registered first. Opening the app while it already runs (for
     // example hidden in the tray after login) shows the existing window

@@ -4,6 +4,8 @@
  * the default key; each page's own (backdropSettings.ts) under its own key.
  */
 
+import { legacyReady } from "@/lib/legacy";
+
 export const IMAGE_TYPES = ["image/png", "image/jpeg"] as const;
 /** Largest file accepted before scaling. */
 export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
@@ -96,7 +98,8 @@ export async function blurImage(source: Blob, amount: number): Promise<Blob> {
   }
 }
 
-function openDb(): Promise<IDBDatabase> {
+async function openDb(): Promise<IDBDatabase> {
+  await legacyReady;
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
