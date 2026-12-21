@@ -319,13 +319,11 @@ export function SidebarNav({ activeTab, onTabChange }: SidebarNavProps) {
             <div className="sidebar-reveal [grid-area:1/1]">
               {terminal ? (
                 <h1 className="text-xl font-bold tracking-tight terminal-font">
-                  <span className="terminal-glitch-text" data-text="Crystal">Crystal</span>{" "}
-                  <span className="text-neutral-500 font-light">OS</span>
+                  <span className="terminal-glitch-text" data-text="Luma">Luma</span>
                 </h1>
               ) : (
                 <h1 className="text-xl font-bold tracking-tight">
-                  <span className="text-gradient-indigo">Crystal</span>{" "}
-                  <span className="text-muted-foreground font-light">OS</span>
+                  <span className="text-gradient-indigo">Luma</span>
                 </h1>
               )}
               <p className={`text-xs mt-1 ${terminal ? "terminal-font text-neutral-500" : "text-muted-foreground"}`}>
@@ -335,9 +333,9 @@ export function SidebarNav({ activeTab, onTabChange }: SidebarNavProps) {
             <div className="sidebar-conceal [grid-area:1/1]" aria-hidden>
               <h1 className={`text-xl font-bold tracking-tight ${terminal ? "terminal-font" : ""}`}>
                 {terminal ? (
-                  <span className="terminal-glitch-text" data-text="C">C</span>
+                  <span className="terminal-glitch-text" data-text="L">L</span>
                 ) : (
-                  <span className="text-gradient-indigo">C</span>
+                  <span className="text-gradient-indigo">L</span>
                 )}
               </h1>
             </div>
