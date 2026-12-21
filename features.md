@@ -421,6 +421,7 @@ Study topics stored as Obsidian vault markdown: one folder per topic with a `_co
 - **Question pool.** Edit, accept or reject each question, or use **Accept all**, **Accept selected**, **Reject selected** and **Reject all** (with Undo). Questions an AI wrote keep their "AI, unverified" mark after you accept them.
 - **Back** (Backspace) returns to the place you left in the list, and **Forward** (right arrow) reopens what you went back from. Leaving The Observatory for another page and coming back reopens the same course, tab or PDF at the same scroll position, until the app closes.
 - The reader opens and closes full screen with a short animation.
+- **Rotate left** in the reader toolbar turns every page 90° counterclockwise per click; AI marks and region captures turn with the pages. The rotation resets when the PDF is closed.
 - Its own indigo backdrop, a **Settings** section, **N** for a new topic and **R** to review.
 - Phases 1 to 3 of 5: integrations and Claude features are still to come.
 

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { releaseFocus, requestFocus } from "./focus";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { m } from "framer-motion";
-import { ArrowLeft, ChevronDown, Eye, EyeOff, FileText, FolderOpen, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, EyeOff, FileText, FolderOpen, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import type { AskScope, AskTurn } from "./aiAsk";
 import { canvasImage, imageUrl, type AiImage } from "./aiImages";
 import { deleteChat, newChatId, pdfChatId, restoreChats, saveChat } from "./chatStore";
 import { errorText } from "./errorText";
-import { anchorPdfMarks, cleanCapture, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, type Capture, type Mark, type Rect } from "./marks";
+import { anchorPdfMarks, cleanCapture, dragRect, edgeCursor, edgesAt, loadMarks, mergeMarks, parseMarkBlocks, regionMarks, saveMarks, splitMarks, turnRect, type Capture, type Mark, type Rect } from "./marks";
 import type { Topic } from "./model";
 import { FindQuestionsButton } from "./FindQuestions";
 import { IconAction } from "./IconAction";
@@ -122,13 +122,15 @@ function MarkView({ mark, onDelete, onMove }: { mark: Mark; onDelete: (id: strin
   );
 }
 
-const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio, marks, onDeleteMark, onMoveMark }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; ratio: number; onRatio: (r: number) => void; marks: Mark[]; onDeleteMark: (id: string) => void; onMoveMark: (id: string, to: Rect) => void }) {
+const PageView = memo(function PageView({ doc, n, scanned, scale, turns, ratio, onRatio, marks, onDeleteMark, onMoveMark }: { doc: PDFDocumentProxy; n: number; scanned: boolean; scale: number; turns: number; ratio: number; onRatio: (r: number) => void; marks: Mark[]; onDeleteMark: (id: string) => void; onMoveMark: (id: string, to: Rect) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(NO_OBSERVER);
-  const [own, setOwn] = useState<number | null>(null);
+  const [own, setOwn] = useState<{ ratio: number; turns: number } | null>(null);
   const [ocr, setOcr] = useState<{ text: string; confidence: number } | null>(null);
   const ocrStarted = useRef(false);
-  const drawn = useRef(0);
+  const drawn = useRef("");
+  const drawKey = `${scale}/${turns}`;
+  const moveMark = useCallback((id: string, to: Rect) => onMoveMark(id, turnRect(to, -turns)), [onMoveMark, turns]);
 
   useEffect(() => {
     if (NO_OBSERVER || !ref.current) return;
@@ -140,24 +142,24 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
   useEffect(() => {
     if (near) return;
     ref.current?.querySelector("[data-canvas]")?.replaceChildren();
-    drawn.current = 0;
+    drawn.current = "";
   }, [near]);
 
   useEffect(() => {
-    if (!near || drawn.current === scale) return;
+    if (!near || drawn.current === drawKey) return;
     let live = true;
-    renderPage(doc, n, scale).then(
+    renderPage(doc, n, scale, (4 - turns) * 90).then(
       async (canvas) => {
         if (!live || !ref.current) return;
-        drawn.current = scale;
+        drawn.current = drawKey;
         canvas.style.width = "100%";
         canvas.style.height = "auto";
         ref.current.querySelector("[data-canvas]")?.replaceChildren(canvas);
         if (canvas.width > 0) {
-          setOwn(canvas.height / canvas.width);
-          onRatio(canvas.height / canvas.width);
+          setOwn({ ratio: canvas.height / canvas.width, turns });
+          if (!turns) onRatio(canvas.height / canvas.width);
         }
-        if (!scanned || ocrStarted.current) return;
+        if (!scanned || ocrStarted.current || turns) return;
         ocrStarted.current = true;
         const r = await ocrPage(canvas);
         if (live) setOcr({ text: r.text.trim(), confidence: r.confidence });
@@ -167,16 +169,16 @@ const PageView = memo(function PageView({ doc, n, scanned, scale, ratio, onRatio
     return () => {
       live = false;
     };
-  }, [near, doc, n, scanned, scale, onRatio]);
+  }, [near, doc, n, scanned, scale, turns, drawKey, onRatio]);
 
   return (
     <div ref={ref} data-page={n} className="space-y-2">
       <div className="relative">
-        <div data-canvas className="rounded-md bg-white/90 overflow-hidden" style={{ aspectRatio: `1 / ${own ?? ratio}` }} role="img" aria-label={`Page ${n}`} />
+        <div data-canvas className="rounded-md bg-white/90 overflow-hidden" style={{ aspectRatio: `1 / ${own?.turns === turns ? own.ratio : turns % 2 ? 1 / ratio : ratio}` }} role="img" aria-label={`Page ${n}`} />
         {marks.length > 0 && (
           <div className="pointer-events-none absolute inset-0">
             {marks.map((mark) => (
-              <MarkView key={mark.id} mark={mark} onDelete={onDeleteMark} onMove={onMoveMark} />
+              <MarkView key={mark.id} mark={turns ? { ...mark, ...turnRect(mark, turns) } : mark} onDelete={onDeleteMark} onMove={moveMark} />
             ))}
           </div>
         )}
@@ -201,7 +203,7 @@ const clampZoom = (z: number) => Math.min(3, Math.max(0.5, z));
 interface Box { x0: number; y0: number; x1: number; y1: number }
 const boxStyle = (b: Box) => ({ left: Math.min(b.x0, b.x1), top: Math.min(b.y0, b.y1), width: Math.abs(b.x1 - b.x0), height: Math.abs(b.y1 - b.y0) });
 
-function captureBox(el: HTMLElement, box: Box, name: string): { image: AiImage; capture?: Capture } | null {
+function captureBox(el: HTMLElement, box: Box, name: string, turns: number): { image: AiImage; capture?: Capture } | null {
   const frame = el.getBoundingClientRect();
   const { left, top, width, height } = boxStyle(box);
   const x = left - el.scrollLeft + frame.left;
@@ -225,7 +227,7 @@ function captureBox(el: HTMLElement, box: Box, name: string): { image: AiImage; 
   }
   const first = hits[0]!.getBoundingClientRect();
   const page = hits[0]!.closest<HTMLElement>("[data-page]")?.dataset.page;
-  const capture = cleanCapture({ page: Number(page), x: (x - first.left) / first.width, y: (y - first.top) / first.height, w: width / first.width, h: height / first.height });
+  const capture = cleanCapture({ page: Number(page), ...turnRect({ x: (x - first.left) / first.width, y: (y - first.top) / first.height, w: width / first.width, h: height / first.height }, -turns) });
   return { image: canvasImage(out, `${name} page ${page ?? "?"}`), capture };
 }
 
@@ -310,6 +312,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
   }, [full]);
   const [zoom, setZoom] = useState(spot?.zoom ?? 1);
   const [sharp, setSharp] = useState(1.5);
+  const [turns, setTurns] = useState(0);
   const [ratio, setRatio] = useState<number | null>(null);
   const onRatio = useRef((r: number) => setRatio((old) => old ?? r)).current;
   const zoomNow = useRef(zoom);
@@ -452,7 +455,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
       setBox(null);
       const drawn = last as Box | null;
       if (!drawn || Math.abs(drawn.x1 - drawn.x0) < 8 || Math.abs(drawn.y1 - drawn.y0) < 8) return;
-      const shot = captureBox(el, drawn, resource.name);
+      const shot = captureBox(el, drawn, resource.name, turns);
       if (!shot) return;
       const id = nextChat.current++;
       setChats((c) => [...c, { id, key: newChatId(), image: shot.image, url: imageUrl(shot.image), capture: shot.capture }]);
@@ -558,6 +561,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
             }}
           />
         )}
+        <IconAction icon={RotateCcw} label="Rotate left" hint="90° counterclockwise" action={() => (setTurns((t) => (t + 1) % 4), false)} />
         <IconAction icon={ZoomOut} label="Zoom out" hint="−, or Ctrl + scroll" disabled={zoom <= 0.5} action={() => (zoomBy(0.8), false)} />
         <IconAction icon={ZoomIn} label="Zoom in" hint="=, or Ctrl + scroll" disabled={zoom >= 3} action={() => (zoomBy(1.25), false)} />
         {zoom !== 1 && (
@@ -593,7 +597,7 @@ export function ReaderView({ resource, code, topics, onBack, spot }: Props) {
           <div className="mx-auto space-y-4" style={{ width: `${zoom * 100}%` }}>
             {error && <p className="text-sm text-destructive">Could not open the PDF: {error}</p>}
             {!doc && !error && <SkeletonLines count={6} />}
-            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} onMoveMark={moveMark} />)}
+            {doc && Array.from({ length: doc.numPages }, (_, i) => <PageView key={i + 1} doc={doc} n={i + 1} scanned={scanned.has(i + 1)} scale={sharp} turns={turns} ratio={ratio ?? 1.3} onRatio={onRatio} marks={showMarks ? (marksByPage.get(i + 1) ?? NO_MARKS) : NO_MARKS} onDeleteMark={deleteMark} onMoveMark={moveMark} />)}
           </div>
           {doc && <div aria-hidden="true" className="h-[50vh]" />}
           {box && <div className="pointer-events-none absolute rounded-sm border-2 border-sky-500 bg-sky-500/15" style={boxStyle(box)} />}

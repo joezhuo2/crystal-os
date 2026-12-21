@@ -6,7 +6,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface Mark extends Rect { id: string; page: number; note: string; shape: MarkShape }
 export interface Capture extends Rect { page: number }
 
-const KEY = "crystal-os-observatory-marks";
+const KEY = "luma-observatory-marks";
 const MAX_NEW = 12;
 const MAX_MARKS = 200;
 const MAX_NOTE = 200;
@@ -63,6 +63,12 @@ export function dragRect(from: Rect, { l, r, t, b }: Edges, dx: number, dy: numb
   const x1 = r ? clamp(right + dx, from.x + MIN_SIDE, 1) : right;
   const y1 = b ? clamp(bottom + dy, from.y + MIN_SIDE, 1) : bottom;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+export function turnRect({ x, y, w, h }: Rect, quarterTurnsLeft: number): Rect {
+  let out = { x, y, w, h };
+  for (let i = 0; i < ((quarterTurnsLeft % 4) + 4) % 4; i++) out = { x: out.y, y: 1 - out.x - out.w, w: out.h, h: out.w };
+  return out;
 }
 
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

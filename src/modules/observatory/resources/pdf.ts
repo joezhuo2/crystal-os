@@ -156,8 +156,8 @@ export function readPdf(source: PdfSource): Promise<PdfDoc> {
   });
 }
 
-async function draw(page: PDFPageProxy, scale: number, crop?: Region): Promise<HTMLCanvasElement> {
-  const viewport = page.getViewport(crop ? { scale, offsetX: -crop.x * scale, offsetY: -crop.y * scale } : { scale });
+async function draw(page: PDFPageProxy, scale: number, crop?: Region, rotation = 0): Promise<HTMLCanvasElement> {
+  const viewport = page.getViewport(crop ? { scale, offsetX: -crop.x * scale, offsetY: -crop.y * scale } : { scale, rotation: (page.rotate + rotation) % 360 });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil((crop ? crop.w * scale : viewport.width)));
   canvas.height = Math.max(1, Math.ceil((crop ? crop.h * scale : viewport.height)));
@@ -165,8 +165,8 @@ async function draw(page: PDFPageProxy, scale: number, crop?: Region): Promise<H
   return canvas;
 }
 
-export function renderPage(source: PdfSource, pageNumber: number, scale = 2): Promise<HTMLCanvasElement> {
-  return withDoc(source, async (doc) => draw(await doc.getPage(pageNumber), scale));
+export function renderPage(source: PdfSource, pageNumber: number, scale = 2, rotation = 0): Promise<HTMLCanvasElement> {
+  return withDoc(source, async (doc) => draw(await doc.getPage(pageNumber), scale, undefined, rotation));
 }
 
 export function renderRegion(source: PdfSource, region: Region, scale = 2): Promise<HTMLCanvasElement> {
