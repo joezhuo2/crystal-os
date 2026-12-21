@@ -595,7 +595,7 @@ The hotkeys only work while Luma is running, so the app stays running in the tra
 
 ### Tray
 
-Luma adds a gem icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
+Luma adds a star icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
 
 - **Show / Hide Luma**
 - **Show / Hide dynamic island** — the same as `Alt+Shift+I`.

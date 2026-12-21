@@ -48,7 +48,7 @@ Across the app: a [command palette](features.md#command-palette), [global hotkey
 
 ## 💾 Install (Windows)
 
-1. Download `Luma_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/luma/releases/latest) and run it. It installs for your user only and adds a gem icon to the tray.
+1. Download `Luma_<version>_x64-setup.exe` from the [latest release](https://github.com/joezhuo2/luma/releases/latest) and run it. It installs for your user only and adds a star icon to the tray.
 2. On Home, use the **Finish setting up** card to add the keys for the services you want. All of them are optional.
 3. In **The Archive**, choose your Obsidian vault folder if you have one.
 
