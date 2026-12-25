@@ -130,6 +130,8 @@ export function useNow(intervalMs = 60_000): Date {
   return now;
 }
 
+const firstLoad = (query: { isLoading: boolean; errorUpdateCount: number }) => query.isLoading && query.errorUpdateCount === 0;
+
 export interface OrbitReviewResult {
   review: ReturnType<typeof buildReview> | null;
   loading: boolean;
@@ -190,11 +192,11 @@ export function useOrbitReview(period: ReviewPeriod, enabled = true): OrbitRevie
     loading:
       enabled &&
       (appLoading ||
-        history.isLoading ||
-        notes.isLoading ||
-        habits.isLoading ||
-        status.isLoading ||
-        (connected && events.isLoading)),
+        firstLoad(history) ||
+        firstLoad(notes) ||
+        firstLoad(habits) ||
+        firstLoad(status) ||
+        (connected && firstLoad(events))),
     historyError: history.error ?? null,
     vaultUnavailable: notes.isError,
     calendarConnected: connected,
