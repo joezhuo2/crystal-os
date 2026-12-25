@@ -1,6 +1,7 @@
 # Lint, typecheck, test and compile on every pull request and push to main.
-# Windows runner, because the desktop shell (ConPTY terminal, Portal webviews,
-# signtool) only builds there.
+# The web checks run on Linux, where npm ci takes a fraction of the time. The
+# desktop shell (ConPTY terminal, Portal webviews, signtool) only builds on
+# Windows.
 name: CI
 
 on:
@@ -8,18 +9,21 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   check:
-    runs-on: windows-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -35,6 +39,19 @@ jobs:
       - name: Unit tests
         run: npm test
 
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
       # tauri::generate_context! embeds frontendDist (../dist), so the web build
       # has to exist before cargo can compile the app.
       - name: Web build
@@ -45,20 +62,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: cargo check
         working-directory: src-tauri
         run: cargo check --locked
 
+      - name: cargo test
+        working-directory: src-tauri
+        run: cargo test --locked --no-default-features
+
   # Playwright smoke test (e2e/smoke.spec.ts) against a throwaway local data
   # folder. Runs alongside `check`.
   e2e:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -72,7 +94,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
