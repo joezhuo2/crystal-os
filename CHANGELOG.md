@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.21.24] - 2026-12-25 - Far less CPU for the island and moving backdrops.
+
 ### Changed
 
-- **The dynamic island uses far less of the computer while Claude works.** The Claude orb redrew on every screen refresh, 120 times a second on a 120 Hz display. It now draws 30 times a second, which takes less than half the CPU, and stops while the island is hidden or the orb is scrolled out of view.
-- **Pages with moving backdrops use about half the CPU or less.** Slow decorative motion (the light around buttons, the Portal icon, clouds, stars and glows) draws 10 to 30 times a second instead of on every screen refresh, and stops when none of it is on the page.
+- **The dynamic island uses far less of the computer while Claude works.** The Claude orb redrew on every screen refresh, 120 times a second on a 120 Hz display. It now draws 30 times a second, which takes much less CPU, and stops while the island is hidden or the orb is scrolled out of view.
+- **Pages with moving backdrops use about half the CPU.** Slow decorative motion (the light around buttons, the Portal icon, clouds, stars and glows) draws 10 to 30 times a second instead of on every screen refresh, and stops when none of it is on the page.
 
 ### Fixed
 
