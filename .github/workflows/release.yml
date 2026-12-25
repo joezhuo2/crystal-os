@@ -1,6 +1,12 @@
-# Builds the signed NSIS installer and latest.json when a version tag is pushed,
-# and attaches both to a draft GitHub release. Review the draft and publish it:
-# the in-app updater only sees published releases.
+# Builds the signed NSIS installer and latest.json and attaches both to a draft
+# GitHub release, once CI has passed on the same commit. Review the draft and
+# publish it: the in-app updater only sees published releases.
+#
+# Start it on main after merging the version bump:
+#   gh workflow run release.yml --ref main
+# Publishing the draft then creates the tag. Pushing a v* tag works too, but a
+# cache saved on a tag is only visible to that tag, so it compiles every
+# dependency again.
 #
 # Secrets:
 #   TAURI_SIGNING_PRIVATE_KEY           contents of %USERPROFILE%\.tauri\luma.key (required)
@@ -10,11 +16,16 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
 permissions:
+  actions: read
   contents: write
+
+concurrency:
+  group: release
 
 jobs:
   build:
@@ -23,31 +34,39 @@ jobs:
     env:
       HAS_PFX: ${{ secrets.CRYSTAL_SIGN_PFX_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
-      - name: Tag matches package.json
+      - name: Version is ready to release
         shell: bash
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+          version=$(node -p "require('./package.json').version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json $version"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "v$version" > /dev/null; then
+            echo "::error::Tag v$version already exists; bump the version"
+            exit 1
+          fi
+          if ! grep -qF "[$version]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
             exit 1
           fi
 
       - run: npm ci
-
-      - run: npm test
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Decode code-signing certificate
         if: env.HAS_PFX == 'true'
@@ -66,15 +85,31 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           CRYSTAL_SIGN_PFX_PASSWORD: ${{ secrets.CRYSTAL_SIGN_PFX_PASSWORD }}
 
+      - name: Wait for CI to pass on this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::CI never ran on $GITHUB_SHA; push it to main first"
+            exit 1
+          fi
+          while [ "$(gh run view "$run" --json status --jq .status)" != completed ]; do sleep 20; done
+          conclusion=$(gh run view "$run" --json conclusion --jq .conclusion)
+          if [ "$conclusion" != success ]; then
+            echo "::error::CI run $run ended with $conclusion"
+            exit 1
+          fi
+
       - name: Draft GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           dir="src-tauri/target/release/bundle/nsis"
           node -e "process.stdout.write(require('./$dir/latest.json').notes)" > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" \
-            "$dir/Luma_${version}_x64-setup.exe" \
+          gh release create "v$VERSION" \
+            "$dir/Luma_${VERSION}_x64-setup.exe" \
             "$dir/latest.json" \
-            --draft --title "Luma $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            --draft --target "$GITHUB_SHA" --title "Luma v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
