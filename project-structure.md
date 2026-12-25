@@ -174,7 +174,8 @@ src/
 │   ├── imageBackdrop.ts        # Home, Settings, Horizon, Engine, Orbit, Portal and Archive backgrounds: bakes and decodes the page and Home box blurs once per image and blur
 │   ├── backdropSettings.ts     # Per-page background settings: your own image (IndexedDB), page blur (15%), Home box blur (25%) and opacity
 │   ├── backdropSlot.ts         # Whether the surrounding backdrop is on screen; useBackdropStill pauses its loops when not
-│   ├── frameLoop.ts            # fps-capped draw loop for backdrop canvases; sleeps on a timer between frames
+│   ├── frameLoop.ts            # fps-capped draw loop for backdrop canvases; sleeps on a timer between frames, and loops of one rate share the same frames
+│   ├── slowAnimations.ts       # steps the slow endless CSS animations at 10 to 30 fps; add a new one to its FPS list
 │   ├── pomodoro.ts             # Module-level Pomodoro store (page + tray agree), linked task and run splitting
 │   ├── focusTask.ts            # Keeps the Pomodoro's linked task in step with the task list; the picker's options
 │   ├── tray.ts                 # Tauri tray events → app, app state → tray menu

@@ -31,7 +31,7 @@ export function startFrameLoop(fps: number, onFrame: (now: number) => void): () 
       frame = requestAnimationFrame(onAnimationFrame);
       return;
     }
-    last = now;
+    last = now + SLACK_MS - ((performance.timeOrigin + now + SLACK_MS) % interval);
     onFrame(now);
     if (stopped) return;
     timer = setTimeout(wake, Math.max(0, last + interval - LEAD_MS - performance.now()));

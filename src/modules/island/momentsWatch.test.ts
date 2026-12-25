@@ -10,7 +10,7 @@ function session(id: string, status: ClaudeStatus): IslandSession {
 }
 
 function data(overrides: Partial<IslandData> = {}): IslandData {
-  return { stats, claude: { sessions: [], hooksInstalled: true, error: null }, warnings: [], warningsReady: true, snapshot: null, ...overrides };
+  return { stats, claude: { sessions: [], hooksInstalled: true, error: null }, warnings: [], warningsReady: true, snapshot: null, hidden: false, ...overrides };
 }
 
 function withSessions(...sessions: IslandSession[]): IslandData {
