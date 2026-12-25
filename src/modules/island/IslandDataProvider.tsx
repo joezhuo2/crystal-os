@@ -5,7 +5,8 @@ import { islandIntervals, useIslandClaude, useIslandHidden, useIslandSnapshot, u
 import { useIslandSettings } from "./settings";
 
 export function IslandDataProvider({ expanded, children }: { expanded: boolean; children: ReactNode }) {
-  const every = islandIntervals(expanded, useIslandHidden());
+  const hidden = useIslandHidden();
+  const every = islandIntervals(expanded, hidden);
   const stats = usePolled(islandApi.stats, every.stats ?? 0, every.stats !== null, "", true);
   const claude = useIslandClaude(every.claude);
   const warnings = usePolled(islandApi.warnings, every.warnings ?? 0, every.warnings !== null, "", true);
@@ -20,6 +21,7 @@ export function IslandDataProvider({ expanded, children }: { expanded: boolean; 
         warnings: wanted,
         warningsReady: warnings !== null,
         snapshot,
+        hidden,
       }}
     >
       {children}

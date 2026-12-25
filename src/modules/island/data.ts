@@ -7,6 +7,7 @@ export interface IslandData {
   warnings: IslandWarning[];
   warningsReady: boolean;
   snapshot: IslandSnapshot | null;
+  hidden: boolean;
 }
 
 export const EMPTY_ISLAND_DATA: IslandData = {
@@ -15,6 +16,7 @@ export const EMPTY_ISLAND_DATA: IslandData = {
   warnings: [],
   warningsReady: false,
   snapshot: null,
+  hidden: false,
 };
 
 export const IslandDataContext = createContext<IslandData>(EMPTY_ISLAND_DATA);
