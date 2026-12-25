@@ -37,6 +37,18 @@ describe("startFrameLoop", () => {
     expect(onFrame.mock.calls.length).toBeLessThanOrEqual(31);
   });
 
+  it("draws two loops of the same rate on the same frames, whenever each started", () => {
+    const [a, b]: number[][] = [[], []];
+    const stopA = startFrameLoop(30, (now) => a.push(now));
+    vi.advanceTimersByTime(48);
+    const stopB = startFrameLoop(30, (now) => b.push(now));
+    vi.advanceTimersByTime(1000);
+    stopA();
+    stopB();
+    const shared = b.filter((now) => a.includes(now));
+    expect(shared.length).toBeGreaterThanOrEqual(b.length - 1);
+  });
+
   it("sleeps between frames instead of waking every refresh", () => {
     const raf = vi.spyOn(window, "requestAnimationFrame");
     const stop = startFrameLoop(12, () => undefined);
