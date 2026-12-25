@@ -101,8 +101,52 @@ fn poll_interval(hidden: bool, expanded: bool) -> Duration {
   }
 }
 
+struct Pointer {
+  cursor: (f64, f64),
+  origin: PhysicalPosition<i32>,
+  size: (f64, f64),
+  scale: f64,
+}
+
+#[cfg(windows)]
+fn pointer_reader<R: Runtime>(window: &WebviewWindow<R>) -> impl Fn() -> Option<Pointer> {
+  use windows::Win32::Foundation::{POINT, RECT};
+  use windows::Win32::UI::HiDpi::GetDpiForWindow;
+  use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+
+  let hwnd = window.hwnd().ok();
+  move || unsafe {
+    let (mut cursor, mut rect) = (POINT::default(), RECT::default());
+    GetCursorPos(&mut cursor).ok()?;
+    GetWindowRect(hwnd?, &mut rect).ok()?;
+    let dpi = GetDpiForWindow(hwnd?);
+    (dpi > 0).then(|| Pointer {
+      cursor: (cursor.x.into(), cursor.y.into()),
+      origin: PhysicalPosition::new(rect.left, rect.top),
+      size: ((rect.right - rect.left).into(), (rect.bottom - rect.top).into()),
+      scale: f64::from(dpi) / 96.0,
+    })
+  }
+}
+
+#[cfg(not(windows))]
+fn pointer_reader<R: Runtime>(window: &WebviewWindow<R>) -> impl Fn() -> Option<Pointer> {
+  let window = window.clone();
+  move || {
+    let cursor = window.cursor_position().ok()?;
+    let size = window.outer_size().ok()?;
+    Some(Pointer {
+      cursor: (cursor.x, cursor.y),
+      origin: window.outer_position().ok()?,
+      size: (size.width as f64, size.height as f64),
+      scale: window.scale_factor().ok()?,
+    })
+  }
+}
+
 fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
   std::thread::spawn(move || {
+    let read = pointer_reader(&window);
     let mut last = window.outer_position().ok();
     let mut moved_at: Option<Instant> = None;
     while GENERATION.load(Ordering::SeqCst) == generation {
@@ -110,12 +154,7 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
       if HIDDEN.load(Ordering::SeqCst) {
         continue;
       }
-      let (Ok(cursor), Ok(origin), Ok(size), Ok(scale)) = (
-        window.cursor_position(),
-        window.outer_position(),
-        window.outer_size(),
-        window.scale_factor(),
-      ) else {
+      let Some(Pointer { cursor, origin, size, scale }) = read() else {
         continue;
       };
       let expanded = EXPANDED_NOW.load(Ordering::SeqCst);
@@ -130,10 +169,10 @@ fn watch_pointer<R: Runtime>(window: WebviewWindow<R>, generation: u32) {
         }
       }
       let inside = hit(
-        cursor.x - origin.x as f64,
-        cursor.y - origin.y as f64,
-        size.width as f64,
-        size.height as f64,
+        cursor.0 - origin.x as f64,
+        cursor.1 - origin.y as f64,
+        size.0,
+        size.1,
         scale,
         expanded,
         WIDE.load(Ordering::SeqCst),
