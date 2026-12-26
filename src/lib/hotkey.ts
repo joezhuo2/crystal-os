@@ -11,7 +11,6 @@ export type HotkeyAction =
   | "home"
   | "dnd"
   | "command"
-  | "island"
   | "convertSelection"
   | "convertClipboard";
 
@@ -21,7 +20,6 @@ export const DEFAULT_ACCELERATORS: Record<HotkeyAction, string> = {
   home: "Alt+Shift+KeyH",
   dnd: "Alt+Shift+KeyD",
   command: "Alt+Shift+KeyC",
-  island: "Alt+Shift+KeyI",
   convertSelection: "",
   convertClipboard: "",
 };
@@ -47,17 +45,13 @@ export const HOTKEY_COPY: Record<HotkeyAction, { title: string; description: str
     title: "Command box",
     description: "Opens a one-line box over any app, without showing Luma. Type \"task buy milk\", \"focus 25\" or just an idea, then Enter.",
   },
-  island: {
-    title: "Show / hide dynamic island",
-    description: "Hides the dynamic island from any app, or brings it back. Does nothing while the island is turned off.",
-  },
   convertSelection: {
     title: "Convert the Explorer selection",
-    description: "Opens the island's Convert tab with the files selected in File Explorer. Works while the island and its Convert tab are on.",
+    description: "Opens the taskbar's Convert tab with the files selected in File Explorer. Works while the taskbar is on.",
   },
   convertClipboard: {
     title: "Convert the clipboard",
-    description: "Opens the island's Convert tab with the copied files, image or image link. Works while the island and its Convert tab are on.",
+    description: "Opens the taskbar's Convert tab with the copied files, image or image link. Works while the taskbar is on.",
   },
 };
 

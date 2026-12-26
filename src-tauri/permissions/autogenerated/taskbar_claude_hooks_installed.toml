@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-taskbar-claude-hooks-installed"
+description = "Enables the taskbar_claude_hooks_installed command without any pre-configured scope."
+commands.allow = ["taskbar_claude_hooks_installed"]
+
+[[permission]]
+identifier = "deny-taskbar-claude-hooks-installed"
+description = "Denies the taskbar_claude_hooks_installed command without any pre-configured scope."
+commands.deny = ["taskbar_claude_hooks_installed"]

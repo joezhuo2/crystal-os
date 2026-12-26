@@ -1,0 +1,97 @@
+export type WeatherIcon = "sun" | "moon" | "partly" | "rain" | "storm" | "snow" | "fog" | "wind";
+
+export interface TodayWeather {
+  place: string;
+  temp: number | null;
+  condition: string;
+  icon: WeatherIcon;
+  feels: number | null;
+  humidity: number | null;
+  wind: string;
+  hours: { at: number; temp: number; icon: WeatherIcon; rain: number | null }[];
+  days: { name: string; high: number | null; low: number | null; icon: WeatherIcon; rain: number | null }[];
+  alert: string | null;
+}
+
+export interface TodayGithub {
+  unread: number;
+  items: { title: string; repo: string; url: string; kind: "pr" | "issue" }[];
+  days: number[];
+  today: number;
+}
+
+export interface TodayEvent {
+  id: string;
+  title: string;
+  at: number;
+  end: number;
+  allDay: boolean;
+  kind: "event" | "task";
+}
+
+export interface TodayOrbit {
+  habits: { id: string; name: string; done: boolean; streak: number }[];
+  mood: number | null;
+}
+
+export interface TodayLedger {
+  pl: number | null;
+  currency: string;
+  symbols: { symbol: string; pl: number }[];
+  fills: { id: string; text: string; at: number }[];
+}
+
+export interface TodayMail {
+  id: string;
+  title: string;
+  detail: string;
+  kind: "interview" | "offer" | "followup" | "delivery";
+  at: number;
+}
+
+export interface TodayMoney {
+  cards: { name: string; amount: number | null; due: number }[];
+  budgets: { name: string; used: number }[];
+  currency: string;
+}
+
+export interface TodayStudy {
+  exam: { name: string; at: number } | null;
+  due: number;
+  quiz: { id: string; front: string; back: string } | null;
+}
+
+export interface TodayGap {
+  until: number;
+  task: { id: string; title: string; minutes: number } | null;
+}
+
+export interface TodayPage {
+  id: string;
+  name: string;
+  kind: "page" | "note" | "task";
+}
+
+export interface Today {
+  at: number;
+  weather: TodayWeather | null;
+  github: TodayGithub | null;
+  events: TodayEvent[];
+  orbit: TodayOrbit | null;
+  ledger: TodayLedger | null;
+  mail: TodayMail[];
+  money: TodayMoney | null;
+  study: TodayStudy | null;
+  gap: TodayGap | null;
+  pages: TodayPage[];
+}
+
+export type ReviewGrade = "again" | "hard" | "good" | "easy";
+
+export type TodayAction =
+  | { type: "quick-add"; text: string; day?: string | null }
+  | { type: "task"; title: string; notes: string }
+  | { type: "mood"; value: number }
+  | { type: "habit"; id: string; done: boolean }
+  | { type: "review"; id: string; grade: ReviewGrade }
+  | { type: "open"; kind: "page" | "note" | "task" | "mail" | "event"; id: string };

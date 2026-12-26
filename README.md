@@ -39,7 +39,7 @@ Every page and setting is described in **[features.md](features.md)**, and pictu
 | **🎮 [The Arcade](features.md#the-arcade-daily-games)** | Daily games with streaks and scores |
 | **⌨️ [Terminal](features.md#terminal)** | PowerShell in tabs and split panes |
 
-Across the app: a [command palette](features.md#command-palette), [global hotkeys and a tray icon](features.md#desktop-app), a [dynamic island](features.md#dynamic-island), [notifications](features.md#notifications), [privacy mode](features.md#privacy-mode), and a switch to [uninstall any page](features.md#packages) you do not use.
+Across the app: a [command palette](features.md#command-palette), [global hotkeys and a tray icon](features.md#desktop-app), a [taskbar that replaces the Windows one](features.md#taskbar), [notifications](features.md#notifications), [privacy mode](features.md#privacy-mode), and a switch to [uninstall any page](features.md#packages) you do not use.
 
 > [!TIP]
 > Press `Alt+Shift+Space` anywhere in Windows to search everything, or type `add Buy milk` or `log 25 for Lunch`.

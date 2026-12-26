@@ -5,9 +5,9 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use super::config::{self, Category, Config, Preset, WheelKind};
-use super::queue::{self, text, ConverterState};
+use super::queue::{self, text};
 use super::tools::{self, Tool};
-use super::{check_presets, convert, entry, formats, import, is_active, load_config, save_config, sys};
+use super::{check_presets, convert, entry, formats, is_active, load_config, save_config, sys};
 
 #[derive(Serialize)]
 pub struct FileInfo {
@@ -174,19 +174,6 @@ fn inspect(app: &AppHandle, paths: Vec<String>) -> Inspection {
   }
 }
 
-fn estimate(paths: Vec<String>, preset: Preset) -> Option<String> {
-  let first = PathBuf::from(paths.first()?);
-  if !matches!(
-    formats::detect(&first),
-    Some(Category::Image | Category::Video | Category::Audio)
-  ) {
-    return None;
-  }
-  let size = first.metadata().ok()?.len();
-  let (info, dims) = convert::probe_meta(&first).ok()?;
-  convert::estimate(&preset, size, &info, dims)
-}
-
 fn store(app: &AppHandle, config: &Config) -> Result<(), String> {
   check_presets(&config.presets)?;
   let _apply = entry::serial();
@@ -273,58 +260,38 @@ pub(crate) fn with_ole(read: fn() -> Vec<PathBuf>) -> Vec<PathBuf> {
   paths
 }
 
-fn texts(paths: Vec<PathBuf>) -> Vec<String> {
-  paths.iter().map(|p| text(p)).collect()
-}
-
-#[tauri::command]
-pub async fn converter_inspect(app: AppHandle, paths: Vec<String>) -> Result<Inspection, String> {
+pub async fn inspect_files(app: AppHandle, paths: Vec<String>) -> Result<Inspection, String> {
   blocking(move || Ok(inspect(&app, paths))).await
 }
 
-#[tauri::command]
-pub async fn converter_estimate(paths: Vec<String>, preset: Preset) -> Result<Option<String>, String> {
-  blocking(move || Ok(estimate(paths, preset))).await
-}
-
-#[tauri::command]
-pub async fn converter_start(app: AppHandle, paths: Vec<String>, preset: Preset) -> Result<u64, String> {
+pub fn start(paths: Vec<String>, preset: Preset) -> Result<u64, String> {
   check_presets(std::slice::from_ref(&preset))?;
   let files: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
   if files.is_empty() {
     return Err("Nothing to convert.".into());
   }
-  Ok(queue::start(&app, files, preset))
+  Ok(queue::start(files, preset))
 }
 
-#[tauri::command]
-pub async fn converter_cancel() -> Result<(), String> {
+pub fn cancel() -> Result<(), String> {
   queue::cancel();
   Ok(())
 }
 
-#[tauri::command]
-pub async fn converter_state() -> Result<ConverterState, String> {
-  Ok(queue::state())
-}
-
-#[tauri::command]
-pub async fn converter_dismiss(app: AppHandle) -> Result<(), String> {
-  queue::dismiss(&app);
+pub fn dismiss() -> Result<(), String> {
+  queue::dismiss();
   Ok(())
 }
 
-#[tauri::command]
-pub async fn converter_undo(app: AppHandle) -> Result<(), String> {
-  blocking(move || {
-    queue::undo(&app);
+pub async fn undo() -> Result<(), String> {
+  blocking(|| {
+    queue::undo();
     Ok(())
   })
   .await
 }
 
-#[tauri::command]
-pub async fn converter_reveal(path: String) -> Result<(), String> {
+pub fn reveal(path: String) -> Result<(), String> {
   let path = PathBuf::from(path);
   if !path.exists() {
     return Err("That file is no longer there.".into());
@@ -333,31 +300,11 @@ pub async fn converter_reveal(path: String) -> Result<(), String> {
   Ok(())
 }
 
-#[tauri::command]
-pub async fn converter_copy(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
+pub fn copy(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
   let files: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).filter(|p| p.exists()).collect();
   if files.is_empty() || !sys::copy_files(queue::owner(&app), &files) {
     return Err("Could not copy to the clipboard.".into());
   }
-  Ok(())
-}
-
-#[tauri::command]
-pub async fn converter_copy_error(app: AppHandle) -> Result<(), String> {
-  let error = std::fs::read_to_string(queue::log_path()).map_err(|_| "There is no error to copy.".to_string())?;
-  if !sys::copy_text(queue::owner(&app), &error) {
-    return Err("Could not copy to the clipboard.".into());
-  }
-  Ok(())
-}
-
-#[tauri::command]
-pub async fn converter_open_log() -> Result<(), String> {
-  let path = queue::log_path();
-  if !path.exists() {
-    return Err("There is no log yet.".into());
-  }
-  sys::open(&path.to_string_lossy());
   Ok(())
 }
 
@@ -412,33 +359,4 @@ pub async fn converter_install_tool(id: String) -> Result<(), String> {
     _ => Err(format!("Unknown tool: {id}")),
   })
   .await
-}
-
-#[tauri::command]
-pub async fn converter_import_selection() -> Result<Vec<String>, String> {
-  blocking(|| Ok(texts(with_ole(import::explorer_selection)))).await
-}
-
-#[tauri::command]
-pub async fn converter_import_clipboard() -> Result<Vec<String>, String> {
-  blocking(|| Ok(texts(with_ole(import::clipboard)))).await
-}
-
-#[tauri::command]
-pub async fn converter_set_active(app: AppHandle, active: bool) -> Result<(), String> {
-  let held = {
-    let _apply = entry::serial();
-    super::set_active(active);
-    if active {
-      entry::apply(&load_config(&app));
-      entry::take_held()
-    } else {
-      entry::remove();
-      Vec::new()
-    }
-  };
-  if !held.is_empty() {
-    super::deliver_files(&app, held);
-  }
-  Ok(())
 }

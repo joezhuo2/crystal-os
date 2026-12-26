@@ -2,7 +2,8 @@
 
 [package]
 name = "luma-bar"
-version = "0.21.24"
+version = "0.0.0"
+publish = false
 description = "Luma taskbar"
 authors = ["Joe Zhuo"]
 license = "MIT"

@@ -99,7 +99,7 @@ export function useHomeHotkey(onHome: () => void) {
   }, []);
 }
 
-/** Calls `onOpen` with a page id when the tray or the dynamic island asks for that page. A no-op on the web. */
+/** Calls `onOpen` with a page id when the tray or the taskbar asks for that page. A no-op on the web. */
 export function useOpenTab(onOpen: (tab: string) => void) {
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;

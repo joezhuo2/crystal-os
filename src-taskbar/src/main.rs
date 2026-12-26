@@ -42,12 +42,25 @@ fn main() {
         guard::watch(pid, "");
       }
     }
-    "--quit" => {
-      if let Some(w) = run::running() {
-        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(w), windows::Win32::UI::WindowsAndMessaging::WM_CLOSE, Default::default(), Default::default()) };
-      }
-    }
+    "--quit" => quit(),
     _ => bar(first == "--try"),
+  }
+}
+
+fn quit() {
+  use windows::Win32::Foundation::CloseHandle;
+  use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+  use windows::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, PostMessageW, WM_CLOSE};
+  let Some(w) = run::running() else { return };
+  unsafe {
+    let mut pid = 0;
+    GetWindowThreadProcessId(w, Some(&mut pid));
+    let bar = OpenProcess(PROCESS_SYNCHRONIZE, false, pid);
+    let _ = PostMessageW(Some(w), WM_CLOSE, Default::default(), Default::default());
+    if let Ok(bar) = bar {
+      WaitForSingleObject(bar, 5_000);
+      let _ = CloseHandle(bar);
+    }
   }
 }
 

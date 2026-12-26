@@ -1,27 +1,16 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-
-use tauri::AppHandle;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::config::Config;
 use super::{hook, sys};
 
 pub(crate) const CONVERT_ARG: &str = "--convert";
 
-static APP: OnceLock<AppHandle> = OnceLock::new();
 static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static APPLY: Mutex<()> = Mutex::new(());
 
-pub(crate) fn init(app: &AppHandle) {
-  let _ = APP.set(app.clone());
-}
-
 pub(crate) fn serial() -> MutexGuard<'static, ()> {
   APPLY.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-pub(crate) fn app() -> Option<&'static AppHandle> {
-  APP.get()
 }
 
 pub fn apply(config: &Config) {

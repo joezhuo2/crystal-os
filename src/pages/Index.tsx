@@ -36,7 +36,7 @@ import VaultAutomation from "@/modules/financials/VaultAutomation";
 import OrbitReadyNotifier from "@/modules/orbit/OrbitReadyNotifier";
 import NotificationScheduler from "@/components/NotificationScheduler";
 import MailAutoFetch from "@/modules/mail/MailAutoFetch";
-import { IslandBridge } from "@/modules/island/bridge";
+import { TaskbarBridge } from "@/modules/taskbar/TaskbarBridge";
 import { useShortcut } from "@/hooks/useShortcut";
 import { stepTab } from "@/lib/stepTab";
 import { installedModules, useInstalledModules } from "@/lib/installedModules";
@@ -180,7 +180,7 @@ const GlobalOverlays = memo(function GlobalOverlays() {
       {has("financials") && <VaultAutomation />}
       <NotificationScheduler />
       {has("mail") && <MailAutoFetch />}
-      <IslandBridge />
+      <TaskbarBridge />
       <Suspense fallback={null}>
         <TaskFormOverlay />
         <TransactionFormOverlay />

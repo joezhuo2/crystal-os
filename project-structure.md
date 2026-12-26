@@ -110,8 +110,8 @@ src/
 │   ├── trades/                 # The Ledger: trades, journal, stats, trades not taken, AI feedback
 │   ├── observatory/            # The Observatory: topics and courses, review, PDF reader, question pool, AI chats and marks, Deep Sky
 │   ├── fun/                    # The Arcade: daily games, scores and streaks
-│   ├── island/                 # The dynamic island window, its tabs and its settings
-│   │   └── converter/          # Convert tab pieces: pill segment, icons, progress check, state hook, Settings block and preset editor
+│   ├── taskbar/                # What Luma sends the taskbar, the actions it runs for it, and its settings block
+│   ├── converter/              # Converter settings block and preset editor
 │   └── terminal/               # manifest.ts + the page and its components
 │       └── TerminalPage.tsx    # Up to 5 PowerShell terminals in tabs, up to 4 split on screen (xterm.js, desktop only)
 ├── contexts/
@@ -194,19 +194,31 @@ src/
 ├── App.tsx                     # Providers + Router setup
 └── main.tsx                    # Entry point
 
+src-taskbar/                    # The taskbar: its own native program (luma-bar.exe, Windows only)
+├── src/
+│   ├── main.rs                 # Start, --quit, --restore, and the guard that brings the Windows taskbar back
+│   ├── run.rs                  # Windows, events and timers
+│   ├── app.rs                  # All state and what each action does
+│   ├── views/                  # What each panel draws
+│   ├── sys/                    # Windows itself: apps, tray, sound, network, clipboard, stats, notifications
+│   ├── lens.rs                 # The liquid glass
+│   └── looks.rs                # Test pictures of every look
+└── res/                        # Manifest and icon
+
 src-tauri/
 ├── src/
 │   ├── main.rs                 # Entry point; single-instance enforcement
 │   ├── lib.rs                  # App setup: plugins, tray, hotkeys, command registration
 │   ├── window.rs               # Show/hide-to-tray close behaviour
 │   ├── tray.rs                 # System tray menu + Pomodoro status updates
-│   ├── hotkey.rs               # RegisterHotKey bindings (Alt+Space, Alt+Shift+Space, Alt+Shift+H, Alt+Shift+D, Alt+Shift+C, Alt+Shift+I)
+│   ├── hotkey.rs               # RegisterHotKey bindings (Alt+Space, Alt+Shift+Space, Alt+Shift+H, Alt+Shift+D, Alt+Shift+C)
 │   ├── autostart.rs            # Launch-at-login (--hidden) registration
 │   ├── settings.rs             # settings.json read/write (hotkeys, vaultPath, launchAtLogin, installerSourceDir)
 │   ├── vault.rs                # Native vault I/O: list/read/write/status/watch
 │   ├── terminal.rs             # ConPTY PowerShell shells (up to 5)
 │   ├── portal.rs               # Portal child webviews: show/hide/fade, snapshots, per-app data, sign-out, background memory
 │   ├── portal/webview2.rs      # WebView2 page capture, tab-shortcut forwarding, memory level for Portal apps
+│   ├── taskbar/                # Starts and stops the taskbar, the local link to it, Claude Code hook listener, stock quotes
 │   ├── converter/              # File converter: job queue, commands, Explorer menu entry, drag catch, and the ffmpeg-based engine (Windows only)
 │   ├── installer.rs            # GitHub releases, installer download, build:desktop from a checkout
 │   ├── updater.rs              # Check for updates and install in place (tauri-plugin-updater)

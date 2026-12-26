@@ -33,7 +33,7 @@ import {
 } from "@/lib/tradeStats";
 import { SkeletonLines } from "@/components/ui/dashboard-skeletons";
 import { WhenNear } from "@/components/ui/when-near";
-import { islandApi } from "@/modules/island/api";
+import { taskbarApi } from "@/modules/taskbar/api";
 import { ChartFrame, LineAreaChart } from "../financials/FinanceCharts";
 import { MISSED_KIND_LABEL } from "./journalDraft";
 import { JournalAnalysis } from "./LedgerAi";
@@ -149,7 +149,7 @@ function Benchmark({ rows, today, currency, accountSize }: { rows: StatRow[]; to
   const desktop = isDesktop();
   const quote = useQuery({
     queryKey: ["ledger-benchmark", benchmark, range],
-    queryFn: () => islandApi.quote(benchmark, range),
+    queryFn: () => taskbarApi.quote(benchmark, range),
     enabled: desktop,
     retry: false,
     staleTime: 5 * 60_000,
