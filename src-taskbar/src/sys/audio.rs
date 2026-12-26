@@ -295,6 +295,12 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) -> Sender<Ask> {
   tx
 }
 
+pub fn chime(bad: bool) {
+  use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_NODEFAULT};
+  let name = if bad { windows::core::w!("SystemExclamation") } else { windows::core::w!("SystemNotification") };
+  let _ = unsafe { PlaySoundW(name, None, SND_ALIAS | SND_ASYNC | SND_NODEFAULT) };
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

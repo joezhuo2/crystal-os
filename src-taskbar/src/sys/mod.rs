@@ -1,6 +1,7 @@
 pub mod apps;
 pub mod audio;
 pub mod clip;
+pub mod colour;
 pub mod drops;
 pub mod find;
 pub mod light;
