@@ -142,6 +142,7 @@ impl Pane {
     let whole = rect(0.0, 0.0, w, h);
     let mut m = std::mem::take(&mut self.memory);
     m.place = "bar".into();
+    m.scrolls.values_mut().for_each(|s| s.at = Rect::default());
     let hide = m.anims.go("bar/hide", if away { 1.0 } else { 0.0 }, SOFT).clamp(0.0, 1.0);
     self.gone = hide > 0.99;
     let y = base + hide * BAR * if top { -1.0 } else { 1.0 };
@@ -409,6 +410,14 @@ impl Pane {
     self.scene = Rc::new(s);
     self.gen += 1;
     self.dirty = true;
+  }
+
+  pub fn scroll_by(&mut self, at: (f32, f32), by: f32) {
+    let over = self.memory.scrolls.values_mut().filter(|s| s.at.has(at) && s.full > s.view + 1.0).min_by(|x, y| (x.at.w * x.at.h).total_cmp(&(y.at.w * y.at.h)));
+    if let Some(s) = over {
+      s.to = (s.to - by).min(s.full - s.view).max(0.0);
+      self.dirty = true;
+    }
   }
 
   pub fn under(&self, p: (f32, f32)) -> Option<&Hit> {

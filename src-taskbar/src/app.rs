@@ -210,6 +210,7 @@ pub struct App {
   pub clip_filter: u8,
   pub clock: timing::Clock,
   pub month: i32,
+  pub networks: bool,
   pub day: when::Day,
   pub shot: Option<Shot>,
   pub walls: (Option<String>, Vec<String>),
@@ -283,7 +284,7 @@ impl App {
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
       load: Default::default(), loads: vec![], stats: None, peek: false, tray_shown: Default::default(), net_peak: NET_FLOOR, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
-      clips, clip_filter: 0, clock, month: 0, day: when::local(now).day, shot: None, walls: (None, vec![]),
+      clips, clip_filter: 0, clock, month: 0, networks: false, day: when::local(now).day, shot: None, walls: (None, vec![]),
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
       chats: vec![], nova_limits: vec![], own_limits: Ok(vec![]), picked_session: None, answers: HashMap::new(), shown_quiz: false,
@@ -584,6 +585,7 @@ impl App {
     match self.open.as_ref().map(|o| o.panel) {
       Some(Panel::Quick) => {
         let _ = self.work.net.send(net::Ask::Full(false));
+        (self.networks, self.saved.reveal) = (false, None);
         let _ = self.work.sound.send(audio::Ask::Apps(false));
       }
       Some(Panel::Home) => self.save_state(),
@@ -989,6 +991,7 @@ impl App {
           self.saved.reveal = None;
         }
       }
+      Act::Networks => self.networks = !self.networks,
       Act::WifiLeave => {
         let _ = self.work.net.send(net::Ask::Leave);
       }

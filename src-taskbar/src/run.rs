@@ -17,12 +17,13 @@ use std::rc::Rc;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 use windows::core::w;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveClipboardFormatListener};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HWINEVENTHOOK};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const MAIN: windows::core::PCWSTR = w!("LumaBarMain");
@@ -45,7 +46,7 @@ pub enum Ev {
   Leave(isize),
   Down(isize, Button),
   Up(isize, Button),
-  Wheel(isize, f32),
+  Wheel(isize, f32, (f32, f32)),
   Key(u16),
   Char(char),
   Lost(isize),
@@ -128,7 +129,12 @@ unsafe extern "system" fn input_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> L
     WM_MBUTTONUP => push(Ev::Up(id, Button::Middle)),
     WM_RBUTTONDOWN => push(Ev::Down(id, Button::Right)),
     WM_RBUTTONUP => push(Ev::Up(id, Button::Right)),
-    WM_MOUSEWHEEL => push(Ev::Wheel(id, (a.0 >> 16 & 0xffff) as i16 as f32 / 120.0)),
+    WM_MOUSEWHEEL => {
+      let p = point(l);
+      let mut p = POINT { x: p.0 as i32, y: p.1 as i32 };
+      let _ = ScreenToClient(w, &mut p);
+      push(Ev::Wheel(id, (a.0 >> 16 & 0xffff) as i16 as f32 / 120.0, (p.x as f32, p.y as f32)));
+    }
     WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
     WM_KEYDOWN | WM_SYSKEYDOWN if a.0 as u16 != VK_F4.0 => push(Ev::Key(a.0 as u16)),
     WM_CHAR => {
@@ -780,9 +786,9 @@ impl Host {
     }
   }
 
-  fn on_wheel(&mut self, i: usize, by: f32) {
+  fn on_wheel(&mut self, i: usize, by: f32, at: (f32, f32)) {
     let p = &mut self.panes[i];
-    let Some(at) = p.memory.mouse else { return };
+    let at = (at.0 / p.scale(), at.1 / p.scale());
     let key = p.under(at).map(|h| h.key.clone()).unwrap_or_default();
     if key == "bar/quick" || key == "Quick/volume" {
       let v = (self.a.sound.volume + by * 0.04).clamp(0.0, 1.0);
@@ -801,11 +807,7 @@ impl Host {
       }
       return;
     }
-    let over = p.memory.scrolls.iter_mut().filter(|(_, s)| s.at.has(at) && s.full > s.view + 1.0).min_by(|x, y| (x.1.at.w * x.1.at.h).total_cmp(&(y.1.at.w * y.1.at.h)));
-    if let Some((_, s)) = over {
-      s.to = (s.to - by * 96.0).min(s.full - s.view).max(0.0);
-      p.dirty = true;
-    }
+    p.scroll_by(at, by * 96.0);
   }
 
   fn enter(&mut self, f: Option<Field>) {
@@ -1078,9 +1080,9 @@ impl Host {
           self.on_up(i, b);
         }
       }
-      Ev::Wheel(w, by) => {
+      Ev::Wheel(w, by, at) => {
         if let Some(i) = self.pane(w) {
-          self.on_wheel(i, by);
+          self.on_wheel(i, by, at);
         }
       }
       Ev::Key(vk) => self.on_key(vk),

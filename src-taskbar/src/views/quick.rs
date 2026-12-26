@@ -8,7 +8,7 @@ fn tile(u: &mut Ui, k: &str, r: Rect, icon: char, name: &str, more: &str, on: bo
   u.feel(k, r, ROUND, true);
   let ink = if on { u.t.on_accent } else { u.t.text };
   u.icon(icon, rect(r.x + S12, r.y, 20.0, r.h), 16.0, ink);
-  let side = r.after(S12 + 20.0 + S12).before(S8);
+  let side = r.after(S12 + 20.0 + S12).before(if k == "wifi" && on { BUTTON + S8 } else { S8 });
   let top = r.y + r.h / 2.0;
   if more.is_empty() {
     u.text(name, side, STRONG, ink);
@@ -17,6 +17,15 @@ fn tile(u: &mut Ui, k: &str, r: Rect, icon: char, name: &str, more: &str, on: bo
     u.text(more, rect(side.x, top + 1.0, side.w, 16.0), SMALL, ink.fade(0.8));
   }
   u.hit(k, r, act, Role::Toggle(on), name);
+}
+
+fn more_of(u: &mut Ui, r: Rect, open: bool) {
+  let at = r.right(BUTTON + S4).before(S4).pad2(0.0, S12);
+  u.feel("more", at, ROUND, true);
+  let p = u.spring("more~p", open as u8 as f32, crate::anim::QUICK).clamp(0.0, 1.0);
+  u.icon('\u{E70D}', at, 12.0, u.t.on_accent.fade(1.0 - p));
+  u.icon('\u{E70E}', at, 12.0, u.t.on_accent.fade(p));
+  u.hit("more", at, Act::Networks, Role::Toggle(open), if open { "Hide networks" } else { "Show networks" }).tip = true;
 }
 
 pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
@@ -46,10 +55,16 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let at = c.take(TALL_ROW);
       for (cell, (k, icon, name, more, on, act)) in at.columns(2, S8).iter().zip(line) {
         tile(u, k, *cell, *icon, name, more, *on, act.clone());
+        if *k == "wifi" && *on {
+          more_of(u, *cell, a.networks);
+        }
       }
     }
-    if n.wifi == Some(true) && !n.networks.is_empty() {
-      section(u, &mut c, "Networks");
+    fold(u, &mut c, "networks", a.networks && n.wifi == Some(true), |u, c| {
+      section(u, c, "Networks");
+      if n.networks.is_empty() {
+        paragraph(u, c, "No networks in range yet.", 1, u.t.soft);
+      }
       for w in n.networks.iter().take(8) {
         let at = c.take(ROW);
         let k = format!("net{}", w.ssid);
@@ -74,7 +89,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
           u.button("join", rect(at.r() - 88.0, at.y + 4.0, 88.0, BUTTON), words("Connect").kind(Kind::Main).when(!a.text(Field::WifiKey).is_empty()), Act::WifiJoin(w.ssid.clone()));
         }
       }
-    }
+    });
     if !a.sound.outputs.is_empty() {
       section(u, &mut c, "Sound");
       let at = c.take(ROW);
@@ -89,12 +104,15 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         }
       }
       for x in &a.sound.apps {
-        let at = c.take(ROW);
-        let icon = rect(at.x + 6.0, at.y + 10.0, 20.0, 20.0);
+        let at = c.take(TALL_ROW);
+        let icon = rect(at.x + 2.0, at.y + 14.0, 28.0, 28.0);
         if x.exe.is_empty() { u.icon('\u{E767}', icon, 14.0, u.t.soft) } else { u.picture_or(a.picture(&format!("app:{}", x.exe)), icon, 4.0, '\u{E767}') }
         let name = if x.exe.is_empty() { "System sounds".into() } else { a.name_of(&x.exe) };
-        u.slider(&format!("app{}", x.pid), at.after(BUTTON + S12).before(48.0), x.volume, &name, Slide::AppVolume(x.pid));
-        u.text(&if x.muted { "Muted".into() } else { format!("{:.0}%", x.volume * 100.0) }, at, SMALL.end(), u.t.soft);
+        let side = at.after(BUTTON + S12);
+        u.text(&name, rect(side.x, at.y + S4, side.w, 20.0), BODY, u.t.text);
+        let line = rect(side.x, at.y + 24.0, side.w, 28.0);
+        u.slider(&format!("app{}", x.pid), line.before(48.0), x.volume, &name, Slide::AppVolume(x.pid));
+        u.text(&if x.muted { "Muted".into() } else { format!("{:.0}%", x.volume * 100.0) }, line, SMALL.end(), u.t.soft);
       }
     }
     if !a.light.screens.is_empty() {

@@ -23,6 +23,11 @@ impl Rect {
     (self.x + self.w * 0.5, self.y + self.h * 0.5)
   }
 
+  pub fn within(self, o: Rect) -> Rect {
+    let (x, y) = (self.x.max(o.x), self.y.max(o.y));
+    rect(x, y, (self.r().min(o.r()) - x).max(0.0), (self.b().min(o.b()) - y).max(0.0))
+  }
+
   pub fn has(&self, p: (f32, f32)) -> bool {
     p.0 >= self.x && p.0 < self.r() && p.1 >= self.y && p.1 < self.b()
   }

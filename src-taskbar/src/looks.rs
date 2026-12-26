@@ -49,6 +49,7 @@ pub fn demo(dir: &std::path::Path, long: bool) -> App {
   a.front = 11;
   a.loud.insert(41);
   a.preview = Some("C:\\Chrome.exe".into());
+  a.networks = long;
   a.net = sys::net::Net { wifi: Some(true), bluetooth: Some(true), online: true, wired: false, ssid: name("Home"), signal: 80, networks: ["Home", "Cafe", "eduroam"].iter().enumerate().map(|(i, s)| sys::net::Wifi { ssid: name(s), signal: 90 - i as u32 * 30, secure: i != 1, known: i == 0, current: i == 0 }).collect(), devices: vec![name("Headphones")], failed: String::new() };
   a.sound = sys::audio::Sound { volume: 0.42, muted: false, mic_muted: Some(false), outputs: vec![sys::audio::Output { id: "1".into(), name: name("Speakers"), current: true }, sys::audio::Output { id: "2".into(), name: name("Headphones"), current: false }], apps: vec![sys::audio::AppSound { pid: 5, exe: "C:\\Spotify.exe".into(), volume: 0.8, muted: false }] };
   a.light = sys::light::Light { screens: vec![("Built-in screen".into(), 0.6)], power: Some(sys::light::Power::Balanced) };
@@ -287,4 +288,39 @@ fn a_date_is_shown_when_nothing_else_is() {
   let dir = tempfile::tempdir().unwrap();
   let a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
   assert_eq!(crate::pill::pick(&a).text, when::local(a.now).day.written("dddd"));
+}
+
+#[test]
+fn the_wheel_moves_the_open_list_and_not_one_from_an_earlier_panel() {
+  sys::com_worker();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 1000, bottom: 700 };
+  let mut a = demo(dir.path(), true);
+  a.installed = (0..80).map(|i| sys::apps::App { id: format!("a{i}"), name: format!("App {i}"), ..a.installed[0].clone() }).collect();
+  let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+  p.set_scene(Scene::flat(1000, 700, [40, 40, 40]));
+  let mut open = |p: &mut Pane, panel| {
+    a.open = Some(Open { panel, screen: 1, from: "quick".into(), at: None });
+    for _ in 0..60 {
+      p.memory.anims.pace = 1.0;
+      p.memory.anims.begin(0.03);
+      p.memory.hits.clear();
+      gpu.picture(1000, 700, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+      p.memory.anims.end();
+    }
+  };
+  open(&mut p, Panel::Quick);
+  open(&mut p, Panel::Start);
+  let list = p.memory.scrolls["Start/home"].at;
+  assert!(p.memory.scrolls["Start/home"].full > list.h + 100.0);
+  for x in 0..10 {
+    for y in 0..10 {
+      let before = p.memory.scrolls["Start/home"].to;
+      let by = if before > 0.0 { 40.0 } else { -40.0 };
+      p.scroll_by((list.x + 1.0 + x as f32 * list.w / 10.0, list.y + 1.0 + y as f32 * list.h / 10.0), by);
+      assert_ne!(p.memory.scrolls["Start/home"].to, before, "nothing moved at {x}, {y}");
+    }
+  }
 }

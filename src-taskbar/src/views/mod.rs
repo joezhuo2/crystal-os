@@ -9,6 +9,7 @@ pub mod start;
 pub mod tabs;
 
 use crate::act::{Act, Panel};
+use crate::anim::SOFT;
 use crate::app::{App, Mood};
 use crate::geom::{rect, Rect};
 use crate::theme::Color;
@@ -158,6 +159,28 @@ pub fn section(u: &Ui, c: &mut Col, title: &str) {
   }
   let r = c.take(16.0);
   u.heading(title, r);
+}
+
+pub fn fold(u: &mut Ui, c: &mut Col, k: &str, open: bool, draw: impl FnOnce(&mut Ui, &mut Col)) {
+  let p = u.spring(&format!("{k}~fold"), open as u8 as f32, SOFT).clamp(0.0, 1.0);
+  if p < 0.005 {
+    return;
+  }
+  let full = u.full(k);
+  let at = rect(c.r.x, c.y, c.r.w, (full * p).max(1.0));
+  let bounds = at.shift(u.off.0, u.off.1).within(u.bounds);
+  let (t, off, alive, fields) = (u.t, u.off, u.alive && open, u.fields);
+  let m = &mut *u.m;
+  let mut used = 0.0;
+  u.c.clipped(at, 0.0, p, |c| {
+    let mut col = Col::new(rect(at.x, at.y, at.w, full));
+    draw(&mut Ui { c, t, m, fields, off, bounds, alive }, &mut col);
+    used = col.used();
+  });
+  if used > 0.0 {
+    u.used(k, used);
+  }
+  c.skip((full + S8) * p);
 }
 
 pub fn paragraph(u: &Ui, c: &mut Col, s: &str, most: u8, color: Color) {

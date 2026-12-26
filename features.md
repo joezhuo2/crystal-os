@@ -615,10 +615,10 @@ A taskbar of Luma's own that replaces the Windows one (Windows 11, off by defaul
 
 - **Pill.** The calendar, with the weather to its right. It shows the most urgent thing: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, the next event, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
 - **Apps.** Pinned and open apps. Drag to reorder, hover for live previews, middle click for a new window (or to close, by choice), `Win+1` to `Win+9`.
-- **Tray.** The icons of the notification area, with a panel for hidden ones.
 - **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep and shown as such.
 - **AI plan.** Your limits from Nova: 5 hours inside, 7 days outside. Click for the next login, right-click for all. A JSON file can add limits of your own.
-- **Status.** Wi-Fi, volume, battery and the clock. Click for quick settings: Wi-Fi, Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
+- **Tray.** The icons of the notification area, with a panel for hidden ones.
+- **Status.** Wi-Fi, volume, battery and the clock. Click for quick settings: Wi-Fi (its arrow opens the list of networks), Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
 
 **Hiding.** The bar moves away for fullscreen apps. With **Hide while apps are open** it also hides while any window is open on that screen; point at the edge to show it. An empty desktop always shows it.
 

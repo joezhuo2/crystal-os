@@ -181,8 +181,7 @@ impl<'a, 'c> Ui<'a, 'c> {
   pub fn hit(&mut self, k: &str, at: Rect, act: Act, role: Role, name: &str) -> &mut Hit {
     let key = self.key(k);
     let world = at.shift(self.off.0, self.off.1);
-    let (x, y) = (world.x.max(self.bounds.x), world.y.max(self.bounds.y));
-    let seen = rect(x, y, (world.r().min(self.bounds.r()) - x).max(0.0), (world.b().min(self.bounds.b()) - y).max(0.0));
+    let seen = world.within(self.bounds);
     let on = self.alive && seen.w > 0.0 && seen.h > 0.0;
     self.m.hits.push(Hit { key, at: seen, act, menu: None, middle: None, role, name: name.into(), tip: false, on, slide: None, drag: None });
     self.m.hits.last_mut().unwrap()
@@ -432,8 +431,7 @@ impl<'a, 'c> Ui<'a, 'c> {
     let to = s.to;
     let at = self.m.anims.go(&format!("{key}~s"), to, QUICK).clamp(0.0, most);
     let (t, off, alive, fields) = (self.t, self.off, self.alive, self.fields);
-    let (x, y) = (world.x.max(self.bounds.x), world.y.max(self.bounds.y));
-    let bounds = rect(x, y, (world.r().min(self.bounds.r()) - x).max(0.0), (world.b().min(self.bounds.b()) - y).max(0.0));
+    let bounds = world.within(self.bounds);
     let m = &mut *self.m;
     let mut used = 0.0;
     self.c.clipped(r, 0.0, 1.0, |c| {

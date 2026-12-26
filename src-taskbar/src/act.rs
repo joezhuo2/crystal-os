@@ -107,6 +107,7 @@ pub enum Act {
   WifiJoin(String),
   WifiLeave,
   WifiForget,
+  Networks,
   Page(&'static str),
   Dismiss(u32),
   DismissAll,

@@ -370,7 +370,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, taskbar, converter, ai
 Bottom or top of every screen. It draws itself; no web page is involved.
 
 ```
- [weather | pill (calendar, music, chats ...)]  [apps]  [tray]  [rings | AI plan]  [Wi-Fi volume battery | clock]
+ [weather | pill (calendar, music, chats ...)]  [apps]  [rings | AI plan]  [tray]  [Wi-Fi volume battery | clock]
                       | click
                       v
  +------------------------------------------------------------+

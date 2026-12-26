@@ -261,7 +261,7 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
   let sum = |e: &[Entry], at: Place| e.iter().filter(|x| x.place == at).map(|x| x.w).sum::<f32>();
   let rings_wide = |e: &[Entry]| if e.iter().any(|x| x.place == Place::Rings) { S8 + sum(e, Place::Rings) } else { 0.0 };
   let whole = |cell: f32, n: usize, pill: f32, e: &[Entry], shown: usize| {
-    let pieces = [pill + sum(e, Place::Pill), S8 + (n + 1) as f32 * cell, tray_wide(shown), rings_wide(e), S8 + sum(e, Place::End) + quick];
+    let pieces = [pill + sum(e, Place::Pill), S8 + (n + 1) as f32 * cell, rings_wide(e), tray_wide(shown), S8 + sum(e, Place::End) + quick];
     pieces.iter().filter(|w| **w > 0.0).map(|w| w + GAP).sum::<f32>() - GAP
   };
   if whole(cell, slots.len(), pill, &entries, seen.len()) > room {
@@ -292,7 +292,7 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
     x += width + if width > 0.0 { GAP } else { 0.0 };
     r
   };
-  let (pill, apps, tray_at, rings, items) = (piece(pill), piece(apps_w), piece(tray_wide(seen.len())), piece(rings_w), piece(items_w));
+  let (pill, apps, rings, tray_at, items) = (piece(pill), piece(apps_w), piece(rings_w), piece(tray_wide(seen.len())), piece(items_w));
   let overflow = icons > seen.len();
   a.tray_shown.borrow_mut().clone_from(&seen);
   Plan { apps, pill, tray_at, rings, items, slots, cell, show, entries, tray: seen, overflow, quick }
@@ -314,8 +314,8 @@ pub fn settle(u: &mut Ui, p: &mut Plan) {
 pub fn draw(u: &mut Ui, a: &App, p: &Plan) {
   apps(u, a, p);
   the_pill(u, a, p);
-  tray(u, a, p);
   rings(u, a, p);
+  tray(u, a, p);
   items(u, a, p);
 }
 
