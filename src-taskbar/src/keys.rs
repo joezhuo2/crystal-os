@@ -1,1 +1,322 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, OnceLock};
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
 pub const OURS: usize = 0x4c55_4d41;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pressed {
+  Start,
+  Slot(usize, bool),
+  Clipboard,
+  Quick,
+  Tray,
+  Switch(i32),
+  SwitchKey(u16, Option<char>),
+  SwitchDone,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Taken {
+  pub start: bool,
+  pub slots: bool,
+  pub clipboard: bool,
+  pub quick: bool,
+  pub switcher: bool,
+}
+
+impl Taken {
+  fn bits(self) -> u32 {
+    [self.start, self.slots, self.clipboard, self.quick, self.switcher].iter().enumerate().map(|(i, b)| (*b as u32) << i).sum()
+  }
+
+  fn from_bits(b: u32) -> Taken {
+    let on = |i: u32| b >> i & 1 == 1;
+    Taken { start: on(0), slots: on(1), clipboard: on(2), quick: on(3), switcher: on(4) }
+  }
+}
+
+#[derive(Default, Debug, PartialEq)]
+pub struct Verdict {
+  pub swallow: bool,
+  pub mask: bool,
+  pub event: Option<Pressed>,
+}
+
+#[derive(Default)]
+pub struct Machine {
+  win: u16,
+  win_used: bool,
+  alt: bool,
+  shift: bool,
+  ctrl: bool,
+  switching: bool,
+  held: Vec<u16>,
+}
+
+const LWIN: u16 = VK_LWIN.0;
+const RWIN: u16 = VK_RWIN.0;
+
+impl Machine {
+  pub fn key(&mut self, vk: u16, down: bool, taken: Taken, letter: impl Fn() -> Option<char>) -> Verdict {
+    let pass = Verdict::default();
+    let eat = |event| Verdict { swallow: true, mask: false, event };
+    match vk {
+      LWIN | RWIN if down => {
+        if self.win == 0 {
+          self.win = vk;
+          self.win_used = self.alt || self.ctrl || self.shift;
+        }
+        return pass;
+      }
+      LWIN | RWIN => {
+        let alone = self.win == vk && !self.win_used;
+        if self.win == vk {
+          self.win = 0;
+        }
+        return if alone && taken.start { Verdict { swallow: false, mask: true, event: Some(Pressed::Start) } } else { pass };
+      }
+      _ => {}
+    }
+    let is_alt = vk == VK_LMENU.0 || vk == VK_RMENU.0 || vk == VK_MENU.0;
+    if is_alt {
+      self.alt = down;
+      if !down && self.switching {
+        self.switching = false;
+        self.held.clear();
+        return Verdict { swallow: false, mask: true, event: Some(Pressed::SwitchDone) };
+      }
+      if down && self.win != 0 {
+        self.win_used = true;
+      }
+      return pass;
+    }
+    if vk == VK_LSHIFT.0 || vk == VK_RSHIFT.0 || vk == VK_SHIFT.0 {
+      self.shift = down;
+      if down && self.win != 0 {
+        self.win_used = true;
+      }
+      return pass;
+    }
+    if vk == VK_LCONTROL.0 || vk == VK_RCONTROL.0 || vk == VK_CONTROL.0 {
+      self.ctrl = down;
+      if down && self.win != 0 {
+        self.win_used = true;
+      }
+      return pass;
+    }
+    if !down {
+      if let Some(i) = self.held.iter().position(|h| *h == vk) {
+        self.held.remove(i);
+        return eat(None);
+      }
+      return pass;
+    }
+    let hold = |m: &mut Machine| {
+      if !m.held.contains(&vk) {
+        m.held.push(vk);
+      }
+    };
+    if self.alt && self.win == 0 && !self.ctrl && taken.switcher && vk == VK_TAB.0 {
+      self.switching = true;
+      hold(self);
+      return eat(Some(Pressed::Switch(if self.shift { -1 } else { 1 })));
+    }
+    if self.switching {
+      hold(self);
+      return eat(Some(Pressed::SwitchKey(vk, letter())));
+    }
+    if self.win != 0 {
+      self.win_used = true;
+      if self.alt || self.ctrl {
+        return pass;
+      }
+      let digit = (0x31..=0x39).contains(&vk).then(|| (vk - 0x31) as usize);
+      let event = match vk {
+        _ if digit.is_some() && taken.slots => Pressed::Slot(digit.unwrap_or(0), self.shift),
+        0x56 if taken.clipboard && !self.shift => Pressed::Clipboard,
+        0x41 if taken.quick && !self.shift => Pressed::Quick,
+        0x42 if taken.quick && !self.shift => Pressed::Tray,
+        _ => return pass,
+      };
+      let again = self.held.contains(&vk);
+      hold(self);
+      return Verdict { swallow: true, mask: true, event: (!again).then_some(event) };
+    }
+    pass
+  }
+
+  pub fn settle(&mut self, really_down: impl Fn(u16) -> bool) -> bool {
+    if self.win != 0 && !really_down(self.win) {
+      self.win = 0;
+    }
+    if self.alt && !really_down(VK_MENU.0) {
+      self.alt = false;
+      if self.switching {
+        self.switching = false;
+        self.held.clear();
+        return true;
+      }
+    }
+    self.shift &= really_down(VK_SHIFT.0);
+    self.ctrl &= really_down(VK_CONTROL.0);
+    false
+  }
+}
+
+struct Hook {
+  machine: Machine,
+  send: Box<dyn Fn(Pressed) + Send>,
+}
+
+static HOOK: Mutex<Option<Hook>> = Mutex::new(None);
+static TAKEN: AtomicU32 = AtomicU32::new(0);
+static THREAD: OnceLock<u32> = OnceLock::new();
+
+pub fn take(taken: Taken) {
+  let before = TAKEN.swap(taken.bits(), Ordering::SeqCst);
+  if let Some(t) = THREAD.get().filter(|_| (before == 0) != (taken.bits() == 0)) {
+    let _ = unsafe { PostThreadMessageW(*t, WM_APP, WPARAM(0), LPARAM(0)) };
+  }
+}
+
+fn send_mask() {
+  let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), dwFlags: flags, dwExtraInfo: OURS, ..Default::default() } } };
+  unsafe { SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+}
+
+fn typed(vk: u16, scan: u32) -> Option<char> {
+  let c = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_CHAR) } & 0x7fff_ffff;
+  let _ = scan;
+  char::from_u32(c).filter(|c| !c.is_control()).and_then(|c| c.to_lowercase().next())
+}
+
+unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+  if code == HC_ACTION as i32 {
+    let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
+    if k.dwExtraInfo != OURS {
+      let down = wp.0 as u32 == WM_KEYDOWN || wp.0 as u32 == WM_SYSKEYDOWN;
+      let vk = k.vkCode as u16;
+      if let Ok(mut h) = HOOK.try_lock() {
+        if let Some(h) = h.as_mut() {
+          let missed = h.machine.settle(|vk| vk == k.vkCode as u16 || unsafe { GetAsyncKeyState(vk as i32) } < 0);
+          if missed {
+            (h.send)(Pressed::SwitchDone);
+          }
+          let v = h.machine.key(vk, down, Taken::from_bits(TAKEN.load(Ordering::Relaxed)), || typed(vk, k.scanCode));
+          if v.mask {
+            send_mask();
+          }
+          if let Some(e) = v.event {
+            (h.send)(e);
+          }
+          if v.swallow {
+            return LRESULT(1);
+          }
+        }
+      }
+    }
+  }
+  CallNextHookEx(None, code, wp, lp)
+}
+
+pub fn start(send: impl Fn(Pressed) + Send + 'static) {
+  *HOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Hook { machine: Machine::default(), send: Box::new(send) });
+  let (tx, rx): (Sender<()>, _) = std::sync::mpsc::channel();
+  std::thread::spawn(move || unsafe {
+    let _ = THREAD.set(windows::Win32::System::Threading::GetCurrentThreadId());
+    let mut m = MSG::default();
+    let _ = PeekMessageW(&mut m, None, WM_USER, WM_USER, PM_NOREMOVE);
+    let _ = tx.send(());
+    let mut on: Option<HHOOK> = None;
+    loop {
+      let want = TAKEN.load(Ordering::SeqCst) != 0;
+      match (want, on) {
+        (true, None) => on = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0).ok(),
+        (false, Some(h)) => {
+          let _ = UnhookWindowsHookEx(h);
+          on = None;
+        }
+        _ => {}
+      }
+      if !GetMessageW(&mut m, None, 0, 0).as_bool() {
+        break;
+      }
+    }
+  });
+  let _ = rx.recv();
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  const ALL: Taken = Taken { start: true, slots: true, clipboard: true, quick: true, switcher: true };
+  const ALT: u16 = VK_LMENU.0;
+  const TAB: u16 = VK_TAB.0;
+
+  fn run(m: &mut Machine, taken: Taken, keys: &[(u16, bool)]) -> Vec<Verdict> {
+    keys.iter().map(|(k, d)| m.key(*k, *d, taken, || Some('x'))).collect()
+  }
+
+  fn events(v: &[Verdict]) -> Vec<Pressed> {
+    v.iter().filter_map(|v| v.event.clone()).collect()
+  }
+
+  #[test]
+  fn a_tap_opens_start_and_a_combination_does_not() {
+    let mut m = Machine::default();
+    let v = run(&mut m, ALL, &[(LWIN, true), (LWIN, true), (LWIN, false)]);
+    assert_eq!(events(&v), [Pressed::Start]);
+    assert!(v[2].mask && !v[2].swallow);
+    let v = run(&mut m, ALL, &[(LWIN, true), (0x45, true), (0x45, false), (LWIN, false)]);
+    assert!(events(&v).is_empty() && v.iter().all(|v| !v.swallow));
+  }
+
+  #[test]
+  fn what_is_not_taken_passes() {
+    let mut m = Machine::default();
+    let v = run(&mut m, Taken::default(), &[(LWIN, true), (0x56, true), (0x56, false), (LWIN, false), (ALT, true), (TAB, true), (TAB, false), (ALT, false)]);
+    assert!(v.iter().all(|v| *v == Verdict::default()));
+  }
+
+  #[test]
+  fn a_swallowed_press_swallows_its_release_and_repeats_once() {
+    let mut m = Machine::default();
+    let v = run(&mut m, ALL, &[(LWIN, true), (0x56, true), (0x56, true), (LWIN, false), (0x56, false), (0x56, true)]);
+    assert_eq!(events(&v), [Pressed::Clipboard]);
+    assert_eq!(v.iter().map(|v| v.swallow).collect::<Vec<_>>(), [false, true, true, false, true, false]);
+  }
+
+  #[test]
+  fn slots_know_shift() {
+    let mut m = Machine::default();
+    let v = run(&mut m, ALL, &[(LWIN, true), (0x33, true), (0x33, false), (VK_LSHIFT.0, true), (0x31, true)]);
+    assert_eq!(events(&v), [Pressed::Slot(2, false), Pressed::Slot(0, true)]);
+  }
+
+  #[test]
+  fn alt_tab_holds_until_alt_is_released() {
+    let mut m = Machine::default();
+    let v = run(&mut m, ALL, &[(ALT, true), (TAB, true), (TAB, false), (0x42, true), (0x42, false), (VK_LSHIFT.0, true), (TAB, true), (VK_LSHIFT.0, false), (ALT, false), (0x42, true)]);
+    assert_eq!(events(&v), [Pressed::Switch(1), Pressed::SwitchKey(0x42, Some('x')), Pressed::Switch(-1), Pressed::SwitchDone]);
+    assert!(!v.last().unwrap().swallow && !v[8].swallow);
+  }
+
+  #[test]
+  fn a_release_missed_on_the_lock_screen_ends_the_switcher() {
+    let mut m = Machine::default();
+    run(&mut m, ALL, &[(ALT, true), (TAB, true)]);
+    assert!(m.settle(|_| false));
+    assert!(events(&run(&mut m, ALL, &[(TAB, true)])).is_empty());
+  }
+
+  #[test]
+  fn bits_round_trip() {
+    let t = Taken { start: true, clipboard: true, ..Default::default() };
+    assert_eq!(Taken::from_bits(t.bits()), t);
+  }
+}

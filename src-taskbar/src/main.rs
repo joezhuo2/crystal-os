@@ -2,6 +2,7 @@
 mod anim;
 mod canvas;
 mod config;
+mod edit;
 mod geom;
 mod guard;
 mod keys;
