@@ -103,7 +103,7 @@ fn chat(u: &mut Ui, a: &App, c: &mut Col, n: &Chat) {
   let (icon, ink, word) = state_look(u, &n.status);
   let title = if n.title.is_empty() { "Untitled chat" } else { &n.title };
   let model = if n.model.is_empty() { &n.provider } else { &n.model };
-  let more = [word, &n.project, model, &when::ago(n.changed_at / 1000, a.now)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+  let more = [word, &n.project, model, &when::ago(n.changed_at, a.now)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
   row(u, a, &format!("c{}", n.id), at, Front::Icon(icon, ink), title, &more, Act::NovaOpen(n.id.clone()));
   let Some(p) = &n.pending else { return };
   let r = &p.request;

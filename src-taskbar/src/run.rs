@@ -10,7 +10,7 @@ use crate::sys::{self, audio, clip, drops, find, light, load, media, net, notes,
 use crate::theme::{hex, Theme};
 use crate::ui::*;
 use crate::views::{self, BAR};
-use crate::{geom::rect, guard, uia};
+use crate::{dock, geom::rect, guard, uia};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -214,6 +214,7 @@ pub struct Host {
   drop_over: Option<(Act, Instant)>,
   tray_on: bool,
   took: bool,
+  dock: std::sync::mpsc::Sender<dock::Ask>,
   guard: Option<std::process::Child>,
   quit: bool,
   rested: bool,
@@ -329,7 +330,7 @@ impl Host {
     a.want_level();
     let mut h = Host {
       a, rx, gpu: Gpu::new()?, panes: vec![], theme, reduced, trial, hold: false, before: 0, pressed: None, sliding: None, drawing: false, hover: None, leaving: None, blink: Instant::now(),
-      look_at: None, screens_at: None, repaper: false, shown_hook: HWINEVENTHOOK::default(), tick_at: Instant::now(), drop_over: None, tray_on: false, took: false, guard: None, quit: false, rested: false, gen: 0, frames: 0,
+      look_at: None, screens_at: None, repaper: false, shown_hook: HWINEVENTHOOK::default(), tick_at: Instant::now(), drop_over: None, tray_on: false, took: false, dock: dock::start(), guard: None, quit: false, rested: false, gen: 0, frames: 0,
     };
     h.take_over();
     h.a.look_at_windows();
@@ -372,10 +373,8 @@ impl Host {
       self.a.tray.clear();
     }
     if self.took {
+      dock::free(&self.dock);
       guard::restore();
-      for p in &self.panes {
-        reserve(p.screen.area);
-      }
       self.took = false;
     }
   }
@@ -394,6 +393,7 @@ impl Host {
     let screens = win::screens();
     self.a.screens = screens.clone();
     self.a.open = None;
+    let mut strips = vec![];
     for s in screens.into_iter().filter(|s| self.a.cfg.all_screens || s.main) {
       let area = s.area;
       let bar = (BAR * s.scale).round() as i32;
@@ -401,15 +401,11 @@ impl Host {
       let input = window(INPUT, WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, area);
       let mut edge = if top { area.top } else { area.bottom };
       let keep = self.a.cfg.hide == Hide::Never;
-      if self.took {
-        let work = match (keep, top) {
-          (false, _) => area,
-          (_, true) => RECT { top: area.top + bar, ..area },
-          (_, false) => RECT { bottom: area.bottom - bar, ..area },
-        };
-        sys::worker("work-area", move || reserve(work));
-      } else {
+      if !self.took {
         edge = if top { s.work.top } else { s.work.bottom };
+      } else if keep {
+        let at = if top { RECT { bottom: area.top + bar, ..area } } else { RECT { top: area.bottom - bar, ..area } };
+        strips.push(dock::Strip { window: input.0 as isize, at, top });
       }
       let tall = ((TALL * s.scale) as i32).min(if top { area.bottom - edge } else { edge - area.top });
       let place = if top { RECT { top: edge, bottom: edge + tall, ..area } } else { RECT { top: edge - tall, bottom: edge, ..area } };
@@ -430,6 +426,7 @@ impl Host {
       p.look_covered(&self.a);
       self.panes.push(p);
     }
+    let _ = self.dock.send(dock::Ask::Hold(strips));
     self.scenes();
     self.fullscreen(true);
   }
@@ -1119,6 +1116,7 @@ impl Host {
           guard::hide_again();
           tray::raise();
           self.watch_explorer();
+          self.a.screens.clear();
         }
         self.repaper = true;
         self.screens_at = Some(Instant::now() + Duration::from_millis(800));
@@ -1150,15 +1148,6 @@ impl Host {
     let same = now.len() == self.a.screens.len() && now.iter().zip(&self.a.screens).all(|(x, y)| x.id == y.id && x.area == y.area && x.scale == y.scale && (self.took || x.work == y.work || self.a.cfg.hide == Hide::Never));
     if !same {
       return self.arrange();
-    }
-    if self.took && self.a.cfg.hide == Hide::Never {
-      for (s, p) in now.iter().zip(&self.panes) {
-        let bar = (BAR * s.scale).round() as i32;
-        let want = if self.a.cfg.edge == Edge::Top { RECT { top: s.area.top + bar, ..s.area } } else { RECT { bottom: s.area.bottom - bar, ..s.area } };
-        if s.work != want && p.screen.id == s.id {
-          sys::worker("work-area", move || reserve(want));
-        }
-      }
     }
     if std::mem::take(&mut self.repaper) {
       self.scenes();
@@ -1392,7 +1381,9 @@ impl Host {
     let mut m = MSG::default();
     let mut stats = (Instant::now(), 0u64);
     let speak = std::env::var_os("LUMA_BAR_FRAMES").is_some();
+    let mut worst = Duration::ZERO;
     while !self.quit {
+      let began = Instant::now();
       unsafe {
         while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
           if m.message == WM_QUIT {
@@ -1422,10 +1413,13 @@ impl Host {
       }
       let wait = self.timers();
       if speak && stats.0.elapsed().as_secs() >= 5 {
-        eprintln!("{} frames in 5 s", self.frames - stats.1);
+        eprintln!("{} frames in 5 s, longest step {:?}", self.frames - stats.1, worst);
+        worst = Duration::ZERO;
         stats = (Instant::now(), self.frames);
       }
-      if self.frame() {
+      let drew = self.frame();
+      worst = worst.max(began.elapsed());
+      if drew {
         self.rested = false;
         continue;
       }
@@ -1475,10 +1469,5 @@ fn down(k: VIRTUAL_KEY) -> bool {
 
 fn shift() -> bool {
   down(VK_SHIFT)
-}
-
-fn reserve(work: RECT) {
-  let mut r = work;
-  let _ = unsafe { SystemParametersInfoW(SPI_SETWORKAREA, 0, Some(&mut r as *mut _ as _), SPIF_SENDCHANGE) };
 }
 

@@ -17,6 +17,7 @@ pub struct Card {
   pub temp: Option<f32>,
   pub vram_used: Option<u64>,
   pub vram_total: Option<u64>,
+  pub asleep: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -396,7 +397,7 @@ pub fn end_processes(name: String) -> Result<u32, String> {
 
 #[cfg(windows)]
 mod win {
-  use std::collections::HashMap;
+  use std::collections::{HashMap, HashSet};
 
   use windows_sys::Win32::System::Performance::{
     PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_MORE_DATA,
@@ -548,14 +549,17 @@ mod win {
         .into_iter()
         .filter_map(|(_, dk)| decikelvin_to_c(dk))
         .reduce(f32::max);
+      let sleeping = sleeping_cards();
       let gpus = self
         .adapters
         .iter()
-        .map(|a| Card {
+        .map(|a| (a, usage.get(&a.key).copied().unwrap_or(0.0), sleeping.contains(&a.name)))
+        .map(|(a, usage, asleep)| Card {
           name: a.name.clone(),
           kind: kind_for(a.dedicated).to_string(),
-          usage: usage.get(&a.key).copied().unwrap_or(0.0),
-          temp: adapter_temp(a.luid),
+          usage,
+          asleep,
+          temp: may_ask(a.dedicated, usage, asleep).then(|| adapter_temp(a.luid)).flatten(),
           vram_used: vram.get(&a.key).copied(),
           vram_total: (a.dedicated > 0).then_some(a.dedicated),
         })
@@ -704,6 +708,52 @@ mod win {
     out
   }
 
+  pub fn may_ask(dedicated: u64, usage: f32, asleep: bool) -> bool {
+    !asleep && (kind_for(dedicated) == "integrated" || usage >= 1.0)
+  }
+
+  pub fn sleeping_cards() -> HashSet<String> {
+    use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
+      CM_Get_DevNode_PropertyW, CM_Get_Device_ID_ListW, CM_Get_Device_ID_List_SizeW, CM_Locate_DevNodeW, CM_GETIDLIST_FILTER_CLASS, CM_GETIDLIST_FILTER_PRESENT, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
+    };
+    use windows_sys::Win32::Devices::Properties::{DEVPROPKEY, DEVPKEY_Device_DeviceDesc, DEVPKEY_Device_FriendlyName, DEVPKEY_Device_PowerData};
+    const DISPLAY: &str = "{4d36e968-e325-11ce-bfc1-08002be10318}\0";
+    const AWAKE: u32 = 1;
+    let class: Vec<u16> = DISPLAY.encode_utf16().collect();
+    let flags = CM_GETIDLIST_FILTER_CLASS | CM_GETIDLIST_FILTER_PRESENT;
+    let ask = |node: u32, key: &DEVPROPKEY| unsafe {
+      let (mut kind, mut data, mut size) = (0u32, [0u8; 512], 512u32);
+      (CM_Get_DevNode_PropertyW(node, key, &mut kind, data.as_mut_ptr(), &mut size, 0) == CR_SUCCESS).then(|| data[..size as usize].to_vec())
+    };
+    let words = |b: Vec<u8>| String::from_utf16_lossy(&b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect::<Vec<_>>());
+    let mut ids = vec![];
+    unsafe {
+      let mut len = 0u32;
+      if CM_Get_Device_ID_List_SizeW(&mut len, class.as_ptr(), flags) != CR_SUCCESS {
+        return HashSet::new();
+      }
+      ids.resize(len as usize, 0u16);
+      if CM_Get_Device_ID_ListW(class.as_ptr(), ids.as_mut_ptr(), len, flags) != CR_SUCCESS {
+        return HashSet::new();
+      }
+    }
+    ids
+      .split(|c| *c == 0)
+      .filter(|id| !id.is_empty())
+      .filter_map(|id| {
+        let id: Vec<u16> = id.iter().copied().chain([0]).collect();
+        let mut node = 0u32;
+        if unsafe { CM_Locate_DevNodeW(&mut node, id.as_ptr(), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
+          return None;
+        }
+        let power = ask(node, &DEVPKEY_Device_PowerData)?;
+        let state = u32::from_le_bytes(power.get(4..8)?.try_into().ok()?);
+        let name = ask(node, &DEVPKEY_Device_FriendlyName).or_else(|| ask(node, &DEVPKEY_Device_DeviceDesc)).map(words)?;
+        (state > AWAKE).then_some(name)
+      })
+      .collect()
+  }
+
   fn adapter_temp(luid: (i32, u32)) -> Option<f32> {
     use windows_sys::Wdk::Graphics::Direct3D::{
       D3DKMT_ADAPTER_PERFDATA, D3DKMT_CLOSEADAPTER, D3DKMT_OPENADAPTERFROMLUID,
@@ -741,6 +791,30 @@ mod win {
   #[cfg(test)]
   mod tests {
     use super::*;
+
+    #[test]
+    fn a_sleeping_or_idle_graphics_card_is_left_alone() {
+      assert!(!may_ask(8 << 30, 50.0, true));
+      assert!(!may_ask(8 << 30, 0.4, false));
+      assert!(may_ask(8 << 30, 3.0, false));
+      assert!(may_ask(0, 0.0, false));
+    }
+
+    #[test]
+    #[ignore]
+    fn time_a_reading() {
+      let start = std::time::Instant::now();
+      let g = Gpu::new().unwrap();
+      println!("open {:?} asleep {:?}", start.elapsed(), sleeping_cards());
+      for _ in 0..4 {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let t = std::time::Instant::now();
+        let a = sleeping_cards();
+        let one = t.elapsed();
+        let (cards, ..) = g.read();
+        println!("states {one:?} reading {:?} asleep {a:?} after {:?} {:?}", t.elapsed() - one, sleeping_cards(), cards.iter().map(|c| (c.usage, c.temp)).collect::<Vec<_>>());
+      }
+    }
 
     #[test]
     fn classifies_adapter_kind() {

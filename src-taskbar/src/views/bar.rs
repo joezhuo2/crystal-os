@@ -13,6 +13,7 @@ use crate::when;
 const CELL: f32 = 40.0;
 const RING: f32 = 30.0;
 const TRAY_MOST: usize = 10;
+const SMALL_STEP: f32 = 0.04;
 const PILL_LEAST: f32 = 160.0;
 const PILL_MOST: f32 = 420.0;
 
@@ -95,6 +96,9 @@ fn about_graphics(a: &App, g: &stats::Card, word: &str) -> String {
   let mut s = format!("{word}\t{:.0}%", g.usage);
   if !g.name.is_empty() {
     s += &format!("\n{}\t", g.name);
+  }
+  if g.asleep {
+    return s + "\nState\tAsleep";
   }
   heat(&mut s, g.temp);
   match (g.vram_used, g.vram_total) {
@@ -483,7 +487,12 @@ fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
   }
   let wide = if e.rings.len() > 1 { 2.5 } else { 3.5 };
   for (i, x) in e.rings.iter().enumerate() {
-    let v = u.spring(&format!("{}~part{i}", e.key), x.part.unwrap_or(0.0).clamp(0.0, 1.0), SOFT);
+    let (name, to) = (format!("{}~part{i}", e.key), x.part.unwrap_or(0.0).clamp(0.0, 1.0));
+    let key = u.key(&name);
+    if u.m.anims.value(&key).is_some_and(|v| (v - to).abs() < SMALL_STEP) {
+      u.m.anims.jump(&key, to);
+    }
+    let v = u.spring(&name, to, SOFT);
     let own = if u.t.high_contrast { u.t.accent } else if u.t.dark { hex(x.ink) } else { hex(x.ink).toward(BLACK, 0.42) };
     let ink = match x.part {
       Some(p) if x.levels && p > 0.9 => u.t.bad,

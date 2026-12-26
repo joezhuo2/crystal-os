@@ -7,7 +7,7 @@ use windows::core::BOOL;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, ShowWindow, ShowWindowAsync, SW_HIDE, SW_SHOWNOACTIVATE};
 
 pub const LEFT_ON_PURPOSE: u32 = 0;
 const CRASHED_TOO_SOON: Duration = Duration::from_secs(60);
@@ -30,15 +30,19 @@ fn from_explorer(w: HWND) -> bool {
   exe_of(process_of(w)).to_lowercase().ends_with("\\explorer.exe")
 }
 
+fn class(w: HWND) -> String {
+  let mut name = [0u16; 64];
+  let n = unsafe { GetClassNameW(w, &mut name) }.max(0) as usize;
+  String::from_utf16_lossy(&name[..n])
+}
+
 pub fn is_windows_bar(w: HWND) -> bool {
-  bars().contains(&w)
+  matches!(class(w).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") && from_explorer(w)
 }
 
 pub fn bars() -> Vec<HWND> {
   unsafe extern "system" fn each(w: HWND, out: LPARAM) -> BOOL {
-    let mut name = [0u16; 64];
-    let n = GetClassNameW(w, &mut name).max(0) as usize;
-    let name = String::from_utf16_lossy(&name[..n]);
+    let name = class(w);
     if (name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd") && from_explorer(w) {
       let all = &mut *(out.0 as *mut Vec<HWND>);
       all.insert(if name == "Shell_TrayWnd" { 0 } else { all.len() }, w);
@@ -77,7 +81,7 @@ pub fn hide_windows_bar() -> std::io::Result<()> {
 
 pub fn hide_again() {
   for w in bars() {
-    let _ = unsafe { ShowWindow(w, SW_HIDE) };
+    let _ = unsafe { ShowWindowAsync(w, SW_HIDE) };
   }
 }
 

@@ -6,6 +6,7 @@ mod app;
 mod canvas;
 mod config;
 mod data;
+mod dock;
 mod edit;
 mod geom;
 mod guard;

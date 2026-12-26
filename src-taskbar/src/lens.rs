@@ -12,6 +12,7 @@ const FROST_BLUR: [f32; 2] = [0.5, 0.75];
 const VEIL: f32 = 0.36;
 const GRAIN: f32 = 0.05;
 const BLUR_STEP: usize = 4;
+const ROUGH: f32 = 2.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -192,7 +193,8 @@ fn grain(x: usize, y: usize) -> f32 {
 }
 
 pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32, Vec<u8>) {
-  let (w, h) = (shape.w.ceil().max(1.0) as usize, shape.h.ceil().max(1.0) as usize);
+  let step = if look.fine { 1.0 } else { ROUGH };
+  let (w, h) = ((shape.w / step).ceil().max(1.0) as usize, (shape.h / step).ceil().max(1.0) as usize);
   let half = (shape.w / 2.0, shape.h / 2.0);
   let r = radius.min(half.0).min(half.1);
   let card = look.kind == Kind::Panel;
@@ -201,9 +203,9 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
   let (mx, my) = (shape.x + half.0, shape.y + half.1);
   let taps: &[(f32, f32)] = if look.fine { &[(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)] } else { &[(0.0, 0.0)] };
   let line = |iy: usize, out: &mut [u8]| {
-    let py = iy as f32 + 0.5 - half.1;
+    let py = (iy as f32 + 0.5) * step - half.1;
     for ix in 0..w {
-      let px = ix as f32 + 0.5 - half.0;
+      let px = (ix as f32 + 0.5) * step - half.0;
       let d = edge(px, py, half, r);
       let soft = scene.soft_at(mx + px, my + py);
       let (bare, rim) = if card && d < -fade {
@@ -239,7 +241,7 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
     }
   };
   let mut out = vec![255u8; w * h * 4];
-  let hands = if w * h > 40_000 { std::thread::available_parallelism().map_or(2, |n| n.get().clamp(1, 6)) } else { 1 };
+  let hands = if w * h > 12_000 { std::thread::available_parallelism().map_or(2, |n| n.get().clamp(1, 6)) } else { 1 };
   let share = h.div_ceil(hands);
   std::thread::scope(|s| {
     for (n, part) in out.chunks_mut(share * w * 4).enumerate() {
@@ -274,6 +276,28 @@ mod tests {
     assert!(bend(0.0, 50.0) > 0.5);
     assert!(bend(-25.0, 50.0) < 0.12);
     assert!(bend(-5.0, 50.0) > bend(-15.0, 50.0));
+  }
+
+  #[test]
+  #[ignore]
+  fn time_the_glass() {
+    let s = stripes(2880, 300);
+    for fine in [true, false] {
+      let t = std::time::Instant::now();
+      for _ in 0..10 {
+        for x in [300.0, 900.0, 1500.0, 2100.0] {
+          render(&s, rect(x, 200.0, 560.0, 77.0), 38.0, Look { fine, scale: 1.75, ..look(Kind::Bar, true) });
+        }
+      }
+      println!("four pieces, fine {fine}: {:?}", t.elapsed() / 10);
+    }
+  }
+
+  #[test]
+  fn moving_glass_is_drawn_at_half_size() {
+    let s = stripes(400, 200);
+    let (w, h, px) = render(&s, rect(20.0, 100.0, 301.0, 60.0), 30.0, Look { fine: false, ..look(Kind::Bar, true) });
+    assert_eq!((w, h, px.len()), (151, 30, 151 * 30 * 4));
   }
 
   #[test]
