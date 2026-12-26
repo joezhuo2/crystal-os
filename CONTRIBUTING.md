@@ -93,11 +93,12 @@ SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts
 
 npm run dev:desktop   # Native window on the Vite dev server (needs Rust)
 npm run build:sidecar # Bundle server/ into src-tauri/binaries/crystal-api-<triple>.exe
-npm run build:desktop # Sidecar + web build + Windows installer
+npm run build:taskbar # Compile src-taskbar/ into src-tauri/binaries/luma-bar-<triple>.exe
+npm run build:desktop # Sidecar + taskbar + web build + Windows installer
 npm run build:release # Same, plus the updater signature and latest.json for a GitHub release
 ```
 
-**CI.** `.github/workflows/ci.yml` runs on every pull request and push to `main`, as three jobs side by side. `check` (Linux) runs `npm run lint`, `npm run typecheck` and `npm test`. `desktop` (Windows) runs `npm run build`, then `cargo check --locked` and `cargo test --locked --no-default-features` in `src-tauri`. `e2e` (Linux) runs `npm run test:e2e` in the runner's Edge, against a throwaway data folder (`test-results/e2e-data`). In CI a failed test is retried once, failures show up as annotations on the run, and the HTML report and traces are uploaded as the `playwright-report` artifact (kept 7 days). Releases are built by `release.yml` (see [Packaged build](#packaged-build)).
+**CI.** `.github/workflows/ci.yml` runs on every pull request and push to `main`, as three jobs side by side. `check` (Linux) runs `npm run lint`, `npm run typecheck` and `npm test`. `desktop` (Windows) runs `npm run build`, then `cargo check --locked` and `cargo test --locked --no-default-features` in `src-tauri`, and `cargo test --locked` in `src-taskbar`. `e2e` (Linux) runs `npm run test:e2e` in the runner's Edge, against a throwaway data folder (`test-results/e2e-data`). In CI a failed test is retried once, failures show up as annotations on the run, and the HTML report and traces are uploaded as the `playwright-report` artifact (kept 7 days). Releases are built by `release.yml` (see [Packaged build](#packaged-build)).
 
 **Before a release**, run `npm run badges` and `npm run test:e2e`. The smoke test adds and deletes a task, logs and deletes a transaction, and opens every page, failing on any uncaught error or a page that renders nothing. It starts its own Vite server on port 8090 (`E2E_PORT` to change) and uses the Edge that ships with Windows (`E2E_CHANNEL=chrome` or an empty value for Playwright's Chromium). It keeps its rows in `test-results/e2e-data`, apart from your own data. If a run dies between adding and deleting, the next run deletes the leftover `E2E smoke …` rows first.
 
@@ -118,6 +119,8 @@ npm run dev:desktop
 
 This starts Vite on port 8080 and opens a native window on it. HMR works, and the vault and calendar APIs come from the Vite middleware, the same as in the browser. It reads the repo's `.env.local`.
 
+The taskbar is a separate program. Run `cargo build --profile fast` in `src-taskbar` once, and a development build of Luma finds it there. `cargo test --profile fast save_every_look -- --ignored` with `LUMA_LOOKS` set to a folder draws every panel into pictures.
+
 ### Packaged build
 
 ```bash
@@ -126,7 +129,7 @@ npm run build:desktop
 
 This produces an NSIS installer (`Luma_<version>_x64-setup.exe`) in `src-tauri/target/release/bundle/nsis/`. NSIS is the only bundle target; MSI is no longer built. The packaged app has no Vite server. Instead, Tauri runs `crystal-api`, a Node sidecar that serves the same `/api/obsidian` and `/api/calendar` routes on `127.0.0.1:8787` and exits with the app. It is not started at launch: the first `/api/*` request asks Rust to start it (`sidecar_ensure` in `src-tauri/src/sidecar.rs`) and waits until it listens, and a request that cannot connect makes the next one start it again. The vault is read natively on desktop, so only the calendar needs it; the Home calendar card asks for the calendar's status only once the calendar has been connected, so a session that never uses the calendar never starts the sidecar.
 
-**Code signing.** Every binary Tauri bundles (the app, the sidecar and the installer) goes through `scripts/sign-windows.mjs` (`bundle.windows.signCommand` in `src-tauri/tauri.bundle.conf.json`). With no certificate configured it leaves them unsigned and the build still succeeds; Windows SmartScreen then shows "unknown publisher". To sign, set `CRYSTAL_SIGN_THUMBPRINT` to the SHA-1 thumbprint of a code-signing certificate in the Windows certificate store, or `CRYSTAL_SIGN_PFX` and `CRYSTAL_SIGN_PFX_PASSWORD` for a `.pfx` file. `signtool.exe` comes from the Windows SDK (or `SIGNTOOL`), timestamps from DigiCert (or `CRYSTAL_SIGN_TIMESTAMP_URL`). `CRYSTAL_SIGN_REQUIRED=1` makes an unconfigured build fail instead.
+**Code signing.** Every binary Tauri bundles (the app, the sidecar, the taskbar and the installer) goes through `scripts/sign-windows.mjs` (`bundle.windows.signCommand` in `src-tauri/tauri.bundle.conf.json`). With no certificate configured it leaves them unsigned and the build still succeeds; Windows SmartScreen then shows "unknown publisher". To sign, set `CRYSTAL_SIGN_THUMBPRINT` to the SHA-1 thumbprint of a code-signing certificate in the Windows certificate store, or `CRYSTAL_SIGN_PFX` and `CRYSTAL_SIGN_PFX_PASSWORD` for a `.pfx` file. `signtool.exe` comes from the Windows SDK (or `SIGNTOOL`), timestamps from DigiCert (or `CRYSTAL_SIGN_TIMESTAMP_URL`). `CRYSTAL_SIGN_REQUIRED=1` makes an unconfigured build fail instead.
 
 **Publishing a release.** The in-app updater reads `latest.json` from the newest GitHub release and installs only an installer signed with the updater key, whose public half is `plugins.updater.pubkey` in `tauri.conf.json`. The private key is not in the repo.
 
