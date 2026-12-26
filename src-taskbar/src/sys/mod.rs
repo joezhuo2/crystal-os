@@ -1,8 +1,12 @@
 pub mod apps;
 pub mod audio;
+pub mod clip;
 pub mod media;
+pub mod net;
+pub mod notes;
 pub mod pictures;
 pub mod wallpaper;
+pub mod watch;
 pub mod windows;
 
 use ::windows::core::PWSTR;
