@@ -399,6 +399,7 @@ pub fn end_processes(name: String) -> Result<u32, String> {
 #[cfg(windows)]
 mod win {
   use std::collections::{HashMap, HashSet};
+  use std::time::{Duration, Instant};
 
   use windows_sys::Win32::System::Performance::{
     PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_MORE_DATA,
@@ -521,6 +522,17 @@ mod win {
   pub struct Gpu {
     query: Query,
     adapters: Vec<Adapter>,
+    awake: std::cell::RefCell<HashMap<String, Instant>>,
+  }
+
+  const AWAKE_FOR: Duration = Duration::from_secs(10);
+
+  pub fn resting(awake: &mut HashMap<String, Instant>, name: &str, asleep: bool, now: Instant) -> bool {
+    if asleep {
+      awake.remove(name);
+      return true;
+    }
+    now.duration_since(*awake.entry(name.into()).or_insert(now)) < AWAKE_FOR
   }
 
   impl Gpu {
@@ -528,6 +540,7 @@ mod win {
       Some(Self {
         query: Query::new()?,
         adapters: adapters(),
+        awake: Default::default(),
       })
     }
 
@@ -554,7 +567,10 @@ mod win {
       let gpus = self
         .adapters
         .iter()
-        .map(|a| (a, usage.get(&a.key).copied().unwrap_or(0.0), sleeping.contains(&a.name)))
+        .map(|a| {
+          let own = kind_for(a.dedicated) != "integrated";
+          (a, usage.get(&a.key).copied().unwrap_or(0.0), own && resting(&mut self.awake.borrow_mut(), &a.name, sleeping.contains(&a.name), Instant::now()))
+        })
         .map(|(a, usage, asleep)| Card {
           name: a.name.clone(),
           kind: kind_for(a.dedicated).to_string(),
@@ -792,6 +808,14 @@ mod win {
   #[cfg(test)]
   mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_that_only_wakes_for_moments_stays_hidden() {
+      let (mut awake, t) = (HashMap::new(), Instant::now());
+      let mut at = |s: u64, asleep: bool| resting(&mut awake, "card", asleep, t + Duration::from_secs(s));
+      assert!(at(0, true) && at(5, false) && at(9, false) && at(10, true) && at(12, false) && at(20, false));
+      assert!(!at(22, false) && !at(60, false) && at(61, true) && at(62, false));
+    }
 
     #[test]
     fn a_sleeping_or_idle_graphics_card_is_left_alone() {
