@@ -3,18 +3,41 @@ use crate::anim::{BOUNCE, QUICK, SOFT};
 use crate::app::{volume_icon, Slot};
 use crate::canvas::Gpu;
 use crate::config::Edge;
+use crate::data::Limit;
 use crate::pill::{self, Lead, Show};
+use crate::sys::stats;
+use crate::theme::{hex, BLACK};
 use crate::sys::windows::Screen;
 use crate::when;
 
 const CELL: f32 = 40.0;
+const RING: f32 = 30.0;
 const PILL_LEAST: f32 = 160.0;
 const PILL_MOST: f32 = 420.0;
+
+const HOT: f32 = 105.0;
+const CPU: u32 = 0x64d2ff;
+const RAM: u32 = 0x7d7aff;
+const BUILT_IN: u32 = 0x66d4cf;
+const GRAPHICS: u32 = 0x30d158;
+const DISK: u32 = 0xbf5af2;
+const NETWORK: u32 = 0x409cff;
+const LIMIT: u32 = 0xff9f7a;
+
+pub struct Arc {
+  pub part: Option<f32>,
+  pub ink: u32,
+  pub levels: bool,
+}
+
+fn arc(part: Option<f32>, ink: u32) -> Arc {
+  Arc { part, ink, levels: true }
+}
 
 pub struct Entry {
   pub key: String,
   pub icon: Option<char>,
-  pub part: Option<f32>,
+  pub rings: Vec<Arc>,
   pub text: String,
   pub more: String,
   pub name: String,
@@ -39,53 +62,118 @@ fn percent(v: f32) -> String {
   format!("{:.0}%", v * 100.0)
 }
 
+fn busiest(a: &App, by: impl Fn(&stats::Process) -> f64, say: impl Fn(&stats::Process) -> String) -> String {
+  let mut list: Vec<&stats::Process> = a.processes.iter().filter(|p| by(p) > 0.0).collect();
+  list.sort_by(|x, y| by(y).total_cmp(&by(x)));
+  list.iter().take(3).map(|p| format!("\n{}\t{}", p.name, say(p))).collect()
+}
+
+fn heat(s: &mut String, t: Option<f32>) {
+  t.iter().for_each(|t| *s += &format!("\nTemperature\t{t:.0}°"));
+}
+
+fn about_cpu(a: &App) -> String {
+  let mut s = format!("CPU\t{}", percent(a.load.cpu));
+  if let Some(x) = &a.stats {
+    heat(&mut s, x.cpu_temp);
+    x.cpu_mhz.iter().for_each(|m| s += &format!("\nSpeed\t{:.1} GHz", *m as f32 / 1000.0));
+  }
+  s + &busiest(a, |p| p.cpu as f64, |p| format!("{:.1}%", p.cpu))
+}
+
+fn about_memory(a: &App) -> String {
+  let mut s = format!("RAM\t{}", percent(a.load.ram));
+  if let Some(x) = &a.stats {
+    s += &format!("\nIn use\t{} of {}", bytes(x.ram_used), bytes(x.ram_total));
+  }
+  s + &busiest(a, |p| p.memory as f64, |p| bytes(p.memory))
+}
+
+fn about_graphics(a: &App, g: &stats::Card, word: &str) -> String {
+  let mut s = format!("{word}\t{:.0}%", g.usage);
+  if !g.name.is_empty() {
+    s += &format!("\n{}\t", g.name);
+  }
+  heat(&mut s, g.temp);
+  match (g.vram_used, g.vram_total) {
+    (Some(u), Some(t)) => s += &format!("\nMemory\t{} of {}", bytes(u), bytes(t)),
+    (Some(u), None) => s += &format!("\nMemory\t{}", bytes(u)),
+    _ => {}
+  }
+  if a.stats.as_ref().is_some_and(|x| x.gpus.len() == 1) { s + &busiest(a, |p| p.gpu as f64, |p| format!("{:.0}%", p.gpu)) } else { s }
+}
+
+fn about_disks(a: &App, active: Option<f32>, list: &[stats::Disk]) -> String {
+  let mut s = format!("Disk\t{}", active.map(|v| format!("{v:.0}% active")).unwrap_or_default());
+  for x in list {
+    s += &format!("\n{}\t{} free of {}", x.mount.trim_end_matches('\\'), bytes(x.total.saturating_sub(x.used)), bytes(x.total));
+  }
+  s + &busiest(a, |p| p.disk as f64, |p| format!("{}/s", bytes(p.disk)))
+}
+
+fn about_limit(a: &App, l: &Limit) -> String {
+  let mut s = format!("{}\t{}", crate::app::capital(&l.provider), if a.cfg.private { "" } else { &l.login });
+  for w in &l.windows {
+    s += &format!("\n{}\t{}", w.label, small::used(a, w));
+  }
+  s
+}
+
 fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
   let mut out: Vec<Entry> = vec![];
-  let mut add = |key: &str, icon: Option<char>, part: Option<f32>, text: String, more: String, name: String, act: Act| {
-    let lead = if icon.is_some() || part.is_some() { 18.0 } else { 0.0 };
+  let mut add = |key: &str, icon: Option<char>, rings: Vec<Arc>, text: String, more: String, name: String, act: Act| {
+    let lead = if icon.is_some() { 18.0 } else { 0.0 };
     let gap = if lead > 0.0 && !text.is_empty() { 6.0 } else { 0.0 };
     let words = g.width(&text, STRONG).max(if more.is_empty() { 0.0 } else { g.width(&more, SMALL) }).ceil();
-    out.push(Entry { key: key.into(), icon, part, text, more, name, act, w: S8 * 2.0 + lead + gap + words });
+    let w = if !rings.is_empty() { RING } else { S8 * 2.0 + lead + gap + words };
+    out.push(Entry { key: key.into(), icon, rings, text, more, name, act, w });
   };
   let d = &a.today_data;
+  let system = pill::tab(crate::act::Tab::System);
   for i in &a.cfg.items {
     match i.as_str() {
       "weather" => match &d.weather {
         Some(w) => {
           let t = w.temp.map(|t| format!("{t:.0}°")).unwrap_or_default();
-          add("weather", Some(small::sky(&w.icon)), None, t.clone(), String::new(), format!("{} {t} in {}", w.condition, w.place), Act::Open(Panel::Weather));
+          add("weather", Some(small::sky(&w.icon)), vec![], t.clone(), String::new(), format!("{} {t} in {}", w.condition, w.place), Act::Open(Panel::Weather));
         }
-        None => add("weather", Some('\u{E753}'), None, String::new(), String::new(), "Weather".into(), Act::Open(Panel::Weather)),
+        None => add("weather", Some('\u{E753}'), vec![], String::new(), String::new(), "Weather".into(), Act::Open(Panel::Weather)),
       },
-      "system" => {
-        let act = pill::tab(crate::act::Tab::System);
-        add("cpu", None, Some(a.load.cpu), percent(a.load.cpu), String::new(), format!("Processor {}", percent(a.load.cpu)), act.clone());
-        add("ram", None, Some(a.load.ram), percent(a.load.ram), String::new(), format!("Memory {}", percent(a.load.ram)), act);
-      }
-      "disks" => {
-        let all = a.stats.as_ref().map(|s| s.disks.clone()).unwrap_or_default();
-        let list = if all.is_empty() { a.disks() } else { all };
-        if let Some((x, p)) = list.iter().map(|x| (x, x.used as f32 / x.total.max(1) as f32)).max_by(|x, y| x.1.total_cmp(&y.1)) {
-          add("disks", Some('\u{EDA2}'), None, percent(p), String::new(), format!("Disk {} is {} full", x.name, percent(p)), pill::tab(crate::act::Tab::System));
+      "cpu" => add("cpu", None, vec![arc(Some(a.load.cpu), CPU), arc(a.stats.as_ref().and_then(|s| s.cpu_temp).map(|t| t / HOT), CPU)], String::new(), String::new(), about_cpu(a), system.clone()),
+      "ram" => add("ram", None, vec![arc(Some(a.load.ram), RAM)], String::new(), String::new(), about_memory(a), system.clone()),
+      "igpu" | "gpu" => {
+        let (kind, word, ink) = if i == "gpu" { ("discrete", "GPU", GRAPHICS) } else { ("integrated", "Integrated GPU", BUILT_IN) };
+        if let Some(x) = a.stats.as_ref().and_then(|s| s.gpus.iter().find(|g| g.kind == kind)) {
+          add(i, None, vec![arc(Some(x.usage / 100.0), ink), arc(x.temp.map(|t| t / HOT), ink)], String::new(), String::new(), about_graphics(a, x, word), system.clone());
         }
       }
-      "network" => add("network", Some('\u{E896}'), None, format!("{}/s", bytes(a.load.down)), String::new(), format!("Down {}/s, up {}/s", bytes(a.load.down), bytes(a.load.up)), pill::tab(crate::act::Tab::System)),
+      "disk" => {
+        let (active, all) = a.stats.as_ref().map(|s| (s.disk_active, s.disks.as_slice())).unwrap_or((None, &[]));
+        add("disk", None, vec![arc(active.map(|v| v / 100.0), DISK)], String::new(), String::new(), about_disks(a, active, if all.is_empty() { &a.disks } else { all }), system.clone());
+      }
+      "network" => {
+        let part = |v: u64| Arc { levels: false, ..arc(Some(v as f32 / a.net_peak), NETWORK) };
+        let about = format!("Network\t{}\nDown\t{}/s\nUp\t{}/s", a.net.ssid, bytes(a.load.down), bytes(a.load.up));
+        add("network", None, vec![part(a.load.down), part(a.load.up)], String::new(), String::new(), about, system.clone());
+      }
       "limits" => {
         let all = a.limits();
-        let worst = all.iter().flat_map(|l| l.windows.iter().map(move |w| (l, w))).max_by(|x, y| x.1.used.total_cmp(&y.1.used));
-        if let Some((l, w)) = worst {
-          add("limits", None, Some(w.used as f32), percent(w.used as f32), String::new(), format!("{} {} limit {} used", crate::app::capital(&l.provider), w.label, percent(w.used as f32)), Act::Open(Panel::Limits));
-        } else {
-          add("limits", Some('\u{E9D9}'), None, String::new(), String::new(), "AI plan limits".into(), Act::Open(Panel::Limits));
+        for (n, l) in all.iter().filter(|l| !l.windows.is_empty()).take(4).enumerate() {
+          let mut rings = vec![arc(Some(l.windows[0].used as f32), LIMIT)];
+          rings.extend(l.windows[1..].iter().map(|w| w.used as f32).max_by(f32::total_cmp).map(|v| arc(Some(v), LIMIT)));
+          add(&if n == 0 { "limits".to_string() } else { format!("limits{n}") }, None, rings, String::new(), String::new(), about_limit(a, l), Act::Open(Panel::Limits));
+        }
+        if all.is_empty() {
+          add("limits", Some('\u{E9D9}'), vec![], String::new(), String::new(), "AI plan limits".into(), Act::Open(Panel::Limits));
         }
       }
       "github" => {
         let n = d.github.as_ref().map(|g| g.unread).unwrap_or(0);
-        add("github", Some('\u{E943}'), None, if n > 0 { n.to_string() } else { String::new() }, String::new(), if n > 0 { format!("{n} waiting on GitHub") } else { "GitHub".into() }, Act::Open(Panel::Github));
+        add("github", Some('\u{E943}'), vec![], if n > 0 { n.to_string() } else { String::new() }, String::new(), if n > 0 { format!("{n} waiting on GitHub") } else { "GitHub".into() }, Act::Open(Panel::Github));
       }
-      "time" => add("time", Some('\u{E916}'), None, span(a.clock.total(&a.today.key())), String::new(), "Screen time today".into(), Act::Open(Panel::Time)),
-      "wallpaper" => add("wallpaper", Some('\u{EB9F}'), None, String::new(), String::new(), "Wallpaper".into(), Act::Open(Panel::Wallpaper)),
-      "clock" => add("clock", None, None, when::time(a.now), a.today.short(), a.today.written("dddd d MMMM yyyy"), Act::Open(Panel::Calendar)),
+      "time" => add("time", Some('\u{E916}'), vec![], span(a.clock.total(&a.today.key())), String::new(), "Screen time today".into(), Act::Open(Panel::Time)),
+      "wallpaper" => add("wallpaper", Some('\u{EB9F}'), vec![], String::new(), String::new(), "Wallpaper".into(), Act::Open(Panel::Wallpaper)),
+      "clock" => add("clock", None, vec![], when::time(a.now), a.today.short(), a.today.written("dddd d MMMM yyyy"), Act::Open(Panel::Calendar)),
       _ => {}
     }
   }
@@ -356,11 +444,16 @@ fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
     u.icon(i, line.left(18.0), 15.0, u.t.accent);
     line = line.after(24.0);
   }
-  if let Some(v) = e.part {
-    let ink = if v >= 0.9 { u.t.bad } else if v >= 0.75 { u.t.warn } else { u.t.accent };
-    let v = u.spring(&format!("{}~part", e.key), v, SOFT);
-    u.c.ring((line.x + 9.0, r.mid().1), 7.0, 2.5, v, ink, u.t.press);
-    line = line.after(24.0);
+  let wide = if e.rings.len() > 1 { 2.5 } else { 3.5 };
+  for (i, x) in e.rings.iter().enumerate() {
+    let v = u.spring(&format!("{}~part{i}", e.key), x.part.unwrap_or(0.0).clamp(0.0, 1.0), SOFT);
+    let own = if u.t.high_contrast { u.t.accent } else if u.t.dark { hex(x.ink) } else { hex(x.ink).toward(BLACK, 0.42) };
+    let ink = match x.part {
+      Some(p) if x.levels && p > 0.9 => u.t.bad,
+      Some(p) if x.levels && p > 0.7 => u.t.warn,
+      _ => own,
+    };
+    u.c.ring(r.mid(), 11.0 - wide / 2.0 - i as f32 * (wide + 1.5), wide, v, ink, u.t.press.fade(if x.part.is_some() { 1.0 } else { 0.5 }));
   }
   if e.more.is_empty() {
     u.text(&e.text, line, STRONG, u.t.text);

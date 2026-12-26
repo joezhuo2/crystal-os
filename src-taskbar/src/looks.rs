@@ -33,6 +33,9 @@ pub fn demo(dir: &std::path::Path, long: bool) -> App {
   let name = |s: &str| if long { format!("{s} {}", "with a very long name that never seems to stop ".repeat(4)) } else { s.to_string() };
   a.cfg.items = crate::config::ITEMS.map(String::from).to_vec();
   a.luma_up = true;
+  if long {
+    a.set_text(Field::NoteText, &"A longer note that wraps over the edge of the area\nand has many lines\n".repeat(5));
+  }
   a.nova_up = true;
   for (i, n) in ["Explorer", "Visual Studio Code", "Nova", "Spotify", "Discord", "Chrome", "Steam"].iter().enumerate() {
     let id = format!("C:\\{n}.exe");
@@ -87,7 +90,7 @@ pub fn demo(dir: &std::path::Path, long: bool) -> App {
   a.notes = (0..4).map(|i| sys::notes::Note { id: i, app: "x".into(), app_name: "Discord".into(), title: name("Alex"), body: name("are you coming tonight?"), at: a.now - 60 * i as i64 }).collect();
   a.playing = Some(sys::media::Playing { app: "x".into(), title: name("Weightless"), artist: name("Marconi Union"), playing: true, at: 74.0, length: 480.0, taken: std::time::Instant::now(), can_seek: true, can_next: true, can_back: true });
   a.wave = [0.3, 0.7, 1.0, 0.6, 0.2];
-  a.stats = Some(sys::stats::Stats { cpu: 23.0, cpu_temp: Some(61.0), cpu_mhz: Some(3400), ram: 81.0, ram_used: 13 << 30, ram_total: 16 << 30, gpus: vec![sys::stats::Card { name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(), usage: 12.0, temp: Some(48.0), vram_used: Some(2 << 30), vram_total: Some(8 << 30), ..Default::default() }], disks: vec![sys::stats::Disk { name: "C:".into(), mount: "C:\\".into(), used: 380 << 30, total: 476 << 30 }], net_down: 1_250_000, net_up: 90_000, ..Default::default() });
+  a.stats = Some(sys::stats::Stats { cpu: 23.0, cpu_temp: Some(61.0), cpu_mhz: Some(3400), ram: 81.0, ram_used: 13 << 30, ram_total: 16 << 30, gpus: vec![sys::stats::Card { name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(), kind: "discrete".into(), usage: 12.0, temp: Some(48.0), vram_used: Some(2 << 30), vram_total: Some(8 << 30) }, sys::stats::Card { name: "AMD Radeon 780M".into(), kind: "integrated".into(), usage: 78.0, temp: Some(70.0), vram_used: Some(1 << 30), vram_total: None }], disk_active: Some(34.0), disks: vec![sys::stats::Disk { name: "C:".into(), mount: "C:\\".into(), used: 380 << 30, total: 476 << 30 }], net_down: 1_250_000, net_up: 90_000, ..Default::default() });
   a.processes = (0..20).map(|i| sys::stats::Process { name: name(&format!("app{i}")), count: i % 4 + 1, cpu: 20.0 / (i + 1) as f32, memory: (900 << 20) / (i + 1) as u64, ..Default::default() }).collect();
   for i in 0..9 {
     let what = if i == 2 { sys::clip::What::Files { files: vec![format!("C:\\{}.pdf", name("report"))] } } else { sys::clip::What::Text { text: if i == 1 { "#4f8cff".into() } else { name(&format!("copied text {i}")) } } };
@@ -146,6 +149,29 @@ fn panels() -> Vec<(String, Panel, Tab)> {
   all
 }
 
+const RINGS: [&str; 7] = ["cpu", "ram", "igpu", "gpu", "disk", "network", "limits"];
+
+fn hover(p: &mut Pane, ring: &str) {
+  p.memory.hot = Some(format!("bar/{ring}"));
+  p.tip = Some(crate::pane::Tip { text: "\n".into(), at: rect(700.0, p.size().1 - 40.0, 30.0, 40.0), since: std::time::Instant::now() });
+  p.tip_shown = true;
+}
+
+#[test]
+fn hovering_a_ring_tells_its_details() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  for (ring, has) in RINGS.iter().zip([&["CPU\t23%", "Temperature\t61°", "Speed\t3.4 GHz"][..], &["RAM\t81%", "In use\t13.0 GB of 16.0 GB"], &["Integrated GPU\t78%", "Temperature\t70°"], &["GPU\t12%", "Temperature\t48°", "Memory\t2.0 GB of 8.0 GB"], &["Disk\t34% active", "C:\t96.0 GB free of 476 GB"], &["Down\t1.2 MB/s"], &["Claude\tPersonal", "62% used"]]) {
+    let (p, _) = picture(&gpu, &a, t, (1920, 1080), 1.25, false, |p| hover(p, ring));
+    let text = &p.tip.as_ref().unwrap().text;
+    for x in has {
+      assert!(text.contains(x), "{ring}: {x:?} not in {text:?}");
+    }
+  }
+}
+
 #[test]
 #[ignore]
 fn save_every_look() {
@@ -167,6 +193,14 @@ fn save_every_look() {
         a.open = Some(Open { panel, screen: 1, from: "pill".into(), at: (panel == Panel::Menu).then_some((300.0, 500.0)) });
         let (_, i) = picture(&gpu, &a, t, size, scale, light, |_| {});
         pictures::save_png(&out.join(file), &i).unwrap();
+      }
+      for ring in RINGS {
+        let file = format!("{theme}-{kind}-ring-{ring}.png");
+        if file.contains(&only) {
+          let a = demo(dir.path(), kind == "small");
+          let (_, i) = picture(&gpu, &a, t, size, scale, light, |p| hover(p, ring));
+          pictures::save_png(&out.join(file), &i).unwrap();
+        }
       }
     }
   }

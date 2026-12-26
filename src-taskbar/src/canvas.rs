@@ -132,6 +132,25 @@ fn bitmap_props(options: D2D1_BITMAP_OPTIONS) -> D2D1_BITMAP_PROPERTIES1 {
   D2D1_BITMAP_PROPERTIES1 { pixelFormat: PIXELS, dpiX: 96.0, dpiY: 96.0, bitmapOptions: options, ..Default::default() }
 }
 
+pub const SNOW: char = '\u{2744}';
+pub const PAGE: f32 = 60_000.0;
+
+fn hit(l: &IDWriteTextLayout, text: &str, at: (f32, f32)) -> usize {
+  let (mut trailing, mut inside, mut m) = (Default::default(), Default::default(), DWRITE_HIT_TEST_METRICS::default());
+  if unsafe { l.HitTestPoint(at.0, at.1, &mut trailing, &mut inside, &mut m) }.is_err() {
+    return 0;
+  }
+  let unit = m.textPosition as usize + if trailing.as_bool() { m.length as usize } else { 0 };
+  let mut seen = 0;
+  for (i, c) in text.char_indices() {
+    if seen >= unit {
+      return i;
+    }
+    seen += c.len_utf16();
+  }
+  text.len()
+}
+
 impl Gpu {
   pub fn new() -> Result<Gpu> {
     unsafe {
@@ -321,21 +340,37 @@ impl Gpu {
     (one * rows.min(f.lines.max(1) as u32) as f32).ceil()
   }
 
-  pub fn hit_text(&self, text: &str, f: Font, x: f32) -> usize {
-    let Some(l) = self.shaped(text, Font { align: Align::Start, lines: 1, ..f }, 8000.0, 100.0) else { return 0 };
-    let (mut trailing, mut inside, mut m) = (Default::default(), Default::default(), DWRITE_HIT_TEST_METRICS::default());
-    if unsafe { l.HitTestPoint(x, 50.0, &mut trailing, &mut inside, &mut m) }.is_err() {
-      return 0;
-    }
-    let unit = m.textPosition as usize + if trailing.as_bool() { m.length as usize } else { 0 };
-    let mut seen = 0;
-    for (i, c) in text.char_indices() {
-      if seen >= unit {
-        return i;
+  fn page(&self, text: &str, f: Font, w: f32) -> Option<IDWriteTextLayout> {
+    self.shaped(text, Font { align: Align::Start, lines: u8::MAX, ..f }, w, PAGE)
+  }
+
+  pub fn spot(&self, text: &str, f: Font, w: f32, at: usize) -> Rect {
+    let unit = text[..at].encode_utf16().count() as u32;
+    let (mut x, mut y, mut m) = (0.0, 0.0, DWRITE_HIT_TEST_METRICS::default());
+    let found = self.page(text, f, w).is_some_and(|l| unsafe { l.HitTestTextPosition(unit, false, &mut x, &mut y, &mut m) }.is_ok());
+    if found { rect(x, y, 0.0, m.height) } else { rect(0.0, 0.0, 0.0, (f.size * 1.36).ceil()) }
+  }
+
+  pub fn marks(&self, text: &str, f: Font, w: f32, r: std::ops::Range<usize>) -> Vec<Rect> {
+    let (from, len) = (text[..r.start].encode_utf16().count() as u32, text[r].encode_utf16().count() as u32);
+    let Some(l) = self.page(text, f, w).filter(|_| len > 0) else { return vec![] };
+    let mut n = 0;
+    unsafe {
+      let _ = l.HitTestTextRange(from, len, 0.0, 0.0, None, &mut n);
+      let mut out = vec![DWRITE_HIT_TEST_METRICS::default(); n as usize];
+      if l.HitTestTextRange(from, len, 0.0, 0.0, Some(&mut out), &mut n).is_err() {
+        return vec![];
       }
-      seen += c.len_utf16();
+      out.iter().map(|m| rect(m.left, m.top, m.width.max(4.0), m.height)).collect()
     }
-    text.len()
+  }
+
+  pub fn hit_page(&self, text: &str, f: Font, w: f32, at: (f32, f32)) -> usize {
+    self.page(text, f, w).map_or(0, |l| hit(&l, text, at))
+  }
+
+  pub fn hit_text(&self, text: &str, f: Font, x: f32) -> usize {
+    self.shaped(text, Font { align: Align::Start, lines: 1, ..f }, 8000.0, 100.0).map_or(0, |l| hit(&l, text, (x, 50.0)))
   }
 
   fn upload(&self, image: &Rc<Image>) -> Option<ID2D1Bitmap1> {
@@ -535,6 +570,14 @@ impl<'a> Canvas<'a> {
   }
 
   pub fn icon(&self, glyph: char, r: Rect, size: f32, c: Color) {
+    if glyph == SNOW {
+      let ((x, y), a) = (r.mid(), size * 0.46);
+      for i in 0..3 {
+        let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+        self.line((x - sin * a, y - cos * a), (x + sin * a, y + cos * a), (size / 13.0).max(1.0), c);
+      }
+      return;
+    }
     let f = Font { icon: true, ..font(size, 400).mid() };
     self.text(glyph.encode_utf8(&mut [0; 4]), r.boxed(r.w.max(size * 2.0), r.h.max(size * 2.0)), f, c);
   }

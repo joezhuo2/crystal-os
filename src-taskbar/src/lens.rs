@@ -4,13 +4,13 @@ use std::sync::OnceLock;
 const REACH: f32 = 1.18;
 const SPLIT: f32 = 0.03;
 const CLEAR: f32 = 0.8;
-const MID: f32 = 0.34;
 const CARD_RIM: f32 = 40.0;
 const CARD_FADE: f32 = 20.0;
-const CARD_HAZE: f32 = 0.16;
-const CALM_LUMA: f32 = 0.022;
-const CALM_CHROMA: f32 = 0.4;
-const BLUR_STEP: usize = 16;
+const FROST_LIFT: f32 = 0.006;
+const FROST_MOST: f32 = 0.11;
+const VEIL: f32 = 0.46;
+const GRAIN: f32 = 0.05;
+const BLUR_STEP: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -98,9 +98,7 @@ impl Scene {
         soft[sy * soft_w + sx] = sum.map(|v| v / n.max(1.0));
       }
     }
-    for _ in 0..2 {
-      soft = blur(&soft, soft_w, soft_h);
-    }
+    soft = blur(&soft, soft_w, soft_h);
     Scene { w, h, pixels, soft, soft_w, soft_h }
   }
 
@@ -180,9 +178,16 @@ fn outward(px: f32, py: f32, half: (f32, f32), r: f32) -> (f32, f32) {
   (x * px.signum(), y * py.signum())
 }
 
-fn calm(c: [f32; 3]) -> [f32; 3] {
+fn frost(c: [f32; 3]) -> [f32; 3] {
   let l = luma(c);
-  c.map(|v| mix(l, v, CALM_CHROMA) * CALM_LUMA / (l + CALM_LUMA))
+  let to = FROST_LIFT + (FROST_MOST - FROST_LIFT) * (1.0 - (-l / FROST_MOST).exp());
+  c.map(|v| if l > 0.0005 { v * to / l } else { to })
+}
+
+fn grain(x: usize, y: usize) -> f32 {
+  let n = (x as u32).wrapping_mul(0x9e37_79b1) ^ (y as u32).wrapping_mul(0x85eb_ca77);
+  let n = (n ^ n >> 15).wrapping_mul(0xc2b2_ae3d);
+  (n >> 16) as f32 / 65535.0 - 0.5
 }
 
 pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32, Vec<u8>) {
@@ -200,8 +205,8 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
       let px = ix as f32 + 0.5 - half.0;
       let d = edge(px, py, half, r);
       let soft = scene.soft_at(mx + px, my + py);
-      let mut rgb = if card && d < -fade {
-        calm(soft)
+      let (bare, rim) = if card && d < -fade {
+        (soft, 0.0)
       } else {
         let mut lensed = [0f32; 3];
         for (tx, ty) in taps {
@@ -213,31 +218,20 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
             *v += scene.at(mx + folded(ax + ox * k, half.0), my + folded(ay + oy * k, half.1), c);
           }
         }
-        let lensed = lensed.map(|v| v / taps.len() as f32);
-        if card {
-          let deep = (-d / fade).clamp(0.0, 1.0);
-          let clear = (1.0 - smoothstep(0.0, 1.0, deep)).powf(1.5);
-          let haze = CARD_HAZE * (1.0 - deep) * (1.0 - deep);
-          let dark = calm(soft);
-          std::array::from_fn(|c| mix(dark[c] + soft[c] * haze, lensed[c] * CLEAR, clear))
-        } else {
-          let k = mix(MID, CLEAR, smoothstep(0.06, 0.5, bend(d, tall)));
-          let lit = luma(soft);
-          let cap = 0.13 / lit.max(0.13);
-          let hold = mix(cap, 1.0, smoothstep(0.10, 0.6, bend(d, tall)));
-          lensed.map(|v| v * k * hold)
-        }
+        let rim = if card { (1.0 - smoothstep(0.0, 1.0, -d / fade)).powf(1.5) } else { smoothstep(0.12, 0.6, bend(d, tall)) };
+        (lensed.map(|v| v / taps.len() as f32), rim)
       };
       let top = (0.5 - py / half.1 * 0.5).clamp(0.0, 1.0);
       let lit = smoothstep(0.01, 0.3, luma(soft));
       let hair = (d + 1.5).clamp(0.0, 1.0);
       let near = d / (0.16 * tall);
       let ring = hair * mix(0.01, 0.022, top) * (1.0 + lit) + 0.022 * (-near * near).exp() * lit;
-      rgb = rgb.map(|v| mix(v, 1.0, ring));
+      let speck = 1.0 + grain(ix, iy) * GRAIN * (1.0 - rim) * if look.dark { 1.0 } else { 0.25 };
+      let milk = frost(soft);
       let i = ix * 4;
       for c in 0..3 {
-        let v = encode(rgb[c]);
-        out[i + 2 - c] = if look.dark { v } else { 255 - ((255 - lift(rgb[c], soft[c], card)) as f32) as u8 };
+        let v = if look.dark { mix(milk[c] * speck, bare[c] * CLEAR, rim) } else { veil(mix(soft[c], bare[c], rim), rim) * speck };
+        out[i + 2 - c] = encode(mix(v, 1.0, ring));
       }
     }
   };
@@ -253,9 +247,9 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
   (w as u32, h as u32, out)
 }
 
-fn lift(v: f32, soft: f32, card: bool) -> u8 {
-  let base = if card { 0.86 } else { 0.72 };
-  encode(base + (v * 0.6 + soft * 0.4) * (1.0 - base))
+fn veil(v: f32, rim: f32) -> f32 {
+  let base = mix(VEIL, 0.08, rim);
+  base + v * (1.0 - base)
 }
 
 #[cfg(test)]
@@ -290,25 +284,52 @@ mod tests {
   }
 
   #[test]
-  fn text_stays_readable_on_a_white_wallpaper() {
-    let s = Scene::flat(600, 400, [255, 255, 255]);
-    for (kind, h) in [(Kind::Bar, 52.0), (Kind::Panel, 300.0)] {
-      let (w, h, px) = render(&s, rect(20.0, 20.0, 400.0, h), 26.0, look(kind, true));
-      let mid = &px[((h / 2 * w + w / 2) * 4) as usize..][..3];
-      let l = tables().linear[mid[1] as usize];
-      assert!(1.05 / (l + 0.05) > 7.0, "{kind:?} {mid:?}");
+  fn light_glass_bends_at_the_rim() {
+    let s = stripes(600, 400);
+    let (w, h, px) = render(&s, rect(20.0, 20.0, 400.0, 300.0), 26.0, look(Kind::Panel, false));
+    let spread = |y: u32| {
+      let row: Vec<u8> = (40..w - 40).map(|x| px[((y * w + x) * 4) as usize]).collect();
+      row.iter().max().unwrap() - row.iter().min().unwrap()
+    };
+    assert!(spread(2) > 60, "{}", spread(2));
+    assert!(spread(h / 2) < 30, "{}", spread(h / 2));
+  }
+
+  fn worst(paper: [u8; 3], dark: bool) -> f32 {
+    let s = Scene::flat(600, 400, paper);
+    let t = crate::theme::Theme::new(dark, false, crate::theme::hex(0x4f8cff));
+    let ink = |c: crate::theme::Color, on: f32| {
+      let l = crate::theme::Color { a: 1.0, ..c }.light();
+      let back = if on <= 0.0031308 { on * 12.92 } else { 1.055 * on.powf(1.0 / 2.4) - 0.055 };
+      let front = if l <= 0.0031308 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 };
+      let v = back + (front - back) * c.a;
+      let l = if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+      (l.max(on) + 0.05) / (l.min(on) + 0.05)
+    };
+    [(Kind::Bar, 52.0), (Kind::Panel, 300.0)].into_iter().fold(f32::MAX, |least, (kind, h)| {
+      let (w, h, px) = render(&s, rect(20.0, 20.0, 400.0, h), 26.0, look(kind, dark));
+      let on = tables().linear[px[((h / 2 * w + w / 2) * 4 + 1) as usize] as usize];
+      assert!(ink(t.text, on) >= 4.5, "{kind:?} {paper:?} text {}", ink(t.text, on));
+      least.min(ink(t.soft, on))
+    })
+  }
+
+  #[test]
+  fn text_stays_readable_on_any_wallpaper() {
+    for paper in [[0, 0, 0], [255, 255, 255], [128, 128, 128], [40, 40, 40], [200, 200, 200]] {
+      for dark in [true, false] {
+        let soft = worst(paper, dark);
+        assert!(soft >= 3.0, "{paper:?} dark {dark}: soft text {soft}");
+      }
     }
   }
 
   #[test]
-  fn dark_text_stays_readable_on_a_black_wallpaper() {
-    let s = Scene::flat(600, 400, [0, 0, 0]);
-    for (kind, h) in [(Kind::Bar, 52.0), (Kind::Panel, 300.0)] {
-      let (w, h, px) = render(&s, rect(20.0, 20.0, 400.0, h), 26.0, look(kind, false));
-      let mid = &px[((h / 2 * w + w / 2) * 4) as usize..][..3];
-      let l = tables().linear[mid[1] as usize];
-      assert!((l + 0.05) / 0.058 > 7.0, "{kind:?} {mid:?}");
-    }
+  fn a_dark_wallpaper_shows_through_almost_unchanged() {
+    let s = Scene::flat(600, 400, [70, 40, 30]);
+    let (w, h, px) = render(&s, rect(20.0, 20.0, 400.0, 52.0), 26.0, look(Kind::Bar, true));
+    let mid = &px[((h / 2 * w + w / 2) * 4) as usize..][..3];
+    assert!(mid.iter().zip([70u8, 40, 30]).all(|(a, b)| a.abs_diff(b) < 14), "{mid:?}");
   }
 
   #[test]

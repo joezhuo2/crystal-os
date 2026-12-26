@@ -61,8 +61,10 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         };
         let more = if w.current { "Connected" } else if w.known { "Saved" } else if !w.secure { "Open" } else { "" };
         if w.current {
-          row(u, a, &k, at, Front::Icon(icon, u.t.accent), &w.ssid, more, Act::None);
-          u.line_of_buttons("leave", at, true, vec![(words("Forget").kind(Kind::Plain), Act::WifiForget), (words("Disconnect"), Act::WifiLeave)]);
+          let (forget, leave) = (words("Forget").kind(Kind::Plain), words("Disconnect"));
+          let tail = u.button_width(&forget) + u.button_width(&leave) + S8;
+          row_to(u, a, &k, at, tail, Front::Icon(icon, u.t.accent), &w.ssid, more, Act::None);
+          u.line_of_buttons("leave", at, true, vec![(forget, Act::WifiForget), (leave, Act::WifiLeave)]);
         } else {
           row(u, a, &k, at, Front::Icon(icon, u.t.text), &w.ssid, more, Act::Wifi(w.ssid.clone()));
         }

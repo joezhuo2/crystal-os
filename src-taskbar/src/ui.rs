@@ -139,6 +139,10 @@ impl<'s> Spec<'s> {
   }
 }
 
+pub fn area_shift(caret: Rect, tall: f32) -> f32 {
+  (caret.b() - tall).max(0.0)
+}
+
 impl<'a, 'c> Ui<'a, 'c> {
   pub fn key(&self, k: &str) -> String {
     format!("{}/{k}", self.m.place)
@@ -310,6 +314,40 @@ impl<'a, 'c> Ui<'a, 'c> {
       c.text(&text, line, BODY, t.text);
       if focused && caret_on {
         c.fill(rect(line.x + before - 0.5, inner.y + inner.h / 2.0 - 9.0, 1.5, 18.0), 0.0, t.text);
+      }
+    });
+    self.hit(&k, r, Act::Edit(f), Role::Field, hint);
+  }
+
+  pub fn area_height(&self, f: Field, w: f32) -> f32 {
+    let text = self.fields.get(&f).map_or("", |e| e.text.as_str());
+    (self.c.gpu().spot(text, BODY, w - S24, text.len()).b() + S24).clamp(96.0, 220.0).ceil()
+  }
+
+  pub fn area(&mut self, f: Field, r: Rect, hint: &str) {
+    let k = format!("{f:?}");
+    let focused = self.m.focus.as_ref() == Some(&self.key(&k));
+    self.c.fill(r, ROUND, self.t.field);
+    let ring = self.spring(&format!("{k}~f"), if focused { 1.0 } else { 0.0 }, QUICK);
+    self.c.outline(r, ROUND, 1.5, self.t.accent.fade(ring * 0.9));
+    let inner = r.pad(S12);
+    let empty = Edit::default();
+    let e = self.fields.get(&f).unwrap_or(&empty);
+    let gpu = self.c.gpu();
+    let caret = gpu.spot(&e.text, BODY, inner.w, e.caret);
+    let shift = if focused { area_shift(caret, inner.h) } else { 0.0 };
+    let marks = if focused { gpu.marks(&e.text, BODY, inner.w, e.picked()) } else { vec![] };
+    let (t, caret_on, text) = (self.t, self.m.caret_on, e.text.clone());
+    self.c.clipped(inner.pad2(-2.0, 0.0), 0.0, 1.0, |c| {
+      if text.is_empty() {
+        c.text(hint, rect(inner.x, inner.y, inner.w, 20.0), BODY, t.quiet);
+      }
+      for m in marks {
+        c.fill(m.shift(inner.x, inner.y - shift), 3.0, t.accent.fade(0.4));
+      }
+      c.text(&text, rect(inner.x, inner.y - shift, inner.w, crate::canvas::PAGE), BODY.lines(u8::MAX), t.text);
+      if focused && caret_on {
+        c.fill(rect(inner.x + caret.x - 0.5, inner.y + caret.y - shift, 1.5, caret.h), 0.0, t.text);
       }
     });
     self.hit(&k, r, Act::Edit(f), Role::Field, hint);

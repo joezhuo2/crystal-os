@@ -112,7 +112,7 @@ fn stock(a: &App) -> Option<Show> {
   let s = a.pinned_stock()?;
   let q = a.quote(s)?;
   let up = q.change_pct >= 0.0;
-  let pl = a.today_data.ledger.as_ref().and_then(|l| l.symbols.iter().find(|h| h.symbol == s).map(|h| format!("  {} today", a.money(h.pl, &l.currency))));
+  let pl = a.today_data.ledger.as_ref().and_then(|l| l.symbols.iter().find(|h| h.symbol == s).map(|h| format!("  {} today", a.gain(h.pl, &l.currency))));
   Some(Show { mood: if up { Mood::Good } else { Mood::Bad }, ..show("stock", if up { '\u{E70E}' } else { '\u{E70D}' }, format!("{s} {:.2}", q.price), format!("{:+.2}%{}", q.change_pct, pl.unwrap_or_default()), tab(Tab::Stocks)) })
 }
 

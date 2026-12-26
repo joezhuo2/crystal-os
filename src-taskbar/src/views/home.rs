@@ -112,7 +112,7 @@ fn now(u: &mut Ui, a: &App, r: Rect) -> f32 {
         let k = format!("n{}", n.id);
         let title = if n.title.is_empty() { &n.app_name } else { &n.title };
         let detail = if n.body.is_empty() { format!("{} · {}", n.app_name, when::ago(n.at, a.now)) } else { format!("{} · {}", n.body.lines().next().unwrap_or_default(), when::ago(n.at, a.now)) };
-        row(u, a, &k, at, Front::Picture(&format!("note:{}", n.app), '\u{E7E7}'), title, &detail, Act::NoteOpen(n.id));
+        row_to(u, a, &k, at, BUTTON, Front::Picture(&format!("note:{}", n.app), '\u{E7E7}'), title, &detail, Act::NoteOpen(n.id));
         if u.visible(at.y, at.h) {
           u.button(&format!("x{k}"), rect(at.r() - BUTTON - S8, at.y + 12.0, BUTTON, BUTTON), b('\u{E711}', "Dismiss"), Act::Dismiss(n.id));
         }

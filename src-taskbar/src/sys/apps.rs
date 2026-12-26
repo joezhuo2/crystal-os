@@ -50,14 +50,6 @@ pub fn installed() -> Vec<App> {
   apps
 }
 
-pub fn name_of(id: &str) -> Option<String> {
-  let n = wide(&shell_name(id));
-  let item: IShellItem = unsafe { SHCreateItemFromParsingName(pcw(&n), None).ok()? };
-  let name = take(unsafe { item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()? });
-  let name = name.strip_suffix(".exe").map(str::to_string).unwrap_or(name);
-  (!name.is_empty()).then_some(name)
-}
-
 pub fn open(target: &str, args: &str, verb: Option<&str>) -> bool {
   let (t, a) = (wide(target), wide(args));
   let v = verb.map(wide);
@@ -164,6 +156,5 @@ mod tests {
     crate::sys::com_worker();
     let apps = installed();
     assert!(apps.len() > 10);
-    assert!(name_of(&apps[0].id).is_some());
   }
 }

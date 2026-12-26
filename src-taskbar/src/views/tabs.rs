@@ -68,7 +68,7 @@ fn session(u: &mut Ui, a: &App, c: &mut Col, s: &Session, picked: bool) {
   if picked {
     u.card(at);
   }
-  row(u, a, &format!("s{}", s.id), at, Front::Icon(icon, ink), title, &format!("{what} · {age}{room}"), Act::ClaudePick(s.id.clone()));
+  row_to(u, a, &format!("s{}", s.id), at, BUTTON, Front::Icon(icon, ink), title, &format!("{what} · {age}{room}"), Act::ClaudePick(s.id.clone()));
   if u.visible(at.y, at.h) {
     u.button(&format!("o{}", s.id), rect(at.r() - BUTTON - S8, at.y + 12.0, BUTTON, BUTTON), b('\u{E8A7}', "Open this session"), Act::Call("claude_open", json!({ "session": s.id })));
   }
@@ -237,7 +237,7 @@ pub fn convert(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let size = bytes(i.files.iter().map(|f| f.size).sum());
       if i.skipped > 0 { format!("{size}, {} skipped", i.skipped) } else { size }
     }).unwrap_or_default();
-    row(u, a, "files", at, Front::Icon('\u{E8A5}', u.t.accent), &name, &more, Act::None);
+    row_to(u, a, "files", at, BUTTON, Front::Icon('\u{E8A5}', u.t.accent), &name, &more, Act::None);
     u.button("clear", rect(at.r() - BUTTON, at.y + 4.0, BUTTON, BUTTON), b('\u{E711}', "Remove these files"), Act::ConvertClear);
     let Some(i) = &a.inspection else {
       let at = c.take(140.0);
@@ -473,7 +473,7 @@ pub fn stocks(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let pinned = a.pinned_stock() == Some(s.as_str());
       let left = rect(x.x, x.y, 110.0, x.h);
       let q = a.quote(s);
-      let mine = ledger.and_then(|l| l.symbols.iter().find(|h| h.symbol == *s).map(|h| (h.pl, a.money(h.pl, &l.currency))));
+      let mine = ledger.and_then(|l| l.symbols.iter().find(|h| h.symbol == *s).map(|h| (h.pl, a.gain(h.pl, &l.currency))));
       two_lines(u, left, s, &mine.map(|m| format!("{} today", m.1)).unwrap_or_default());
       let tail = x.right(2.0 * BUTTON + S4);
       match (q, a.quote_failed.get(s)) {
@@ -561,8 +561,8 @@ pub fn notes(u: &mut Ui, a: &App, r: Rect) -> f32 {
   let foot = BUTTON + S16;
   u.scroll("list", rect(r.x, r.y, r.w, r.h - foot), |u, r| {
     let mut c = Col::new(r);
-    let at = c.take(ROW);
-    u.field(Field::NoteText, at, "Write a note", None);
+    let at = c.take(u.area_height(Field::NoteText, r.w));
+    u.area(Field::NoteText, at, "Write a note");
     let at = c.take(ROW);
     u.field(Field::NoteFile, at, "File name, or leave empty for today", Some('\u{E8A5}'));
     if !a.luma.note_tags.is_empty() {

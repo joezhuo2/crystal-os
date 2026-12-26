@@ -1,8 +1,8 @@
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, DATE_SHORTDATE, TIME_NOSECONDS};
+use windows::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, DATE_SHORTDATE, TIME_FORMAT_FLAGS, TIME_NOMINUTESORSECONDS, TIME_NOSECONDS};
 use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
-use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime, TzSpecificLocalTimeToSystemTime};
+use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 
 const EPOCH: i64 = 11_644_473_600;
 
@@ -75,7 +75,9 @@ impl Day {
     if n > 0 { crate::sys::text(&out) } else { self.key() }
   }
 
+  #[cfg(test)]
   pub fn start(self) -> i64 {
+    use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
     let mut out = SYSTEMTIME::default();
     let mut f = FILETIME::default();
     unsafe {
@@ -108,10 +110,18 @@ pub fn local(at: i64) -> Local {
 }
 
 pub fn time(at: i64) -> String {
+  clock(at, TIME_NOSECONDS)
+}
+
+pub fn hour(at: i64) -> String {
+  clock(at, TIME_NOMINUTESORSECONDS)
+}
+
+fn clock(at: i64, how: TIME_FORMAT_FLAGS) -> String {
   let l = local(at);
   let s = SYSTEMTIME { wHour: l.h as u16, wMinute: l.min as u16, ..l.day.system() };
   let mut out = [0u16; 40];
-  let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&s), PCWSTR::null(), Some(&mut out)) };
+  let n = unsafe { GetTimeFormatEx(PCWSTR::null(), how, Some(&s), PCWSTR::null(), Some(&mut out)) };
   if n > 0 { crate::sys::text(&out) } else { format!("{:02}:{:02}", l.h, l.min) }
 }
 

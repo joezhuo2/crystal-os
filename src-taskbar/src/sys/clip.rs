@@ -37,10 +37,6 @@ pub struct Clip {
 }
 
 impl Clip {
-  pub fn is_link(&self) -> bool {
-    matches!(&self.what, What::Text { text } if (text.starts_with("https://") || text.starts_with("http://")) && !text.trim().contains(char::is_whitespace))
-  }
-
   pub fn colour(&self) -> Option<u32> {
     let What::Text { text } = &self.what else { return None };
     let h = text.trim().strip_prefix('#')?;
@@ -392,7 +388,6 @@ mod tests {
   #[test]
   fn knows_links_colours_and_filters() {
     let c = |s: &str| Clip { id: 1, at: 0, kept: false, from: "chrome".into(), what: t(s) };
-    assert!(c("https://a.b/c").is_link() && !c("see https://a.b").is_link());
     assert_eq!((c("#ff8000").colour(), c("#f80").colour(), c("#zz").colour()), (Some(0xff8000), Some(0xff8800), None));
     assert!(c("Hello").matches("hel", 0) && c("Hello").matches("CHROME", 2) && !c("Hello").matches("", 1));
   }

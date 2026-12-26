@@ -94,7 +94,7 @@ pub struct Config {
   pub limits_file: String,
 }
 
-pub const ITEMS: [&str; 9] = ["weather", "system", "disks", "network", "limits", "github", "time", "wallpaper", "clock"];
+pub const ITEMS: [&str; 12] = ["weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "github", "time", "wallpaper", "clock"];
 
 impl Default for Config {
   fn default() -> Self {
@@ -110,7 +110,7 @@ impl Default for Config {
       calm: false,
       pace: 1.0,
       middle_closes: false,
-      items: ["weather", "system", "network", "limits", "clock"].map(String::from).to_vec(),
+      items: ["weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "clock"].map(String::from).to_vec(),
       pins: None,
       tray_pins: vec![],
       pill: Pill::default(),

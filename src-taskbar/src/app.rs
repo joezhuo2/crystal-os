@@ -194,6 +194,8 @@ pub struct App {
   pub load: load::Load,
   pub loads: Vec<load::Load>,
   pub stats: Option<stats::Stats>,
+  pub peek: bool,
+  pub net_peak: f32,
   pub processes: Vec<stats::Process>,
   pub sort: u8,
   pub ending: Option<String>,
@@ -257,6 +259,8 @@ pub const RANGES: [&str; 6] = ["1d", "5d", "1m", "ytd", "1y", "all"];
 const SHORT: Duration = Duration::from_secs(5);
 const LONG: Duration = Duration::from_secs(9);
 
+const NET_FLOOR: f32 = 256.0 * 1024.0;
+
 impl App {
   pub fn new(work: Work, dir: PathBuf, cache: PathBuf) -> App {
     let cfg = Config::load(&dir);
@@ -265,7 +269,7 @@ impl App {
     let mut fields: HashMap<Field, Edit> = HashMap::new();
     for (f, limit) in [(Field::Start, 300), (Field::Clips, 200), (Field::Switcher, 100), (Field::QuickAdd, 500), (Field::ClaudeMessage, 8000), (Field::NoteText, 20_000), (Field::NoteFile, 200), (Field::Minutes, 3), (Field::Ticker, 12), (Field::Process, 80), (Field::WifiKey, 63)] {
       let mut e = Edit::with(saved.drafts.text.get(&format!("{f:?}")).map(String::as_str).unwrap_or(""));
-      e.limit = limit;
+      (e.limit, e.many) = (limit, f == Field::NoteText);
       fields.insert(f, e);
     }
     let clock = timing::Clock::load(&cache, now);
@@ -277,7 +281,7 @@ impl App {
       installed: vec![], games: vec![], found: Default::default(), hits: vec![], pick: 0,
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
-      load: Default::default(), loads: vec![], stats: None, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
+      load: Default::default(), loads: vec![], stats: None, peek: false, net_peak: NET_FLOOR, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
       clips, clip_filter: 0, clock, month: 0, day: when::local(now).day, shot: None, walls: (None, vec![]),
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
@@ -418,10 +422,6 @@ impl App {
     self.clock.front(app, now, &when::local(now).day.key(), idle_seconds());
   }
 
-  pub fn disks(&self) -> Vec<stats::Disk> {
-    self.disks.clone()
-  }
-
   pub fn window(&self, id: isize) -> Option<&win::Win> {
     self.windows.iter().find(|w| w.id == id)
   }
@@ -446,6 +446,10 @@ impl App {
 
   pub fn limits(&self) -> Vec<Limit> {
     self.nova_limits.iter().chain(self.own_limits.iter().flatten()).cloned().collect()
+  }
+
+  pub fn gain(&self, v: f64, currency: &str) -> String {
+    if v > 0.0 && !self.cfg.private { format!("+{}", self.money(v, currency)) } else { self.money(v, currency) }
   }
 
   pub fn money(&self, v: f64, currency: &str) -> String {
@@ -503,8 +507,8 @@ impl App {
   }
 
   pub fn want_level(&mut self) {
-    let full = self.open.as_ref().is_some_and(|o| o.panel == Panel::Home) && self.tab == Tab::System;
-    let bar = self.cfg.items.iter().any(|i| i == "system" || i == "network");
+    let full = self.open.as_ref().is_some_and(|o| o.panel == Panel::Home) && self.tab == Tab::System || self.peek;
+    let bar = self.cfg.items.iter().any(|i| ["cpu", "ram", "igpu", "gpu", "disk", "network"].contains(&i.as_str()));
     let level = if full { load::Level::Full } else if bar { load::Level::Bar } else { load::Level::Off };
     if level != self.level {
       self.level = level;
@@ -1616,7 +1620,18 @@ impl App {
         return !same || self.is_open(Panel::Home);
       }
       load::Told::Full(s, p) => {
-        (self.stats, self.processes) = (Some(*s), p);
+        let rough = |s: &stats::Stats| {
+          let parts = [s.cpu, s.ram, s.cpu_temp.unwrap_or(-1.0), s.disk_active.unwrap_or(-1.0)].into_iter();
+          parts.chain(s.gpus.iter().flat_map(|g| [g.usage, g.temp.unwrap_or(-1.0)])).map(|v| v.round() as i32).collect::<Vec<_>>()
+        };
+        let same = self.stats.as_ref().is_some_and(|o| rough(o) == rough(&s));
+        self.net_peak = (self.net_peak * 0.98).max(s.net_down.max(s.net_up) as f32).max(NET_FLOOR);
+        self.stats = Some(*s);
+        if let Some(p) = p {
+          self.processes = p;
+          return true;
+        }
+        return !same;
       }
       load::Told::Health(h, b, d) => {
         self.disks = d;

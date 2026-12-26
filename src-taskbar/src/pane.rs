@@ -17,7 +17,7 @@ use windows::Win32::Graphics::Dwm::{DwmQueryThumbnailSourceSize, DwmRegisterThum
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 
 pub const TALL: f32 = 760.0;
-const TIP_AFTER: Duration = Duration::from_millis(450);
+pub const TIP_AFTER: Duration = Duration::from_millis(450);
 
 struct Glass {
   at: Rect,
@@ -285,10 +285,25 @@ impl Pane {
   fn tip(&mut self, t: Theme, c: &mut Canvas, (w, h): (f32, f32), top: bool) {
     let ready = self.tip.as_ref().is_some_and(|x| self.tip_shown || x.since.elapsed() >= TIP_AFTER);
     let v = self.memory.anims.go_from("tip~o", 0.0, ready as u8 as f32, if ready { SOFT } else { QUICK }).clamp(0.0, 1.0);
-    let Some(x) = self.tip.as_ref().filter(|_| ready) else { return };
+    let Some(x) = self.tip.as_mut().filter(|_| ready) else { return };
     self.tip_shown = true;
-    let wide = (c.gpu().width(&x.text, SMALL).ceil() + S24).min(w - S16).min(360.0);
-    let tall = c.gpu().height(&x.text, SMALL.lines(3), wide - S24).ceil() + S12;
+    if let Some(now) = self.memory.hits.iter().find(|h| self.memory.hot.as_ref() == Some(&h.key) && h.tip && !h.name.is_empty()) {
+      x.text.clone_from(&now.name);
+    }
+    let g = c.gpu();
+    let rows: Vec<(&str, &str)> = if x.text.contains('\n') { x.text.split('\n').map(|l| l.split_once('\t').unwrap_or((l, ""))).collect() } else { vec![] };
+    let (wide, tall) = if rows.is_empty() {
+      let wide = (g.width(&x.text, SMALL).ceil() + S24).min(w - S16).min(360.0);
+      (wide, g.height(&x.text, SMALL.lines(3), wide - S24).ceil() + S12)
+    } else {
+      let need = rows.iter().map(|(l, r)| g.width(l, STRONG) + if r.is_empty() { 0.0 } else { S24 + g.width(r, STRONG) }).fold(0.0, f32::max);
+      ((need.ceil() + S24).clamp(180.0, 340.0).min(w - S16), rows.len() as f32 * 20.0 + S16)
+    };
+    let an = &mut self.memory.anims;
+    if v < 0.05 {
+      an.jump("tip~h", tall);
+    }
+    let tall = an.go("tip~h", tall, SOFT);
     let left = (x.at.mid().0 - wide / 2.0).clamp(S8, (w - wide - S8).max(S8));
     let below = top || x.at.y - tall - S8 < 0.0;
     let y = if below { x.at.b() + S8 } else { x.at.y - tall - S8 };
@@ -299,7 +314,18 @@ impl Pane {
       if t.high_contrast {
         c.outline(r.pad(0.5), S8, 1.0, t.line);
       }
-      c.text(&x.text, r.pad2(S12, 6.0), SMALL.lines(3).mid(), t.text);
+      if rows.is_empty() {
+        c.text(&x.text, r.pad2(S12, 6.0), SMALL.lines(3).mid(), t.text);
+      }
+      c.clipped(r, 0.0, 1.0, |c| {
+        for (i, (label, value)) in rows.iter().enumerate() {
+          let line = rect(r.x + S12, r.y + S8 + i as f32 * 20.0, r.w - S24, 20.0);
+          let f = if i == 0 { STRONG } else { SMALL };
+          let tail = if value.is_empty() { 0.0 } else { (c.gpu().width(value, f).ceil() + S12).min(line.w - c.gpu().width(label, f).min(line.w * 0.4)) };
+          c.text(label, line.before(tail), f, if i == 0 { t.text } else { t.soft });
+          c.text(value, line.right(tail), f.end(), t.text);
+        }
+      });
     });
   }
 

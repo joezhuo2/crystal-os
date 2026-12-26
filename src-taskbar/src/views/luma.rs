@@ -26,7 +26,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         let at = c.take(TALL_ROW);
         u.card(at);
         let ink = if a.cfg.private { u.t.text } else if pl < 0.0 { u.t.bad } else { u.t.good };
-        u.text(&a.money(pl, &l.currency), at.pad2(S16, 0.0), TITLE, ink);
+        u.text(&a.gain(pl, &l.currency), at.pad2(S16, 0.0), TITLE, ink);
         u.text("Today", at.pad2(S16, 0.0), SMALL.end(), u.t.soft);
         u.feel("pl", at, ROUND, true);
         u.hit("pl", at, Act::OpenLuma("ledger"), Role::Button, "Profit and loss today");

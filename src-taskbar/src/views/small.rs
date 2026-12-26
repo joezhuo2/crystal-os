@@ -11,7 +11,7 @@ pub fn sky(icon: &str) -> char {
     "partly" => '\u{E753}',
     "rain" => '\u{EB42}',
     "storm" => '\u{E945}',
-    "snow" => '\u{E9C8}',
+    "snow" => crate::canvas::SNOW,
     "fog" | "wind" => '\u{E81E}',
     _ => '\u{E753}',
   }
@@ -61,7 +61,7 @@ pub fn weather(u: &mut Ui, a: &App, r: Rect) -> f32 {
   if hours.len() > 2 {
     let at = c.take(84.0);
     for (cell, h) in at.columns(hours.len(), 0.0).iter().zip(&hours) {
-      u.text(&when::time(h.at / 1000).replace(":00", ""), rect(cell.x, cell.y, cell.w, 16.0), SMALL.mid(), u.t.soft);
+      u.text(&when::hour(h.at / 1000), rect(cell.x, cell.y, cell.w, 16.0), SMALL.mid(), u.t.soft);
       u.icon(sky(&h.icon), rect(cell.x, cell.y + 20.0, cell.w, 24.0), 18.0, u.t.accent);
       u.text(&format!("{:.0}°", h.temp), rect(cell.x, cell.y + 48.0, cell.w, 18.0), BODY.mid(), u.t.text);
       if let Some(p) = h.rain.filter(|p| *p >= 10.0) {
@@ -271,13 +271,17 @@ pub fn limits(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let at = c.take(32.0);
       let top = rect(at.x, at.y, at.w, 18.0);
       let ink = if w.used >= 0.9 { u.t.bad } else if w.used >= 0.75 { u.t.warn } else { u.t.accent };
-      let back = w.resets_at.map(|t| if t > 100_000_000_000 { t / 1000 } else { t }).filter(|t| *t > a.now).map(|t| format!(", resets in {}", span(t - a.now))).unwrap_or_default();
       u.text(&w.label, top, SMALL, u.t.soft);
-      u.text(&format!("{:.0}% used{back}", w.used * 100.0), top, SMALL.end(), u.t.text);
+      u.text(&used(a, w), top, SMALL.end(), u.t.text);
       u.meter(&format!("w{i}.{j}"), rect(at.x, at.b() - 8.0, at.w, 6.0), w.used as f32, ink);
     }
   }
   c.used() + HEAD + PAD * 2.0
+}
+
+pub fn used(a: &App, w: &crate::data::Window) -> String {
+  let back = w.resets_at.map(|t| if t > 100_000_000_000 { t / 1000 } else { t }).filter(|t| *t > a.now).map(|t| format!(", resets in {}", span(t - a.now))).unwrap_or_default();
+  format!("{:.0}% used{back}", w.used * 100.0)
 }
 
 pub fn wallpaper(u: &mut Ui, a: &App, r: Rect) -> f32 {

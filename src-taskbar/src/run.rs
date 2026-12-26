@@ -532,7 +532,10 @@ impl Host {
     if p.memory.hot != key {
       p.memory.hot = key.clone();
       p.dirty = true;
-      p.tip = hot.as_ref().filter(|h| h.tip && !h.name.is_empty()).map(|h| crate::pane::Tip { text: h.name.clone(), at: h.at, since: Instant::now() });
+      p.tip = hot.as_ref().filter(|h| h.tip && !h.name.is_empty()).map(|h| {
+        let wait = if h.name.contains('\n') { Duration::from_millis(80) } else { crate::pane::TIP_AFTER };
+        crate::pane::Tip { text: h.name.clone(), at: h.at, since: Instant::now().checked_sub(crate::pane::TIP_AFTER - wait).unwrap_or_else(Instant::now) }
+      });
       p.tip_shown = p.tip_shown && p.tip.is_some();
       let hand = hot.as_ref().is_some_and(|h| h.role == Role::Field);
       unsafe { SetCursor(LoadCursorW(None, if hand { IDC_IBEAM } else { IDC_ARROW }).ok()) };
@@ -541,6 +544,11 @@ impl Host {
   }
 
   fn preview_hover(&mut self, i: usize, key: Option<String>) {
+    let peek = matches!(key.as_deref(), Some("bar/cpu" | "bar/ram" | "bar/igpu" | "bar/gpu" | "bar/disk"));
+    if peek != self.a.peek {
+      self.a.peek = peek;
+      self.a.want_level();
+    }
     let app = key.as_deref().and_then(|k| k.strip_prefix("bar/app:")).filter(|id| self.a.slots.iter().any(|s| s.id == **id && !s.windows.is_empty())).map(String::from);
     let open = self.a.open.as_ref().map(|o| o.panel);
     match (app, open) {
@@ -596,16 +604,24 @@ impl Host {
       }
       _ => {
         if let Some(f) = self.field().filter(|f| key.ends_with(&format!("/{f:?}"))) {
-          self.caret_at(i, f, key, at.0, true);
+          self.caret_at(i, f, key, at, true);
         }
         false
       }
     }
   }
 
-  fn caret_at(&mut self, i: usize, f: Field, key: &str, x: f32, select: bool) {
+  fn caret_at(&mut self, i: usize, f: Field, key: &str, (x, y): (f32, f32), select: bool) {
     let Some(at) = self.panes[i].memory.hits.iter().find(|h| h.key == key).map(|h| h.at) else { return };
-    let icon = !matches!(f, Field::ClaudeMessage | Field::NoteText);
+    if f == Field::NoteText {
+      let inner = at.pad(S12);
+      if let Some(e) = self.a.fields.get_mut(&f) {
+        let shift = crate::ui::area_shift(self.gpu.spot(&e.text, BODY, inner.w, e.caret), inner.h);
+        e.put(self.gpu.hit_page(&e.text, BODY, inner.w, (x - inner.x, y - inner.y + shift)), select);
+      }
+      return self.show_caret(i);
+    }
+    let icon = f != Field::ClaudeMessage;
     let start = at.x + S12 + if icon { 22.0 } else { 0.0 };
     let width = at.r() - S12 - start;
     if let Some(e) = self.a.fields.get_mut(&f) {
@@ -614,9 +630,24 @@ impl Host {
       let shift = if full <= width { 0.0 } else { (before - width * 0.8).clamp(0.0, full - width + 2.0) };
       let n = self.gpu.hit_text(&e.text, BODY, x - start + shift);
       e.put(n, select);
-      self.blink = Instant::now();
-      self.panes[i].memory.caret_on = true;
-      self.panes[i].dirty = true;
+      self.show_caret(i);
+    }
+  }
+
+  fn show_caret(&mut self, i: usize) {
+    self.blink = Instant::now();
+    self.panes[i].memory.caret_on = true;
+    self.panes[i].dirty = true;
+  }
+
+  fn line_up(&mut self, by: f32) {
+    let Some(i) = self.open_pane() else { return };
+    let Some(w) = self.panes[i].memory.hits.iter().find(|h| h.act == Act::Edit(Field::NoteText)).map(|h| h.at.w - S24) else { return };
+    if let Some(e) = self.a.fields.get_mut(&Field::NoteText) {
+      let at = self.gpu.spot(&e.text, BODY, w, e.caret);
+      let y = at.mid().1 + by * at.h;
+      let n = if y < 0.0 { 0 } else { self.gpu.hit_page(&e.text, BODY, w, (at.x, y)) };
+      e.put(n, shift());
     }
   }
 
@@ -693,7 +724,7 @@ impl Host {
       self.slide(i, s);
     } else if let Act::Edit(f) = h.act {
       self.panes[i].memory.focus = Some(h.key.clone());
-      self.caret_at(i, f, &h.key, at.0, shift());
+      self.caret_at(i, f, &h.key, at, shift());
     } else if h.key == "Shot/canvas" && self.a.shot.as_ref().is_some_and(|s| s.drawing) {
       let from = self.on_shot(i, at);
       if let Some(s) = &mut self.a.shot {
@@ -866,7 +897,14 @@ impl Host {
         return;
       }
       VK_TAB => return self.tab_focus(shift()),
+      VK_RETURN if f == Some(Field::NoteText) && !ctrl => {
+        if let Some(e) = self.a.fields.get_mut(&Field::NoteText) {
+          e.insert("\n");
+        }
+        return self.a.typed(Field::NoteText);
+      }
       VK_RETURN => return self.enter(f),
+      VK_UP | VK_DOWN if f == Some(Field::NoteText) => return self.line_up(if key == VK_UP { -1.0 } else { 1.0 }),
       VK_UP | VK_DOWN => return self.step_pick(if key == VK_UP { -1 } else { 1 }),
       VK_SPACE if f.is_none() => return self.enter(None),
       _ => {}

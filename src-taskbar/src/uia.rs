@@ -42,7 +42,7 @@ pub fn keep<'a>(panes: impl Iterator<Item = (HWND, RECT, f32, &'a Memory)>) {
   PAGES.with_borrow_mut(|p| {
     p.clear();
     for (w, place, scale, m) in panes {
-      let nodes = m.hits.iter().filter(|h| h.on && !h.name.is_empty()).map(|h| Node { key: h.key.clone(), at: h.at, role: h.role, name: h.name.clone(), does: h.act != Act::None }).collect();
+      let nodes = m.hits.iter().filter(|h| h.on && !h.name.is_empty()).map(|h| Node { key: h.key.clone(), at: h.at, role: h.role, name: h.name.replace('\n', ", ").replace('\t', " "), does: h.act != Act::None }).collect();
       p.insert(w.0 as isize, Page { place, scale, nodes, focus: m.focus.clone() });
     }
   });

@@ -121,16 +121,21 @@ pub fn two_lines(u: &Ui, r: Rect, title: &str, detail: &str) {
 }
 
 pub fn row(u: &mut Ui, a: &App, k: &str, r: Rect, front: Front, title: &str, detail: &str, act: Act) {
+  row_to(u, a, k, r, 0.0, front, title, detail, act);
+}
+
+pub fn row_to(u: &mut Ui, a: &App, k: &str, r: Rect, tail: f32, front: Front, title: &str, detail: &str, act: Act) {
   let seen = u.visible(r.y, r.h);
   if act != Act::None {
     u.feel(k, r, ROUND, true);
   }
-  let mut inner = r.pad2(S12, 0.0);
+  let mut inner = r.pad2(S12, 0.0).before(tail);
   if seen {
     match front {
       Front::Icon(i, c) => {
-        u.icon(i, rect(inner.x, r.y, 20.0, r.h), 15.0, c);
-        inner = inner.after(20.0 + S12);
+        let wide = if r.h > ROW { 28.0 } else { 20.0 };
+        u.icon(i, rect(inner.x, r.y, wide, r.h), 15.0, c);
+        inner = inner.after(wide + S12);
       }
       Front::Picture(p, i) => {
         let size = if r.h > ROW { 28.0 } else { 20.0 };

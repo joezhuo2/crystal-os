@@ -4,6 +4,7 @@ pub struct Edit {
   pub caret: usize,
   pub anchor: usize,
   pub limit: usize,
+  pub many: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,11 +19,11 @@ pub enum Move {
 
 impl Edit {
   pub fn with(text: &str) -> Edit {
-    Edit { text: text.into(), caret: text.len(), anchor: text.len(), limit: 0 }
+    Edit { text: text.into(), caret: text.len(), anchor: text.len(), ..Edit::default() }
   }
 
   pub fn set(&mut self, text: &str) {
-    *self = Edit { limit: self.limit, ..Edit::with(text) };
+    *self = Edit { limit: self.limit, many: self.many, ..Edit::with(text) };
   }
 
   pub fn picked(&self) -> std::ops::Range<usize> {
@@ -34,7 +35,8 @@ impl Edit {
   }
 
   pub fn insert(&mut self, s: &str) {
-    let clean: String = s.chars().map(|c| if c == '\r' || c == '\n' || c == '\t' { ' ' } else { c }).filter(|c| !c.is_control()).collect();
+    let many = self.many;
+    let clean: String = s.replace("\r\n", "\n").chars().map(|c| if many && c == '\r' { '\n' } else if c == '\t' || !many && (c == '\r' || c == '\n') { ' ' } else { c }).filter(|c| *c == '\n' || !c.is_control()).collect();
     let r = self.picked();
     let limit = if self.limit == 0 { 20_000 } else { self.limit };
     let room = limit.saturating_sub(self.text.len() - r.len());
@@ -52,8 +54,8 @@ impl Edit {
     match m {
       Move::Left => self.text[..from].chars().next_back().map_or(0, |c| from - c.len_utf8()),
       Move::Right => self.text[from..].chars().next().map_or(from, |c| from + c.len_utf8()),
-      Move::Home => 0,
-      Move::End => self.text.len(),
+      Move::Home => self.text[..from].rfind('\n').map_or(0, |i| i + 1),
+      Move::End => self.text[from..].find('\n').map_or(self.text.len(), |i| from + i),
       Move::WordLeft => {
         let head = self.text[..from].trim_end_matches(|c| !word(c));
         head.trim_end_matches(word).len()
@@ -111,6 +113,20 @@ mod tests {
     assert_eq!(e.picked_text(), "world");
     e.insert("né\n!");
     assert_eq!((e.text.as_str(), e.caret), ("hello né !", 11));
+  }
+
+  #[test]
+  fn an_area_keeps_its_lines() {
+    let mut e = Edit { many: true, ..Edit::default() };
+    e.insert("one\r\ntwo\rthree");
+    assert_eq!(e.text, "one\ntwo\nthree");
+    e.go(Move::Home, false);
+    assert_eq!(e.caret, 8);
+    e.go(Move::Left, false);
+    e.go(Move::Home, true);
+    assert_eq!(e.picked_text(), "two");
+    e.set("a");
+    assert!(e.many);
   }
 
   #[test]
