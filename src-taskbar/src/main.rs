@@ -9,6 +9,7 @@ mod guard;
 mod keys;
 mod lens;
 mod link;
+mod sums;
 mod sys;
 mod theme;
 mod ui;

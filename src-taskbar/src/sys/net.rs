@@ -1,7 +1,7 @@
-use crate::sys::{take, worker};
+use crate::sys::worker;
 use std::sync::mpsc::{channel, Sender};
 use std::time::Duration;
-use windows::core::{GUID, HSTRING, PCWSTR, PWSTR};
+use windows::core::{GUID, HSTRING, PCWSTR};
 use windows::Devices::Bluetooth::BluetoothDevice;
 use windows::Devices::Enumeration::DeviceInformation;
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
@@ -238,10 +238,6 @@ pub fn start(tell: impl Fn(Net) + Send + 'static) -> Sender<Ask> {
     }
   });
   tx
-}
-
-pub fn free(p: PWSTR) -> String {
-  take(p)
 }
 
 #[cfg(test)]

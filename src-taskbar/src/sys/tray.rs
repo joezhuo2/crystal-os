@@ -1,0 +1,289 @@
+use super::{pictures, text, windows as win};
+use crate::canvas::Image;
+use std::cell::RefCell;
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use windows::core::w;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+const SIGNATURE: u32 = 0x3475_3423;
+const ADD: u32 = 0;
+const MODIFY: u32 = 1;
+const DELETE: u32 = 2;
+const SET_VERSION: u32 = 4;
+const HAS_MESSAGE: u32 = 1;
+const HAS_ICON: u32 = 2;
+const HAS_TIP: u32 = 4;
+const HAS_STATE: u32 = 8;
+const HAS_GUID: u32 = 32;
+const HIDDEN: u32 = 1;
+const STOP: u32 = WM_APP + 1;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tray {
+  pub key: String,
+  pub owner: isize,
+  pub id: u32,
+  pub callback: u32,
+  pub version: u32,
+  pub tip: String,
+  pub exe: String,
+  pub hidden: bool,
+}
+
+pub enum Told {
+  Icon(String, Image),
+  All(Vec<Tray>),
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Data {
+  message: u32,
+  owner: u32,
+  id: u32,
+  flags: u32,
+  callback: u32,
+  icon: u32,
+  tip: String,
+  state: u32,
+  mask: u32,
+  version: u32,
+  guid: [u8; 16],
+}
+
+fn parse(b: &[u8]) -> Option<Data> {
+  let at = |i: usize| b.get(i..i + 4).map(|v| u32::from_le_bytes(v.try_into().unwrap_or_default()));
+  let words = |i: usize, n: usize| text(&b.get(i..(i + n * 2).min(b.len())).unwrap_or_default().chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>());
+  if at(0)? != SIGNATURE {
+    return None;
+  }
+  let n = 8;
+  Some(Data {
+    message: at(4)?,
+    owner: at(n + 4)?,
+    id: at(n + 8)?,
+    flags: at(n + 12)?,
+    callback: at(n + 16)?,
+    icon: at(n + 20).unwrap_or(0),
+    tip: words(n + 24, 128),
+    state: at(n + 280).unwrap_or(0),
+    mask: at(n + 284).unwrap_or(0),
+    version: at(n + 800).unwrap_or(0),
+    guid: b.get(n + 936..n + 952).and_then(|g| g.try_into().ok()).unwrap_or_default(),
+  })
+}
+
+fn key(d: &Data) -> String {
+  if d.flags & HAS_GUID != 0 && d.guid != [0; 16] {
+    return d.guid.iter().map(|b| format!("{b:02x}")).collect();
+  }
+  format!("{}:{}", d.owner, d.id)
+}
+
+struct Shelf {
+  icons: Vec<Tray>,
+  tell: Box<dyn Fn(Told)>,
+}
+
+thread_local!(static SHELF: RefCell<Option<Shelf>> = const { RefCell::new(None) });
+static OURS: AtomicIsize = AtomicIsize::new(0);
+
+impl Shelf {
+  fn take(&mut self, d: Data) -> bool {
+    let k = key(&d);
+    let at = self.icons.iter().position(|i| i.key == k || (i.owner == d.owner as isize && i.id == d.id));
+    match d.message {
+      DELETE => {
+        let Some(i) = at else { return false };
+        self.icons.remove(i);
+      }
+      SET_VERSION => {
+        let Some(i) = at else { return false };
+        self.icons[i].version = d.version;
+      }
+      ADD | MODIFY => {
+        let i = match at {
+          Some(i) => i,
+          None if d.message == ADD => {
+            let exe = win::exe_of(win::process_of(win::handle(d.owner as isize)));
+            self.icons.push(Tray { key: k, owner: d.owner as isize, id: d.id, exe, ..Default::default() });
+            self.icons.len() - 1
+          }
+          None => return false,
+        };
+        let t = &mut self.icons[i];
+        if d.flags & HAS_MESSAGE != 0 {
+          t.callback = d.callback;
+        }
+        if d.flags & HAS_TIP != 0 {
+          t.tip = d.tip;
+        }
+        if d.flags & HAS_STATE != 0 && d.mask & HIDDEN != 0 {
+          t.hidden = d.state & HIDDEN != 0;
+        }
+        if d.flags & HAS_ICON != 0 && d.icon != 0 {
+          if let Some(image) = pictures::from_icon(HICON(d.icon as usize as *mut c_void)) {
+            (self.tell)(Told::Icon(t.key.clone(), image));
+          }
+        }
+      }
+      _ => return true,
+    }
+    self.icons.retain(|i| unsafe { IsWindow(Some(win::handle(i.owner))) }.as_bool());
+    (self.tell)(Told::All(self.icons.clone()));
+    true
+  }
+}
+
+fn windows_own() -> Option<HWND> {
+  let mut after = None;
+  loop {
+    let w = unsafe { FindWindowExW(None, after, w!("Shell_TrayWnd"), None) }.ok()?;
+    if w.0 as isize != OURS.load(Ordering::Relaxed) {
+      return Some(w);
+    }
+    after = Some(w);
+  }
+}
+
+fn pass_on(m: u32, a: WPARAM, l: LPARAM) -> LRESULT {
+  let mut out = 0usize;
+  if let Some(w) = windows_own() {
+    unsafe { SendMessageTimeoutW(w, m, a, l, SMTO_ABORTIFHUNG, 1500, Some(&mut out)) };
+  }
+  LRESULT(out as isize)
+}
+
+unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT {
+  match m {
+    WM_COPYDATA => {
+      let c = &*(l.0 as *const COPYDATASTRUCT);
+      let real = pass_on(m, a, l);
+      if c.dwData != 1 || c.lpData.is_null() {
+        return real;
+      }
+      let b = std::slice::from_raw_parts(c.lpData as *const u8, c.cbData as usize);
+      let ours = parse(b).is_some_and(|d| SHELF.with_borrow_mut(|s| s.as_mut().is_some_and(|s| s.take(d))));
+      LRESULT((ours || real.0 != 0) as isize)
+    }
+    STOP => {
+      let _ = DestroyWindow(w);
+      LRESULT(0)
+    }
+    WM_DESTROY => {
+      PostQuitMessage(0);
+      LRESULT(0)
+    }
+    WM_ACTIVATEAPP | WM_ACTIVATE | WM_COMMAND | WM_SYSCOMMAND => pass_on(m, a, l),
+    _ if (WM_USER..0xC000).contains(&m) => pass_on(m, a, l),
+    _ => DefWindowProcW(w, m, a, l),
+  }
+}
+
+pub fn start(tell: impl Fn(Told) + Send + 'static) {
+  std::thread::spawn(move || unsafe {
+    super::com_ui();
+    SHELF.set(Some(Shelf { icons: vec![], tell: Box::new(tell) }));
+    let me = GetModuleHandleW(None).unwrap_or_default();
+    let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: me.into(), lpszClassName: w!("Shell_TrayWnd"), ..Default::default() };
+    RegisterClassW(&class);
+    let Ok(w) = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Shell_TrayWnd"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(me.into()), None) else { return };
+    OURS.store(w.0 as isize, Ordering::Relaxed);
+    let _ = ChangeWindowMessageFilterEx(w, WM_COPYDATA, MSGFLT_ALLOW, None);
+    raise();
+    let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
+    let mut m = MSG::default();
+    while GetMessageW(&mut m, None, 0, 0).as_bool() {
+      DispatchMessageW(&m);
+    }
+    OURS.store(0, Ordering::Relaxed);
+    SHELF.set(None);
+    let _ = UnregisterClassW(w!("Shell_TrayWnd"), Some(me.into()));
+  });
+}
+
+pub fn raise() {
+  let w = OURS.load(Ordering::Relaxed);
+  if w != 0 {
+    let _ = unsafe { SetWindowPos(win::handle(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) };
+  }
+}
+
+pub fn stop() {
+  let w = OURS.load(Ordering::Relaxed);
+  if w != 0 {
+    let _ = unsafe { PostMessageW(Some(win::handle(w)), STOP, WPARAM(0), LPARAM(0)) };
+  }
+}
+
+pub fn click(t: &Tray, right: bool) {
+  let mut at = POINT::default();
+  unsafe {
+    let _ = GetCursorPos(&mut at);
+    let _ = AllowSetForegroundWindow(win::process_of(win::handle(t.owner)));
+  }
+  let send = |m: u32| {
+    let (a, l) = if t.version >= 4 {
+      ((at.x as u16 as usize) | ((at.y as u16 as usize) << 16), (m & 0xffff) as isize | ((t.id as u16 as isize) << 16))
+    } else {
+      (t.id as usize, m as isize)
+    };
+    let _ = unsafe { PostMessageW(Some(win::handle(t.owner)), t.callback, WPARAM(a), LPARAM(l)) };
+  };
+  if right {
+    send(WM_RBUTTONDOWN);
+    send(WM_RBUTTONUP);
+    if t.version >= 3 {
+      send(WM_CONTEXTMENU);
+    }
+  } else {
+    send(WM_LBUTTONDOWN);
+    send(WM_LBUTTONUP);
+    if t.version >= 3 {
+      send(WM_USER);
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn message(kind: u32, flags: u32, tip: &str) -> Vec<u8> {
+    let mut b = vec![0u8; 8 + 956];
+    let mut put = |i: usize, v: u32| b[i..i + 4].copy_from_slice(&v.to_le_bytes());
+    put(0, SIGNATURE);
+    put(4, kind);
+    put(8, 956);
+    put(12, 77);
+    put(16, 5);
+    put(20, flags);
+    put(24, 0x8001);
+    put(8 + 800, 4);
+    for (i, c) in tip.encode_utf16().enumerate() {
+      b[32 + i * 2..34 + i * 2].copy_from_slice(&c.to_le_bytes());
+    }
+    b
+  }
+
+  #[test]
+  fn reads_the_notification_area_layout() {
+    let d = parse(&message(ADD, HAS_MESSAGE | HAS_TIP, "Volume: 40%")).unwrap();
+    assert_eq!((d.message, d.owner, d.id, d.callback, d.version, d.tip.as_str()), (ADD, 77, 5, 0x8001, 4, "Volume: 40%"));
+    assert_eq!(key(&d), "77:5");
+  }
+
+  #[test]
+  fn short_or_foreign_messages_are_ignored() {
+    assert!(parse(&[]).is_none());
+    assert!(parse(&[1; 40]).is_none());
+    let mut b = message(ADD, 0, "x");
+    b.truncate(60);
+    assert_eq!(parse(&b).unwrap().version, 0);
+    b.truncate(12);
+    assert!(parse(&b).is_none());
+  }
+}

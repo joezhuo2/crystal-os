@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::stats::{self, IslandStats};
+use super::stats::Stats;
 
 const BATTERY_LOW: f32 = 20.0;
 const TEMP_HIGH: f32 = 85.0;
@@ -9,14 +9,14 @@ const MEMORY_HIGH: f32 = 90.0;
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandWarning {
+pub struct Warning {
   pub kind: String,
   pub message: String,
   pub detail: Option<String>,
 }
 
-fn warning(kind: &str, message: impl Into<String>, detail: Option<String>) -> IslandWarning {
-  IslandWarning {
+fn warning(kind: &str, message: impl Into<String>, detail: Option<String>) -> Warning {
+  Warning {
     kind: kind.to_string(),
     message: message.into(),
     detail,
@@ -30,7 +30,7 @@ fn app_label(key: &str) -> String {
 }
 
 #[cfg(windows)]
-fn apps_in_use(capability: &str) -> Vec<String> {
+pub fn apps_in_use(capability: &str) -> Vec<String> {
   use winreg::enums::HKEY_CURRENT_USER;
   use winreg::RegKey;
   let base = format!(
@@ -65,11 +65,11 @@ fn apps_in_use(capability: &str) -> Vec<String> {
 }
 
 #[cfg(not(windows))]
-fn apps_in_use(_capability: &str) -> Vec<String> {
+pub fn apps_in_use(_capability: &str) -> Vec<String> {
   Vec::new()
 }
 
-fn evaluate(stats: &IslandStats, mic: &[String], camera: &[String]) -> Vec<IslandWarning> {
+pub fn evaluate(stats: &Stats, mic: &[String], camera: &[String]) -> Vec<Warning> {
   let mut out = Vec::new();
   if !mic.is_empty() {
     out.push(warning("mic", "Microphone in use", Some(mic.join(", "))));
@@ -119,40 +119,24 @@ fn evaluate(stats: &IslandStats, mic: &[String], camera: &[String]) -> Vec<Islan
   out
 }
 
-fn current() -> Vec<IslandWarning> {
-  let stats = stats::sample();
-  evaluate(
-    &stats,
-    &apps_in_use("microphone"),
-    &apps_in_use("webcam"),
-  )
-}
-
-#[tauri::command]
-pub async fn island_warnings() -> Vec<IslandWarning> {
-  tauri::async_runtime::spawn_blocking(current)
-    .await
-    .unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
-  use super::super::stats::{IslandBattery, IslandDisk, IslandGpu};
+  use super::super::stats::{Battery, Card, Disk};
   use super::*;
 
-  fn kinds(w: &[IslandWarning]) -> Vec<&str> {
+  fn kinds(w: &[Warning]) -> Vec<&str> {
     w.iter().map(|w| w.kind.as_str()).collect()
   }
 
   #[test]
   fn quiet_system_has_no_warnings() {
-    assert!(evaluate(&IslandStats::default(), &[], &[]).is_empty());
+    assert!(evaluate(&Stats::default(), &[], &[]).is_empty());
   }
 
   #[test]
   fn mic_and_camera_carry_app_names() {
     let w = evaluate(
-      &IslandStats::default(),
+      &Stats::default(),
       &["Zoom".into(), "Teams".into()],
       &["Zoom".into()],
     );
@@ -162,19 +146,19 @@ mod tests {
 
   #[test]
   fn battery_needs_low_and_discharging() {
-    let mut s = IslandStats::default();
-    s.battery = Some(IslandBattery { percent: 19.0, charging: false });
+    let mut s = Stats::default();
+    s.battery = Some(Battery { percent: 19.0, charging: false });
     assert_eq!(kinds(&evaluate(&s, &[], &[])), ["battery"]);
-    s.battery = Some(IslandBattery { percent: 19.0, charging: true });
+    s.battery = Some(Battery { percent: 19.0, charging: true });
     assert!(evaluate(&s, &[], &[]).is_empty());
-    s.battery = Some(IslandBattery { percent: 20.0, charging: false });
+    s.battery = Some(Battery { percent: 20.0, charging: false });
     assert!(evaluate(&s, &[], &[]).is_empty());
   }
 
   #[test]
   fn temp_from_gpu_or_cpu() {
-    let mut s = IslandStats::default();
-    s.gpus = vec![IslandGpu { temp: Some(85.0), ..Default::default() }];
+    let mut s = Stats::default();
+    s.gpus = vec![Card { temp: Some(85.0), ..Default::default() }];
     assert_eq!(kinds(&evaluate(&s, &[], &[])), ["temp"]);
     s.gpus[0].temp = Some(84.9);
     assert!(evaluate(&s, &[], &[]).is_empty());
@@ -184,10 +168,10 @@ mod tests {
 
   #[test]
   fn disk_and_memory_thresholds() {
-    let mut s = IslandStats::default();
+    let mut s = Stats::default();
     s.disks = vec![
-      IslandDisk { name: "C:".into(), mount: "C:\\".into(), used: 90, total: 100 },
-      IslandDisk { name: "D:".into(), mount: "D:\\".into(), used: 89, total: 100 },
+      Disk { name: "C:".into(), mount: "C:\\".into(), used: 90, total: 100 },
+      Disk { name: "D:".into(), mount: "D:\\".into(), used: 89, total: 100 },
     ];
     s.ram = 90.0;
     let w = evaluate(&s, &[], &[]);

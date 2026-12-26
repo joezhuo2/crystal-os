@@ -10,7 +10,7 @@ use sysinfo::{
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandGpu {
+pub struct Card {
   pub name: String,
   pub kind: String,
   pub usage: f32,
@@ -21,7 +21,7 @@ pub struct IslandGpu {
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandDisk {
+pub struct Disk {
   pub name: String,
   pub mount: String,
   pub used: u64,
@@ -30,14 +30,14 @@ pub struct IslandDisk {
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandBattery {
+pub struct Battery {
   pub percent: f32,
   pub charging: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandStats {
+pub struct Stats {
   pub cpu: f32,
   pub cpu_temp: Option<f32>,
   pub cpu_mhz: Option<u32>,
@@ -45,16 +45,16 @@ pub struct IslandStats {
   pub ram: f32,
   pub ram_used: u64,
   pub ram_total: u64,
-  pub gpus: Vec<IslandGpu>,
-  pub disks: Vec<IslandDisk>,
+  pub gpus: Vec<Card>,
+  pub disks: Vec<Disk>,
   pub net_down: u64,
   pub net_up: u64,
-  pub battery: Option<IslandBattery>,
+  pub battery: Option<Battery>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct IslandProcess {
+pub struct Process {
   pub name: String,
   pub count: u32,
   pub pid: u32,
@@ -69,13 +69,13 @@ pub struct IslandProcess {
 const CACHE_TTL: Duration = Duration::from_millis(1000);
 const DISK_TTL: Duration = Duration::from_secs(90);
 
-type DiskCache = Option<(Instant, Vec<IslandDisk>)>;
+type DiskCache = Option<(Instant, Vec<Disk>)>;
 
 struct Sampler {
   sys: System,
   networks: Networks,
   last_net: Instant,
-  last: Option<(Instant, IslandStats)>,
+  last: Option<(Instant, Stats)>,
   disks: DiskCache,
   #[cfg(windows)]
   gpu: Option<win::Gpu>,
@@ -96,7 +96,7 @@ impl Sampler {
     }
   }
 
-  fn sample(&mut self) -> IslandStats {
+  fn sample(&mut self) -> Stats {
     if let Some((at, stats)) = &self.last {
       if at.elapsed() < CACHE_TTL {
         return stats.clone();
@@ -123,7 +123,7 @@ impl Sampler {
     let cpus = self.sys.cpus();
     let mhz = cpus.iter().map(|c| c.frequency()).sum::<u64>() / cpus.len().max(1) as u64;
 
-    let stats = IslandStats {
+    let stats = Stats {
       cpu: self.sys.global_cpu_usage().clamp(0.0, 100.0),
       cpu_temp,
       cpu_mhz: live_mhz.or((mhz > 0).then_some(mhz as u32)),
@@ -154,7 +154,7 @@ fn rate(bytes: u64, secs: f64) -> u64 {
   (bytes as f64 / secs) as u64
 }
 
-fn cached_disks(cache: &mut DiskCache, now: Instant, load: impl FnOnce() -> Vec<IslandDisk>) -> Vec<IslandDisk> {
+fn cached_disks(cache: &mut DiskCache, now: Instant, load: impl FnOnce() -> Vec<Disk>) -> Vec<Disk> {
   match cache {
     Some((at, list)) if now.saturating_duration_since(*at) < DISK_TTL => list.clone(),
     _ => {
@@ -165,14 +165,14 @@ fn cached_disks(cache: &mut DiskCache, now: Instant, load: impl FnOnce() -> Vec<
   }
 }
 
-fn disks() -> Vec<IslandDisk> {
-  let mut out: Vec<IslandDisk> =
+fn disks() -> Vec<Disk> {
+  let mut out: Vec<Disk> =
     Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing().with_storage())
       .iter()
       .filter(|d| d.total_space() > 0 && !d.is_removable())
       .map(|d| {
         let mount = d.mount_point().to_string_lossy().into_owned();
-        IslandDisk {
+        Disk {
           name: mount.trim_end_matches(['\\', '/']).to_string(),
           mount,
           used: d.total_space().saturating_sub(d.available_space()),
@@ -185,7 +185,7 @@ fn disks() -> Vec<IslandDisk> {
 }
 
 #[cfg(windows)]
-fn battery() -> Option<IslandBattery> {
+fn battery() -> Option<Battery> {
   use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
   const NO_BATTERY: u8 = 128;
   const CHARGING: u8 = 8;
@@ -193,14 +193,14 @@ fn battery() -> Option<IslandBattery> {
   let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
   let ok = unsafe { GetSystemPowerStatus(&mut s) } != 0;
   (ok && s.BatteryFlag != UNKNOWN && s.BatteryFlag & NO_BATTERY == 0 && s.BatteryLifePercent <= 100)
-    .then(|| IslandBattery {
+    .then(|| Battery {
       percent: f32::from(s.BatteryLifePercent),
       charging: s.ACLineStatus == 1 || s.BatteryFlag & CHARGING != 0,
     })
 }
 
 #[cfg(not(windows))]
-fn battery() -> Option<IslandBattery> {
+fn battery() -> Option<Battery> {
   None
 }
 
@@ -209,7 +209,7 @@ fn sampler() -> &'static Mutex<Sampler> {
   S.get_or_init(|| Mutex::new(Sampler::new()))
 }
 
-pub fn sample() -> IslandStats {
+pub fn sample() -> Stats {
   sampler().lock().map(|mut s| s.sample()).unwrap_or_default()
 }
 
@@ -247,14 +247,14 @@ fn display_name(name: String) -> String {
   }
 }
 
-fn group(rows: Vec<ProcRow>) -> Vec<IslandProcess> {
-  let mut groups: HashMap<String, IslandProcess> = HashMap::new();
+fn group(rows: Vec<ProcRow>) -> Vec<Process> {
+  let mut groups: HashMap<String, Process> = HashMap::new();
   let mut heaviest: HashMap<String, (f32, u64)> = HashMap::new();
   for r in rows {
     let name = display_name(r.name);
     let key = name.to_lowercase();
     let weight = (r.cpu, r.memory);
-    let g = groups.entry(key.clone()).or_insert_with(|| IslandProcess {
+    let g = groups.entry(key.clone()).or_insert_with(|| Process {
       name,
       ..Default::default()
     });
@@ -270,7 +270,7 @@ fn group(rows: Vec<ProcRow>) -> Vec<IslandProcess> {
       g.path = r.path;
     }
   }
-  let mut list: Vec<IslandProcess> = groups.into_values().collect();
+  let mut list: Vec<Process> = groups.into_values().collect();
   for g in &mut list {
     g.cpu = g.cpu.clamp(0.0, 100.0);
     g.gpu = g.gpu.clamp(0.0, 100.0);
@@ -294,7 +294,7 @@ fn gpu_by_pid() -> HashMap<u32, f32> {
   HashMap::new()
 }
 
-fn top_processes() -> Vec<IslandProcess> {
+pub fn top_processes() -> Vec<Process> {
   let gpu = gpu_by_pid();
   let Ok(mut p) = procs().lock() else {
     return Vec::new();
@@ -366,7 +366,7 @@ fn descends_from(parent_of: impl Fn(Pid) -> Option<Pid>, mut pid: Pid, root: Pid
   false
 }
 
-fn end_processes(name: String) -> Result<u32, String> {
+pub fn end_processes(name: String) -> Result<u32, String> {
   if is_protected(&name) {
     return Err(format!("{name} is a Windows system process"));
   }
@@ -394,27 +394,6 @@ fn end_processes(name: String) -> Result<u32, String> {
   }
 }
 
-#[tauri::command]
-pub async fn island_end_process(name: String) -> Result<u32, String> {
-  tauri::async_runtime::spawn_blocking(move || end_processes(name))
-    .await
-    .map_err(|err| err.to_string())?
-}
-
-#[tauri::command]
-pub async fn island_stats() -> IslandStats {
-  tauri::async_runtime::spawn_blocking(sample)
-    .await
-    .unwrap_or_default()
-}
-
-#[tauri::command]
-pub async fn island_processes() -> Vec<IslandProcess> {
-  tauri::async_runtime::spawn_blocking(top_processes)
-    .await
-    .unwrap_or_default()
-}
-
 #[cfg(windows)]
 mod win {
   use std::collections::HashMap;
@@ -425,7 +404,7 @@ mod win {
     PdhOpenQueryW,
   };
 
-  use super::IslandGpu;
+  use super::Card;
 
   const THERMAL: usize = 0;
   const ENGINE: usize = 1;
@@ -550,7 +529,7 @@ mod win {
       })
     }
 
-    pub fn read(&self) -> (Vec<IslandGpu>, Option<f32>, Option<f32>, Option<u32>) {
+    pub fn read(&self) -> (Vec<Card>, Option<f32>, Option<f32>, Option<u32>) {
       if !self.query.collect() {
         return (Vec::new(), None, None, None);
       }
@@ -572,7 +551,7 @@ mod win {
       let gpus = self
         .adapters
         .iter()
-        .map(|a| IslandGpu {
+        .map(|a| Card {
           name: a.name.clone(),
           kind: kind_for(a.dedicated).to_string(),
           usage: usage.get(&a.key).copied().unwrap_or(0.0),
@@ -913,7 +892,7 @@ mod tests {
 
   #[test]
   fn disks_are_reread_only_after_the_ttl() {
-    let disk = |used| IslandDisk { used, ..Default::default() };
+    let disk = |used| Disk { used, ..Default::default() };
     let start = Instant::now();
     let mut cache = None;
     assert_eq!(cached_disks(&mut cache, start, || vec![disk(1)])[0].used, 1);

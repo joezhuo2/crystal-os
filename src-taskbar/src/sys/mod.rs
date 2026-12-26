@@ -1,11 +1,17 @@
 pub mod apps;
 pub mod audio;
 pub mod clip;
+pub mod drops;
+pub mod light;
 pub mod media;
 pub mod net;
 pub mod notes;
 pub mod pictures;
+pub mod stats;
+pub mod timing;
+pub mod tray;
 pub mod wallpaper;
+pub mod warnings;
 pub mod watch;
 pub mod windows;
 
