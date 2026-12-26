@@ -6,7 +6,6 @@ use crate::lens::Scene;
 use crate::pane::Pane;
 use crate::sys::{self, pictures, windows as win};
 use crate::theme::{hex, Theme};
-use crate::when;
 use serde_json::json;
 use std::rc::Rc;
 use windows::Win32::Foundation::{HWND, RECT};
@@ -120,7 +119,7 @@ pub fn picture(gpu: &Gpu, a: &App, t: Theme, size: (i32, i32), scale: f32, light
   let screen = win::Screen { id: 1, area, work: area, scale, main: true };
   let mut p = Pane::new(screen, HWND::default(), HWND::default(), place);
   let px = wallpaper(size.0 as usize, size.1 as usize, light);
-  p.set_scene(Scene::new(size.0 as usize, size.1 as usize, &px));
+  p.set_scene(Scene { w: size.0 as usize, h: size.1 as usize, bgra: px.clone() });
   prepare(&mut p);
   let (w, h) = (size.0 as u32, (place.bottom - place.top) as u32);
   let cut = px[(place.top as usize * w as usize * 4)..].to_vec();
@@ -154,7 +153,7 @@ const RINGS: [&str; 7] = ["cpu", "ram", "igpu", "gpu", "disk", "network", "limit
 
 fn hover(p: &mut Pane, ring: &str) {
   p.memory.hot = Some(format!("bar/{ring}"));
-  p.tip = Some(crate::pane::Tip { text: "\n".into(), at: rect(700.0, p.size().1 - 40.0, 30.0, 40.0), since: std::time::Instant::now() });
+  p.tip = Some(crate::pane::Tip { key: format!("bar/{ring}"), text: "\n".into(), at: rect(700.0, p.size().1 - 40.0, 30.0, 40.0), since: std::time::Instant::now(), left: None });
   p.tip_shown = true;
 }
 
@@ -284,10 +283,88 @@ fn every_panel_draws_and_stays_inside() {
 }
 
 #[test]
-fn a_date_is_shown_when_nothing_else_is() {
+fn luma_is_shown_when_nothing_else_is() {
   let dir = tempfile::tempdir().unwrap();
-  let a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
-  assert_eq!(crate::pill::pick(&a).text, when::local(a.now).day.written("dddd"));
+  let mut a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
+  let said = |a: &App| (crate::pill::pick(a).text, crate::pill::pick(a).detail);
+  assert_eq!(said(&a), ("Luma".into(), "".into()));
+  a.today_data = crate::data::read(&json!({ "at": 1, "mail": [{ "id": "m" }], "events": [{ "id": "t", "kind": "task", "at": a.now * 1000 }], "ledger": { "pl": 5.0, "currency": "USD" }, "study": { "due": 12 }, "orbit": { "habits": [{ "id": "h", "done": true }, { "id": "i" }] } }));
+  assert_eq!(said(&a).0, "Luma");
+  a.luma_up = true;
+  let (first, rest) = said(&a);
+  assert_eq!(first, "1 task today");
+  assert!(rest.ends_with("today · 12 cards to review · 1 habit left"), "{rest}");
+  a.cfg.private = true;
+  assert_eq!(said(&a).1, "1 mail for you · 12 cards to review · 1 habit left");
+}
+
+#[test]
+fn a_chrome_profile_is_chrome() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
+  a.installed = [("Chrome", "Google Chrome"), ("Chrome.Apps.Mail", "Mail")].map(|(id, name)| sys::apps::App { id: id.into(), name: name.into() }).to_vec();
+  assert_eq!(a.known_app("Chrome.UserData.Profile2"), Some("Chrome"));
+  assert_eq!(a.known_app("chrome.apps.mail"), Some("Chrome.Apps.Mail"));
+  assert_eq!(a.known_app("ChromeBeta"), None);
+  assert_eq!(a.known_app("C:\\Chrome.exe"), None);
+}
+
+#[test]
+fn a_tip_travels_to_the_next_piece_and_leaves_after_a_moment() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let (mut p, _) = picture(&gpu, &a, t, (1920, 1080), 1.0, false, |p| hover(p, "cpu"));
+  let frame = |p: &mut Pane| {
+    (p.memory.anims.pace, p.memory.anims.reduced) = (1.0, false);
+    p.memory.anims.begin(0.03);
+    p.memory.hits.clear();
+    gpu.picture(1920, p.size().1 as u32, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+    p.memory.anims.end();
+  };
+  let from = p.memory.anims.value("tip~x").unwrap();
+  p.leave_tip();
+  assert!(p.tip.is_some() && p.next_tip().is_some());
+  hover(&mut p, "limits");
+  frame(&mut p);
+  frame(&mut p);
+  let on_the_way = p.memory.anims.value("tip~x").unwrap();
+  (0..20).for_each(|_| frame(&mut p));
+  let there = p.memory.anims.value("tip~x").unwrap();
+  assert!(from < on_the_way && on_the_way < there, "{from} {on_the_way} {there}");
+  p.leave_tip();
+  p.tip.as_mut().unwrap().left = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(1));
+  (0..20).for_each(|_| frame(&mut p));
+  assert!(p.tip.is_none() && !p.tip_shown);
+}
+
+#[test]
+fn a_panel_over_an_app_is_solid_and_glass_over_the_desktop() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let mut a = demo(dir.path(), false);
+  a.open = Some(Open { panel: Panel::Quick, screen: 1, from: "quick".into(), at: None });
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+  let corner = |apps: Vec<crate::geom::Rect>| {
+    let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+    p.set_scene(Scene::flat(1920, 1080, [250, 250, 250]));
+    let mut px = vec![];
+    for _ in 0..60 {
+      p.memory.anims.pace = 1.0;
+      p.memory.anims.begin(0.03);
+      p.memory.hits.clear();
+      px = gpu.picture(1920, 1080, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+      p.memory.anims.end();
+      p.apps.clone_from(&apps);
+    }
+    let at = (p.panel_at.x as usize + 6, p.panel_at.mid().1 as usize);
+    px[(at.1 * 1920 + at.0) * 4]
+  };
+  assert!(corner(vec![]) > 40);
+  assert_eq!(corner(vec![rect(0.0, 0.0, 1920.0, 1032.0)]), 0x16);
+  assert!(corner(vec![rect(0.0, 0.0, 300.0, 300.0)]) > 40);
 }
 
 #[test]

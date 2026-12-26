@@ -360,6 +360,24 @@ impl App {
     }
   }
 
+  pub fn luma_app(&self) -> Option<&str> {
+    self.installed.iter().find(|a| a.name.eq_ignore_ascii_case("Luma")).map(|a| a.id.as_str())
+  }
+
+  pub fn known_app(&self, id: &str) -> Option<&str> {
+    let starts = |a: &&apps::App| !apps::is_path(id) && id.get(..a.id.len()).is_some_and(|s| s.eq_ignore_ascii_case(&a.id)) && id[a.id.len()..].starts_with('.');
+    let same = self.installed.iter().find(|a| a.id.eq_ignore_ascii_case(id));
+    same.or_else(|| self.installed.iter().filter(starts).max_by_key(|a| a.id.len())).map(|a| a.id.as_str())
+  }
+
+  fn name_apps(&self, list: &mut [win::Win]) {
+    for w in list {
+      if let Some(id) = self.known_app(&w.app).filter(|id| *id != w.app) {
+        w.app = id.into();
+      }
+    }
+  }
+
   pub fn name_of(&self, id: &str) -> String {
     let named = self.installed.iter().find(|a| a.id.eq_ignore_ascii_case(id)).map(|a| a.name.clone());
     named.or_else(|| self.windows.iter().find(|w| w.app.eq_ignore_ascii_case(id)).and_then(|w| self.installed.iter().find(|a| a.id.eq_ignore_ascii_case(&w.exe)).map(|a| a.name.clone()))).unwrap_or_else(|| {
@@ -431,7 +449,8 @@ impl App {
   }
 
   pub fn look_at_windows(&mut self) -> bool {
-    let list = win::list();
+    let mut list = win::list();
+    self.name_apps(&mut list);
     let front = win::front();
     let changed = list != self.windows || front != self.front;
     if !changed {
@@ -1370,7 +1389,7 @@ impl App {
       Some(p) => later(move || {
         apps::open(&p.to_string_lossy(), "", None);
       }),
-      None => match self.installed.iter().find(|a| a.name.eq_ignore_ascii_case("Luma")).map(|a| a.id.clone()) {
+      None => match self.luma_app().map(String::from) {
         Some(id) => self.launch(&id),
         None => self.say('\u{E783}', "Luma was not found", "Open it from its folder", Mood::Bad),
       },
@@ -1629,6 +1648,9 @@ impl App {
           self.cfg.pins = Some(pins);
           self.save_config();
         }
+        let mut list = std::mem::take(&mut self.windows);
+        self.name_apps(&mut list);
+        self.windows = list;
         self.arrange_slots();
         self.search();
       }

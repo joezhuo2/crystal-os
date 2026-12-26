@@ -550,11 +550,12 @@ impl Host {
     if p.memory.hot != key {
       p.memory.hot = key.clone();
       p.dirty = true;
-      p.tip = hot.as_ref().filter(|h| h.tip && !h.name.is_empty()).map(|h| {
+      if let Some(h) = hot.as_ref().filter(|h| h.tip && !h.name.is_empty()) {
         let wait = if h.name.contains('\n') { Duration::from_millis(80) } else { crate::pane::TIP_AFTER };
-        crate::pane::Tip { text: h.name.clone(), at: h.at, since: Instant::now().checked_sub(crate::pane::TIP_AFTER - wait).unwrap_or_else(Instant::now) }
-      });
-      p.tip_shown = p.tip_shown && p.tip.is_some();
+        p.tip = Some(crate::pane::Tip { key: h.key.clone(), text: h.name.clone(), at: h.at, since: Instant::now().checked_sub(crate::pane::TIP_AFTER - wait).unwrap_or_else(Instant::now), left: None });
+      } else {
+        p.leave_tip();
+      }
       let hand = hot.as_ref().is_some_and(|h| h.role == Role::Field);
       unsafe { SetCursor(LoadCursorW(None, if hand { IDC_IBEAM } else { IDC_ARROW }).ok()) };
     }
@@ -1086,7 +1087,8 @@ impl Host {
       Ev::Leave(w) => {
         if let Some(i) = self.pane(w).filter(|_| self.sliding.is_none()) {
           let p = &mut self.panes[i];
-          (p.memory.mouse, p.memory.hot, p.tip, p.tip_shown, p.near) = (None, None, None, false, false);
+          (p.memory.mouse, p.memory.hot, p.near) = (None, None, false);
+          p.leave_tip();
           p.dirty = true;
           self.preview_hover(i, None);
         }

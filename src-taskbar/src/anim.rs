@@ -141,11 +141,12 @@ impl Anims {
   }
 
   pub fn value(&self, key: &str) -> Option<f32> {
-    self.map.get(key).map(|s| s.at)
+    self.map.get(key).map(|s| s.at).or_else(|| self.glides.get(key).map(|g| g.at))
   }
 
   pub fn forget(&mut self, prefix: &str) {
     self.map.retain(|k, _| !k.starts_with(prefix));
+    self.glides.retain(|k, _| !k.starts_with(prefix));
   }
 }
 

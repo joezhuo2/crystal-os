@@ -370,7 +370,7 @@ Section ids: shortcuts, keymap, modules, navbar, startup, taskbar, converter, ai
 Bottom or top of every screen. It draws itself; no web page is involved.
 
 ```
- [weather | pill (calendar, music, chats ...)]  [apps]  [rings | AI plan]  [tray]  [Wi-Fi volume battery | clock]
+ [pill (Luma's day, music, chats ...) | weather]  [apps]  [rings | AI plan]  [tray]  [Wi-Fi volume battery | clock]
                       | click
                       v
  +------------------------------------------------------------+
@@ -382,7 +382,7 @@ Bottom or top of every screen. It draws itself; no web page is involved.
 | Region | What you see | File | Component/function |
 |---|---|---|---|
 | Pieces of the bar | Weather, pill, app icons, tray icons, rings, AI plan, status, clock | `src-taskbar/src/views/bar.rs` | `plan`, `draw`, `plan_rings` |
-| What the pill shows | One thing at a time, the most urgent first | `src-taskbar/src/pill.rs` | `pick`, `mode` |
+| What the pill shows | One thing at a time, the most urgent first; with nothing urgent, Luma's day | `src-taskbar/src/pill.rs` | `pick`, `mode`, `luma` |
 | Main panel, Now tab | Music, next events, timer | `src-taskbar/src/views/home.rs` | `draw`, `media` |
 | Luma tab | Ledger, Courier, cards, Orbit, Observatory, free time | `src-taskbar/src/views/luma.rs` | `draw` |
 | Agents tab | Claude Code and Nova chats, approvals, questions | `src-taskbar/src/views/tabs.rs` | `agents` |

@@ -89,7 +89,7 @@ pub fn scene(at: RECT) -> Scene {
         px[to..to + 3].copy_from_slice(&img.bgra[from..from + 3]);
       }
     }
-    Some(Scene::new(w, h, &px))
+    Some(Scene { w, h, bgra: px })
   })();
   drawn.unwrap_or_else(|| Scene::flat(w, h, ground))
 }

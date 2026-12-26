@@ -609,11 +609,11 @@ The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomod
 
 ## Taskbar
 
-A taskbar of Luma's own that replaces the Windows one (Windows 11, off by default). Turn it on in **Settings → Taskbar**. Every ring, item, key and pill message there has its own switch. The bar is made of floating pieces of liquid glass that bend the wallpaper behind them, with as little frost as the text needs.
+A taskbar of Luma's own that replaces the Windows one (Windows 11, off by default). Turn it on in **Settings → Taskbar**. Every ring, item, key and pill message there has its own switch. The bar is made of floating pieces of liquid glass that bend the wallpaper behind them, with as little frost as the text needs. A piece or panel that lies over an app window is a solid card instead.
 
 **The Windows taskbar always comes back.** It returns when you turn the Luma taskbar off, when Luma quits, and when the bar crashes or is ended: a second small process watches the bar and restores it. `luma-bar.exe --restore` does the same by hand.
 
-- **Pill.** The calendar, with the weather to its right. It shows the most urgent thing: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, the next event, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
+- **Pill.** Luma, with the weather to its right. With nothing urgent it sums up your day in Luma: tasks today, mail for you, today's result, cards to review and habits left. Otherwise it shows the most urgent thing: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, an event in the next 15 minutes, an exam in the next two weeks, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
 - **Apps.** Pinned and open apps. Drag to reorder, drag an app from Start or an open one between the pins to pin it there, hover for live previews, middle click for a new window (or to close, by choice), `Win+1` to `Win+9`.
 - **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep and shown as such.
 - **AI plan.** Your limits from Nova: 5 hours inside, 7 days outside. Click for the next login, right-click for all. A JSON file can add limits of your own.

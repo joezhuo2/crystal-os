@@ -1,4 +1,5 @@
 use crate::geom::{rect, Rect};
+use crate::lens::{Backdrop, Lens, Look};
 use crate::theme::Color;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -87,7 +88,15 @@ struct Shaped {
   used: u64,
 }
 
+pub struct Sheet {
+  view: ID3D11RenderTargetView,
+  bitmap: ID2D1Bitmap1,
+  pub w: u32,
+  pub h: u32,
+}
+
 pub struct Gpu {
+  pub lens: Lens,
   d3d: ID3D11Device,
   d2d_factory: ID2D1Factory1,
   dc: ID2D1DeviceContext,
@@ -166,6 +175,7 @@ impl Gpu {
       let ends = D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, dashCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, miterLimit: 1.0, ..Default::default() };
       let round = d2d_factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&ends, None)?;
       let mut gpu = Gpu {
+        lens: Lens::new(&d3d)?,
         d3d,
         d2d_factory,
         dc,
@@ -199,6 +209,17 @@ impl Gpu {
 
   pub fn lost(&self) -> bool {
     unsafe { self.d3d.GetDeviceRemovedReason().is_err() }
+  }
+
+  pub fn sheet(&self, w: u32, h: u32) -> Result<Sheet> {
+    let (texture, view) = self.lens.sheet(w, h)?;
+    let bitmap = unsafe { self.dc.CreateBitmapFromDxgiSurface(&texture.cast::<IDXGISurface>()?, Some(&bitmap_props(D2D1_BITMAP_OPTIONS_NONE)))? };
+    Ok(Sheet { view, bitmap, w, h })
+  }
+
+  pub fn glass(&self, from: &Backdrop, shape: Rect, radius: f32, look: Look, to: &Sheet) {
+    let _ = unsafe { self.dc.Flush(None, None) };
+    self.lens.draw(from, shape, radius, look, &to.view, (to.w, to.h));
   }
 
   pub fn surface(&self, window: HWND, w: u32, h: u32) -> Result<Surface> {
@@ -600,6 +621,21 @@ impl<'a> Canvas<'a> {
       let place = D2D1_BRUSH_PROPERTIES { opacity, transform: Matrix3x2 { M11: k, M12: 0.0, M21: 0.0, M22: k, M31: at.x, M32: at.y } };
       if let Ok(paint) = self.gpu.dc.CreateBitmapBrush(&b, Some(&brush), Some(&place)) {
         self.gpu.dc.FillRoundedRectangle(&self.rounded(if cover { r } else { at }, q), &paint);
+      }
+    }
+  }
+
+  pub fn sheet(&self, s: &Sheet, r: Rect, q: f32, opacity: f32) {
+    if !self.seen(r) || opacity <= 0.002 {
+      return;
+    }
+    self.aim();
+    let look = D2D1_BITMAP_BRUSH_PROPERTIES1 { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_INTERPOLATION_MODE_LINEAR };
+    let k = 1.0 / self.scale;
+    let place = D2D1_BRUSH_PROPERTIES { opacity, transform: Matrix3x2 { M11: k, M12: 0.0, M21: 0.0, M22: k, M31: r.x, M32: r.y } };
+    unsafe {
+      if let Ok(paint) = self.gpu.dc.CreateBitmapBrush(&s.bitmap, Some(&look), Some(&place)) {
+        self.gpu.dc.FillRoundedRectangle(&self.rounded(r, q), &paint);
       }
     }
   }
