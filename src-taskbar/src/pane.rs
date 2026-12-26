@@ -47,8 +47,8 @@ pub struct Pane {
   pub apps: Vec<Rect>,
   pub gen: u64,
   glass: HashMap<&'static str, Glass>,
-  pub shown: Option<Open>,
-  pub panel_at: Rect,
+  pub shown: [Option<Open>; 2],
+  pub panel_at: [Rect; 2],
   pub pieces: Vec<Rect>,
   pub dirty: bool,
   pub last: Instant,
@@ -71,7 +71,7 @@ impl Pane {
   pub fn new(screen: Screen, show: HWND, input: HWND, place: RECT) -> Pane {
     Pane {
       screen, show, input, surface: None, memory: Memory::default(), scene: None, back: None, apps: vec![], gen: 0, glass: HashMap::new(),
-      shown: None, panel_at: Rect::default(), pieces: vec![], dirty: true, last: Instant::now(), region: vec![], thumbs: HashMap::new(), hidden: false, gone: false, near: false,
+      shown: [None, None], panel_at: [Rect::default(); 2], pieces: vec![], dirty: true, last: Instant::now(), region: vec![], thumbs: HashMap::new(), hidden: false, gone: false, near: false,
       tip: None, tip_shown: false, place,
     }
   }
@@ -184,7 +184,8 @@ impl Pane {
       bar::draw(&mut u, a, &plan);
       self.memory = m;
     }
-    self.panel(a, t, c, &plan, (w, h), y);
+    self.panel(0, a, t, c, &plan, (w, h), y);
+    self.panel(1, a, t, c, &plan, (w, h), y);
     if let Some(d) = a.carried.as_ref().filter(|d| d.to.is_none() && d.screen == self.screen.id) {
       let u = Ui { c, t, m: &mut self.memory, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: false };
       u.picture_or(a.picture(&format!("app:{}", d.id)), rect(d.at.0 - 18.0, d.at.1 - 18.0, 36.0, 36.0), 0.0, '\u{E71D}');
@@ -200,21 +201,24 @@ impl Pane {
     self.memory.hits.iter().find(|h| h.key == key).map(|h| h.at).unwrap_or(plan.pill)
   }
 
-  fn panel(&mut self, a: &App, t: Theme, c: &mut Canvas, plan: &bar::Plan, (w, h): (f32, f32), y: f32) {
-    let here = a.open.as_ref().filter(|o| o.screen == self.screen.id).cloned();
-    let fresh = self.shown.is_none();
+  fn panel(&mut self, n: usize, a: &App, t: Theme, c: &mut Canvas, plan: &bar::Plan, (w, h): (f32, f32), y: f32) {
+    let name = ["panel", "menu"][n];
+    let here = [&a.open, &a.over][n].as_ref().filter(|o| o.screen == self.screen.id).cloned();
+    let fresh = self.shown[n].is_none();
     if let Some(o) = &here {
-      if self.shown.as_ref() != Some(o) {
-        let same = self.shown.as_ref().is_some_and(|s| s.panel == o.panel);
+      if self.shown[n].as_ref() != Some(o) {
+        let same = self.shown[n].as_ref().is_some_and(|s| s.panel == o.panel);
         if !same {
-          self.memory.anims.jump("panel~o", 0.0);
-          self.memory.focus = None;
+          self.memory.anims.jump(&format!("{name}~o"), 0.0);
+          if n == 0 {
+            self.memory.focus = None;
+          }
         }
-        self.shown = Some(o.clone());
+        self.shown[n] = Some(o.clone());
         self.look_under(a);
       }
     }
-    let Some(o) = self.shown.clone() else { return };
+    let Some(o) = self.shown[n].clone() else { return };
     let open = here.is_some();
     let top = a.cfg.edge == Edge::Top;
     let place = format!("{:?}", o.panel);
@@ -253,25 +257,25 @@ impl Pane {
       at = start;
       for (k, v) in [("x", start.x), ("y", start.y), ("w", start.w), ("h", start.h)] {
         if fresh {
-          an.jump(&format!("panel~{k}"), v);
+          an.jump(&format!("{name}~{k}"), v);
         }
-        let v = an.value(&format!("panel~{k}")).unwrap_or(v);
-        an.go(&format!("panel~{k}"), v, feel);
+        let v = an.value(&format!("{name}~{k}")).unwrap_or(v);
+        an.go(&format!("{name}~{k}"), v, feel);
       }
     } else {
       for (k, s, v, out) in [("x", start.x, target.x, &mut at.x), ("y", start.y, target.y, &mut at.y), ("w", start.w, target.w, &mut at.w), ("h", start.h, target.h, &mut at.h)] {
-        *out = if fresh { an.go_from(&format!("panel~{k}"), s, v, feel) } else { an.go(&format!("panel~{k}"), v, feel) };
+        *out = if fresh { an.go_from(&format!("{name}~{k}"), s, v, feel) } else { an.go(&format!("{name}~{k}"), v, feel) };
       }
     }
     (at.w, at.h) = (at.w.max(8.0), at.h.max(8.0));
-    let ink = an.go_from("panel~o", 0.0, if open && known { 1.0 } else { 0.0 }, if open { SOFT } else { CLOSE }).clamp(0.0, 1.0);
-    let body = an.go_from("panel~b", 0.0, open as u8 as f32, QUICK).clamp(0.0, 1.0);
+    let ink = an.go_from(&format!("{name}~o"), 0.0, if open && known { 1.0 } else { 0.0 }, if open { SOFT } else { CLOSE }).clamp(0.0, 1.0);
+    let body = an.go_from(&format!("{name}~b"), 0.0, open as u8 as f32, QUICK).clamp(0.0, 1.0);
     if !open && body < 0.02 {
-      self.shown = None;
-      self.panel_at = Rect::default();
+      self.shown[n] = None;
+      self.panel_at[n] = Rect::default();
       self.memory.scrolls.retain(|k, _| !k.starts_with(&place) && !k.starts_with("home:"));
-      self.glass.remove("panel");
-      self.memory.anims.forget("panel~");
+      self.glass.remove(name);
+      self.memory.anims.forget(&format!("{name}~"));
       self.memory.again = true;
       return;
     }
@@ -284,10 +288,10 @@ impl Pane {
         c.outline(at.pad(0.5), radius, 1.0, t.line);
       }
     } else {
-      let solid = self.solid("panel~solid", to);
-      self.glass(c, "panel", at, radius, Kind::Panel, t, body, solid);
+      let solid = self.solid(&format!("{name}~solid"), to);
+      self.glass(c, name, at, radius, Kind::Panel, t, body, solid);
     }
-    self.panel_at = at;
+    self.panel_at[n] = at;
     let mut m = std::mem::take(&mut self.memory);
     m.place = place.clone();
     let ground = Hit { key: format!("{place}/ground"), at, act: Act::None, menu: None, middle: None, role: Role::Still, name: String::new(), tip: false, on: open, slide: None, drag: None };
@@ -387,9 +391,7 @@ impl Pane {
     } else {
       list.extend(self.pieces.iter().copied());
     }
-    if self.panel_at.w > 0.0 {
-      list.push(self.panel_at);
-    }
+    list.extend(self.panel_at.iter().filter(|r| r.w > 0.0));
     let px: Vec<[i32; 4]> = list.iter().map(|r| [(r.x * k) as i32, (r.y * k) as i32, (r.r() * k).ceil() as i32, (r.b() * k).ceil() as i32]).collect();
     if px == self.region {
       return;

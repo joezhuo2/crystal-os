@@ -175,9 +175,11 @@ pub struct App {
   pub recent: Vec<isize>,
 
   pub open: Option<Open>,
+  pub over: Option<Open>,
   pub tab: Tab,
   pub fields: HashMap<Field, Edit>,
   pub menu: Vec<Item>,
+  pub menu_pick: usize,
   pub preview: Option<String>,
   pub saved: Saved,
 
@@ -289,7 +291,7 @@ impl App {
     let mut a = App {
       cfg, dir, work, wants: vec![], now, today: when::local(now).day,
       screens: vec![], windows: vec![], front: 0, loud: HashSet::new(), slots: vec![], recent: vec![],
-      open: None, tab: Tab::Now, fields, menu: vec![], preview: None, saved,
+      open: None, over: None, tab: Tab::Now, fields, menu: vec![], menu_pick: usize::MAX, preview: None, saved,
       installed: vec![], games: vec![], found: Default::default(), hits: vec![], pick: 0,
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
@@ -584,6 +586,11 @@ impl App {
   }
 
   pub fn show(&mut self, panel: Panel, screen: isize, from: &str, at: Option<(f32, f32)>) {
+    self.over = None;
+    if panel == Panel::Menu && self.open.as_ref().is_some_and(|o| o.screen == screen && from.starts_with(&format!("{:?}/", o.panel))) {
+      self.over = Some(Open { panel, screen, from: from.into(), at });
+      return;
+    }
     if self.open.as_ref().is_some_and(|o| o.panel == panel && o.from == from && o.screen == screen) && panel != Panel::Menu {
       return self.shut();
     }
@@ -656,7 +663,18 @@ impl App {
     }
   }
 
+  pub fn back(&mut self) {
+    if self.over.take().is_none() {
+      self.shut();
+    }
+  }
+
+  pub fn top(&self) -> Option<Panel> {
+    self.over.as_ref().or(self.open.as_ref()).map(|o| o.panel)
+  }
+
   pub fn shut(&mut self) {
+    self.over = None;
     if self.open.is_none() {
       return;
     }
@@ -967,7 +985,7 @@ impl App {
         if self.cfg.middle_closes { self.act(Act::AppClose(id)) } else { self.act(Act::AppNew(id)) }
       }
       Act::Pin(id) => {
-        self.shut();
+        self.back();
         let mut p = self.pins();
         if !p.iter().any(|x| x.eq_ignore_ascii_case(&id)) {
           p.push(id);
@@ -975,7 +993,7 @@ impl App {
         self.set_pins(p);
       }
       Act::Unpin(id) => {
-        self.shut();
+        self.back();
         let p = self.pins().into_iter().filter(|x| !x.eq_ignore_ascii_case(&id)).collect();
         self.set_pins(p);
       }
@@ -1475,7 +1493,7 @@ impl App {
 
   fn open_menu(&mut self, menu: Vec<Item>) {
     self.menu = menu;
-    self.pick = usize::MAX;
+    self.menu_pick = usize::MAX;
   }
 
   pub fn app_menu(&mut self, id: &str) {

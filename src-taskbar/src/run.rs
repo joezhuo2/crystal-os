@@ -488,10 +488,8 @@ impl Host {
     match &act {
       Act::AppMenu(_) | Act::BarMenu => {
         self.a.act(act);
-        let n = self.a.pick;
         let (screen, m) = at.unwrap_or((self.panes.first().map_or(0, |p| p.screen.id), (S24, S24)));
         self.a.show(Panel::Menu, screen, key, Some(m));
-        self.a.pick = n;
       }
       Act::NextLimit if shift() || self.a.limit_shown().is_some_and(|l| !l.1) => self.a.act(Act::Open(Panel::Limits)),
       Act::Edit(f) => {
@@ -520,6 +518,9 @@ impl Host {
   }
 
   fn field(&self) -> Option<Field> {
+    if self.a.over.is_some() {
+      return None;
+    }
     let m = &self.panes[self.open_pane()?].memory;
     let k = m.focus.as_ref()?;
     m.hits.iter().find(|h| h.key == *k).and_then(|h| if let Act::Edit(f) = h.act { Some(f) } else { None })
@@ -756,6 +757,13 @@ impl Host {
     p.memory.show_focus = false;
     let Some(at) = p.memory.mouse else { return };
     let hit = p.under(at).cloned();
+    if !hit.as_ref().is_some_and(|h| h.key.starts_with("Menu/")) && self.a.over.take().is_some() {
+      p.dirty = true;
+      if b == Button::Left && !hit.as_ref().is_some_and(|h| h.key.starts_with("bar/")) {
+        self.pressed = None;
+        return;
+      }
+    }
     p.memory.down = hit.as_ref().map(|h| h.key.clone());
     p.dirty = true;
     self.hover = None;
@@ -836,7 +844,7 @@ impl Host {
   }
 
   fn enter(&mut self, f: Option<Field>) {
-    let panel = self.a.open.as_ref().map(|o| o.panel);
+    let panel = self.a.top();
     let a = &mut self.a;
     let act = match (f, panel) {
       (Some(Field::Start), _) => Act::RunIndex(a.pick),
@@ -846,7 +854,7 @@ impl Host {
       (Some(Field::NoteText | Field::NoteFile), _) => Act::NoteSave,
       (Some(Field::Ticker), _) => Act::StockAdd,
       (Some(Field::WifiKey), _) => a.saved.reveal.clone().map(Act::WifiJoin).unwrap_or(Act::None),
-      (None, Some(Panel::Menu)) if a.pick < a.menu.len() => a.menu[a.pick].act.clone(),
+      (None, Some(Panel::Menu)) if a.menu_pick < a.menu.len() => a.menu[a.menu_pick].act.clone(),
       _ => Act::None,
     };
     if act != Act::None {
@@ -865,7 +873,7 @@ impl Host {
 
   fn step_pick(&mut self, by: i32) {
     let a = &mut self.a;
-    let (n, key, tall) = match a.open.as_ref().map(|o| o.panel) {
+    let (n, key, tall) = match a.top() {
       Some(Panel::Start) => (a.hits.len(), "Start/found", 52.0),
       Some(Panel::Clips) => (a.clips_shown().len(), "Clips/list", 0.0),
       Some(Panel::Menu) => (a.menu.len(), "", 0.0),
@@ -874,7 +882,12 @@ impl Host {
     if n == 0 {
       return;
     }
-    a.pick = if a.pick >= n { if by > 0 { 0 } else { n - 1 } } else { (a.pick as i32 + by).rem_euclid(n as i32) as usize };
+    let next = |pick: usize| if pick >= n { if by > 0 { 0 } else { n - 1 } } else { (pick as i32 + by).rem_euclid(n as i32) as usize };
+    if key.is_empty() {
+      a.menu_pick = next(a.menu_pick);
+      return;
+    }
+    a.pick = next(a.pick);
     let tops: Vec<f32> = if key.starts_with("Clips") { a.clips_shown().iter().map(|c| if matches!(c.what, clip::What::Picture { .. }) { 104.0 } else { 64.0 }).collect() } else { vec![tall; n] };
     let pick = a.pick;
     if let Some(i) = self.open_pane() {
@@ -887,8 +900,9 @@ impl Host {
 
   fn tab_focus(&mut self, back: bool) {
     let Some(i) = self.open_pane() else { return };
+    let menu = self.a.over.is_some();
     let m = &mut self.panes[i].memory;
-    let list: Vec<&Hit> = m.hits.iter().filter(|h| h.role != Role::Still && (h.on || h.at.h <= 0.0)).filter(|h| h.key.contains('/') && !h.key.starts_with("bar/")).collect();
+    let list: Vec<&Hit> = m.hits.iter().filter(|h| h.role != Role::Still && (h.on || h.at.h <= 0.0)).filter(|h| h.key.contains('/') && !h.key.starts_with("bar/") && (!menu || h.key.starts_with("Menu/"))).collect();
     if list.is_empty() {
       return;
     }
@@ -928,7 +942,7 @@ impl Host {
       p.memory.caret_on = true;
     }
     match key {
-      VK_ESCAPE => return self.a.shut(),
+      VK_ESCAPE => return self.a.back(),
       VK_TAB if ctrl => {
         if self.a.is_open(Panel::Home) {
           let i = TABS.iter().position(|t| t.0 == self.a.tab).unwrap_or(0) as i32;
@@ -1010,7 +1024,7 @@ impl Host {
       return;
     }
     if self.field().is_none() {
-      if c == ' ' || !matches!(self.a.open.as_ref().map(|o| o.panel), Some(Panel::Start | Panel::Clips)) {
+      if self.a.over.is_some() || c == ' ' || !matches!(self.a.open.as_ref().map(|o| o.panel), Some(Panel::Start | Panel::Clips)) {
         return;
       }
       if let Some(i) = self.open_pane() {

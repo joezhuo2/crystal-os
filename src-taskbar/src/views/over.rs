@@ -43,9 +43,9 @@ pub fn preview(u: &mut Ui, a: &App, r: Rect) -> f32 {
 }
 
 pub fn switcher_width(a: &App, screen: f32) -> f32 {
-  let n = a.switcher().len().max(2) as f32;
+  let n = a.switcher().len().max(1) as f32;
   let most = ((screen - S32 * 2.0) / (CARD + S8)).floor().clamp(1.0, 6.0);
-  n.min(most) * (CARD + S8) + S8 + S16
+  n.min(most) * (CARD + S8) + S16
 }
 
 pub fn switcher(u: &mut Ui, a: &App, r: Rect) -> f32 {
@@ -94,7 +94,7 @@ pub fn menu(u: &mut Ui, a: &App, r: Rect) -> f32 {
   for (i, m) in a.menu.iter().enumerate() {
     let at = rect(r.x + S4, y, r.w - S8, 36.0);
     let k = format!("m{i}");
-    if i == a.pick {
+    if i == a.menu_pick {
       u.c.fill(at, S8, u.t.press);
     }
     u.feel(&k, at, S8, true);
@@ -112,7 +112,7 @@ pub fn menu(u: &mut Ui, a: &App, r: Rect) -> f32 {
         u.text(&m.label, inner.after(16.0 + S12), BODY, ink);
       }
     }
-    u.hit(&k, at, m.act.clone(), m.on.map(Role::Toggle).unwrap_or(Role::Item(i == a.pick)), &m.label);
+    u.hit(&k, at, m.act.clone(), m.on.map(Role::Toggle).unwrap_or(Role::Item(i == a.menu_pick)), &m.label);
     y += 36.0;
   }
   y - r.y + S4

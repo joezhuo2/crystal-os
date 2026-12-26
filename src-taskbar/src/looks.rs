@@ -271,8 +271,8 @@ fn every_panel_draws_and_stays_inside() {
       a.open = Some(Open { panel, screen: 1, from: "pill".into(), at: None });
       let (p, _) = picture(&gpu, &a, t, (1280, 720), 1.5, false, |_| {});
       let (w, h) = p.size();
-      assert!(p.panel_at.w > 0.0, "{name} never opened");
-      for r in p.pieces.iter().chain([&p.panel_at]) {
+      assert!(p.panel_at[0].w > 0.0, "{name} never opened");
+      for r in p.pieces.iter().chain([&p.panel_at[0]]) {
         assert!(r.x >= 0.0 && r.r() <= w + 0.5 && r.y >= 0.0 && r.b() <= h + 0.5, "{name} full {full}: {r:?} outside {w} by {h}");
       }
       assert!(p.memory.hits.iter().filter(|h| h.on && h.role != crate::ui::Role::Still).all(|h| !h.name.is_empty()), "{name}: a control has no name");
@@ -378,7 +378,7 @@ fn a_panel_over_an_app_is_solid_and_glass_over_the_desktop() {
       p.memory.anims.end();
       p.apps.clone_from(&apps);
     }
-    let at = (p.panel_at.x as usize + 6, p.panel_at.mid().1 as usize);
+    let at = (p.panel_at[0].x as usize + 6, p.panel_at[0].mid().1 as usize);
     px[(at.1 * 1920 + at.0) * 4]
   };
   assert!(corner(vec![]) > 40);
@@ -447,4 +447,38 @@ fn windows_own_volume_network_and_battery_icons_stay_out_of_the_tray() {
   }
   assert!(!sys::tray::doubled("78ae2078e323294282c1e41cb67d5b9c"));
   assert!(!sys::tray::doubled("66958:1"));
+}
+
+#[test]
+fn a_right_click_menu_opens_over_the_app_search_and_leaves_it_open() {
+  let dir = tempfile::tempdir().unwrap();
+  let gpu = Gpu::new().unwrap();
+  let mut a = demo(dir.path(), false);
+  a.show(Panel::Start, 1, "start", None);
+  a.pick = 2;
+  a.app_menu("C:\\Chrome.exe");
+  a.show(Panel::Menu, 1, "Start/t0", Some((600.0, 300.0)));
+  assert!(a.is_open(Panel::Start) && a.top() == Some(Panel::Menu) && a.pick == 2);
+  let (p, _) = picture(&gpu, &a, Theme::new(true, false, hex(0x4f8cff)), (1920, 1080), 1.25, false, |_| {});
+  assert!(p.panel_at.iter().all(|r| r.w > 0.0));
+  assert!(p.under((620.0, 280.0)).is_some_and(|h| h.key.starts_with("Menu/")));
+  a.back();
+  assert!(a.top() == Some(Panel::Start));
+  a.show(Panel::Menu, 1, "bar/app:x", Some((600.0, 700.0)));
+  assert!(a.is_open(Panel::Menu) && a.over.is_none());
+  a.back();
+  assert!(a.top().is_none());
+}
+
+#[test]
+fn the_window_switcher_is_one_card_wide_for_one_window() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = demo(dir.path(), false);
+  let one = a.windows[0].clone();
+  a.windows = vec![one.clone()];
+  a.recent = vec![one.id];
+  let narrow = crate::views::over::switcher_width(&a, 1920.0);
+  a.windows.push(win::Win { id: one.id + 1000, ..one.clone() });
+  a.recent.push(one.id + 1000);
+  assert!(crate::views::over::switcher_width(&a, 1920.0) > narrow * 1.8);
 }
