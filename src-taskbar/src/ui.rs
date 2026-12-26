@@ -17,6 +17,7 @@ pub const S32: f32 = 32.0;
 pub const ROW: f32 = 40.0;
 pub const TALL_ROW: f32 = 56.0;
 pub const BUTTON: f32 = 32.0;
+const TABS: f32 = 0.25;
 pub const ROUND: f32 = 12.0;
 pub const PANEL_ROUND: f32 = 24.0;
 
@@ -359,14 +360,15 @@ impl<'a, 'c> Ui<'a, 'c> {
     self.c.fill(r, r.h / 2.0, self.t.tile);
     let cells = r.pad(S4).columns(list.len(), 0.0);
     if let Some(i) = list.iter().position(|l| l.3) {
-      let x = self.spring(&format!("{k}~x"), cells[i].x - r.x, SOFT);
-      let w = self.spring(&format!("{k}~w"), cells[i].w, SOFT);
-      self.c.fill(rect(r.x + x, cells[i].y, w, cells[i].h), cells[i].h / 2.0, self.t.press);
+      let key = self.key(&format!("{k}~x"));
+      let x = self.m.anims.glide(&key, (cells[i].x - r.x) / r.w.max(1.0), TABS) * r.w;
+      self.c.fill(rect(r.x + x, cells[i].y, cells[i].w, cells[i].h), cells[i].h / 2.0, self.t.press);
     }
     for (i, (icon, name, act, on)) in list.iter().enumerate() {
       let kk = format!("{k}{i}");
-      self.feel(&kk, cells[i], cells[i].h / 2.0, !*on);
-      let ink = if *on { self.t.text } else { self.t.soft };
+      self.feel(&kk, cells[i], cells[i].h / 2.0, false);
+      let (key, lit) = (self.key(&format!("{kk}~ink")), *on || self.hot(&kk));
+      let ink = self.t.soft.toward(self.t.text, self.m.anims.glide(&key, lit as u8 as f32, TABS));
       if labels {
         self.text(name, cells[i].pad2(S4, 0.0), STRONG.mid(), ink);
       } else {

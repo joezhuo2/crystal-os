@@ -47,9 +47,28 @@ impl Spring {
   }
 }
 
+struct Glide {
+  from: f32,
+  at: f32,
+  to: f32,
+  part: f32,
+  seen: u64,
+}
+
+pub fn ease_out(x: f32) -> f32 {
+  let bezier = |t: f32, a: f32, b: f32| 3.0 * (1.0 - t) * (1.0 - t) * t * a + 3.0 * (1.0 - t) * t * t * b + t * t * t;
+  let (mut low, mut high) = (0.0f32, 1.0f32);
+  for _ in 0..20 {
+    let mid = (low + high) / 2.0;
+    if bezier(mid, 0.22, 0.36) < x { low = mid } else { high = mid }
+  }
+  bezier((low + high) / 2.0, 1.0, 1.0)
+}
+
 #[derive(Default)]
 pub struct Anims {
   map: HashMap<String, Spring>,
+  glides: HashMap<String, Glide>,
   frame: u64,
   pub dt: f32,
   pub reduced: bool,
@@ -68,6 +87,7 @@ impl Anims {
   pub fn end(&mut self) {
     let old = self.frame.saturating_sub(2);
     self.map.retain(|_, s| s.seen >= old);
+    self.glides.retain(|_, g| g.seen >= old);
   }
 
   pub fn go(&mut self, key: &str, to: f32, feel: Feel) -> f32 {
@@ -96,6 +116,23 @@ impl Anims {
       self.busy = true;
     }
     s.at
+  }
+
+  pub fn glide(&mut self, key: &str, to: f32, secs: f32) -> f32 {
+    let g = self.glides.entry(key.to_string()).or_insert(Glide { from: to, at: to, to, part: 1.0, seen: 0 });
+    let repeat = g.seen == self.frame;
+    g.seen = self.frame;
+    if (g.to - to).abs() > 1e-4 {
+      (g.from, g.to, g.part) = (g.at, to, 0.0);
+    }
+    if self.reduced {
+      g.part = 1.0;
+    } else if !repeat && g.part < 1.0 {
+      g.part = (g.part + self.dt * self.pace.max(0.1) / secs).min(1.0);
+    }
+    g.at = if g.part < 1.0 { g.from + (g.to - g.from) * ease_out(g.part) } else { g.to };
+    self.busy |= g.part < 1.0;
+    g.at
   }
 
   pub fn jump(&mut self, key: &str, at: f32) {
@@ -151,6 +188,23 @@ mod tests {
     s.to = 0.0;
     s.step(PANEL, 1.0 / 120.0);
     assert!(s.at > before);
+  }
+
+  #[test]
+  fn a_glide_eases_out_lands_on_time_and_turns_around() {
+    let mut a = Anims { pace: 1.0, ..Default::default() };
+    let go = |a: &mut Anims, to: f32| {
+      a.begin(0.025);
+      a.glide("x", to, 0.25)
+    };
+    assert_eq!(go(&mut a, 0.0), 0.0);
+    let early: Vec<f32> = (0..5).map(|_| go(&mut a, 100.0)).collect();
+    assert!(early.windows(2).all(|w| w[1] > w[0]) && early[4] > 85.0, "{early:?}");
+    let back = go(&mut a, 0.0);
+    assert!(back < early[4] && back > 20.0, "{back}");
+    (0..11).for_each(|_| _ = go(&mut a, 0.0));
+    assert_eq!(go(&mut a, 0.0), 0.0);
+    assert!(!a.busy);
   }
 
   #[test]
