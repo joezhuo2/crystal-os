@@ -445,6 +445,19 @@ impl App {
     if p.running && p.ends_at > 0 { (p.ends_at / 1000 - self.now).max(0) } else { p.remaining }
   }
 
+  pub fn limit_shown(&self) -> Option<(&Limit, bool)> {
+    let all = || self.nova_limits.iter().chain(self.own_limits.iter().flatten()).filter(|l| !l.windows.is_empty());
+    let l = all().find(|l| Some(limit_key(l)) == self.saved.limit).or(all().next())?;
+    Some((l, all().count() > 1))
+  }
+
+  fn next_limit(&mut self) {
+    let keys: Vec<String> = self.limits().iter().filter(|l| !l.windows.is_empty()).map(limit_key).collect();
+    let at = keys.iter().position(|k| Some(k) == self.saved.limit.as_ref()).unwrap_or(0);
+    self.saved.limit = keys.get((at + 1) % keys.len().max(1)).cloned();
+    self.save_state();
+  }
+
   pub fn limits(&self) -> Vec<Limit> {
     self.nova_limits.iter().chain(self.own_limits.iter().flatten()).cloned().collect()
   }
@@ -1212,6 +1225,7 @@ impl App {
         self.inspection = None;
         self.convert_pick = None;
       }
+      Act::NextLimit => self.next_limit(),
       Act::ConvertPick(i) => self.convert_pick = Some(i),
       Act::ConvertKind(k) => {
         self.convert_kind = k;
@@ -1430,7 +1444,7 @@ impl App {
     let sw = |label: &str, on: bool, what: &'static str| Item { on: Some(on), ..item('\u{E73E}', label, Act::Toggle(what)) };
     let mut m = vec![
       sw("Privacy mode", c.private, "private"),
-      sw("Hide until the pointer is near", c.hide == Hide::Always, "hide"),
+      sw("Hide while apps are open", c.hide == Hide::Always, "hide"),
       sw("Bar at the top", c.edge == Edge::Top, "top"),
       sw("Panels float above the bar", c.floating, "floating"),
       item('\u{E9D9}', "Task Manager", Act::TaskManager),
@@ -2036,6 +2050,10 @@ impl App {
     self.clock.save(now);
     self.clips.save();
   }
+}
+
+fn limit_key(l: &Limit) -> String {
+  format!("{}:{}", l.provider, l.login)
 }
 
 pub fn item(icon: char, label: &str, act: Act) -> Item {

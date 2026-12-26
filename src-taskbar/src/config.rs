@@ -38,7 +38,7 @@ pub struct Takeover {
 
 impl Default for Takeover {
   fn default() -> Self {
-    Takeover { start: false, switcher: false, clipboard: false, quick: false }
+    Takeover { start: true, switcher: true, clipboard: true, quick: true }
   }
 }
 
@@ -189,10 +189,10 @@ mod tests {
   use super::*;
 
   #[test]
-  fn takes_over_nothing_by_default() {
+  fn is_off_by_default_and_replaces_the_keys_once_on() {
     let c = Config::default();
     assert!(!c.enabled);
-    assert_eq!(c.takeover, Takeover { start: false, switcher: false, clipboard: false, quick: false });
+    assert_eq!(c.takeover, Takeover { start: true, switcher: true, clipboard: true, quick: true });
   }
 
   #[test]

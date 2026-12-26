@@ -484,6 +484,7 @@ impl Host {
         self.a.show(Panel::Menu, screen, key, Some(m));
         self.a.pick = n;
       }
+      Act::NextLimit if shift() || self.a.limit_shown().is_some_and(|l| !l.1) => self.a.act(Act::Open(Panel::Limits)),
       Act::Edit(f) => {
         if let Some(i) = self.open_pane() {
           let p = &mut self.panes[i].memory;
@@ -720,8 +721,10 @@ impl Host {
 
   fn on_down(&mut self, i: usize, b: Button) {
     let p = &mut self.panes[i];
-    p.tip = None;
-    p.tip_shown = false;
+    if p.memory.hot.as_deref() != Some("bar/limits") {
+      p.tip = None;
+      p.tip_shown = false;
+    }
     p.memory.show_focus = false;
     let Some(at) = p.memory.mouse else { return };
     let hit = p.under(at).cloned();
@@ -800,7 +803,7 @@ impl Host {
     }
     let over = p.memory.scrolls.iter_mut().filter(|(_, s)| s.at.has(at) && s.full > s.view + 1.0).min_by(|x, y| (x.1.at.w * x.1.at.h).total_cmp(&(y.1.at.w * y.1.at.h)));
     if let Some((_, s)) = over {
-      s.to = (s.to - by * 96.0).clamp(0.0, s.full - s.view);
+      s.to = (s.to - by * 96.0).min(s.full - s.view).max(0.0);
       p.dirty = true;
     }
   }
@@ -850,7 +853,7 @@ impl Host {
     if let Some(i) = self.open_pane() {
       if let Some(s) = self.panes[i].memory.scrolls.get_mut(key) {
         let y: f32 = tops[..pick].iter().sum();
-        s.to = s.to.clamp((y + tops[pick] - s.view).max(0.0), y);
+        s.to = s.to.max(y + tops[pick] - s.view).min(y).max(0.0);
       }
     }
   }
@@ -1124,6 +1127,7 @@ impl Host {
       Ev::BarBack => {
         if self.took {
           guard::hide_again();
+          tray::raise();
           self.screens_at = self.screens_at.or(Some(Instant::now() + Duration::from_millis(400)));
         }
       }

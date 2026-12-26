@@ -65,7 +65,7 @@ pub fn switcher(u: &mut Ui, a: &App, r: Rect) -> f32 {
   let key = u.key("list");
   if let Some(s) = u.m.scrolls.get_mut(&key) {
     let y = line * (h + S8);
-    s.to = s.to.clamp((y + h - s.view).max(0.0), y.max(0.0));
+    s.to = s.to.max(y + h - s.view).min(y).max(0.0);
   }
   u.scroll("list", area, |u, r| {
     for (i, w) in list.iter().enumerate() {

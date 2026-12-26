@@ -158,6 +158,26 @@ fn hover(p: &mut Pane, ring: &str) {
 }
 
 #[test]
+fn the_bar_runs_from_the_calendar_to_the_clock() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let mut a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let (p, _) = picture(&gpu, &a, t, (1920, 1080), 1.0, false, |_| {});
+  let at = |k: &str| p.memory.hits.iter().find(|h| h.key == format!("bar/{k}")).unwrap_or_else(|| panic!("{k}")).at.x;
+  let order = ["pill", "weather", "start", "cpu", "limits", "quick", "clock"].map(at);
+  assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+  assert_eq!(p.memory.hits.iter().filter(|h| h.key.starts_with("bar/limits")).count(), 1);
+  let shown = |a: &App| a.limit_shown().map(|(l, _)| l.provider.clone()).unwrap();
+  assert_eq!(shown(&a), "claude");
+  a.act(Act::NextLimit);
+  assert_eq!(shown(&a), "codex");
+  assert_eq!(a.saved.limit.as_deref(), Some("codex:Work"));
+  a.act(Act::NextLimit);
+  assert_eq!(shown(&a), "claude");
+}
+
+#[test]
 fn hovering_a_ring_tells_its_details() {
   sys::com_worker();
   let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
@@ -201,6 +221,34 @@ fn save_every_look() {
           let (_, i) = picture(&gpu, &a, t, size, scale, light, |p| hover(p, ring));
           pictures::save_png(&out.join(file), &i).unwrap();
         }
+      }
+    }
+  }
+}
+
+#[test]
+fn panels_survive_every_frame_of_opening_and_closing() {
+  sys::com_worker();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 800, bottom: 480 };
+  for windows in [0, 1, 40] {
+    let mut a = if windows == 1 { App::new(Work::quiet(), dir.path().join("c"), dir.path().join("d")) } else { demo(dir.path(), true) };
+    a.windows = (0..windows).map(|i| win::Win { id: i + 1, title: format!("Window {i}"), app: format!("a{i}"), exe: String::new(), screen: 1, minimized: false }).collect();
+    a.recent = a.windows.iter().map(|w| w.id).collect();
+    for (_, panel, tab) in panels() {
+      let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+      p.set_scene(Scene::flat(800, 480, [40, 40, 40]));
+      (a.tab, a.pick) = (tab, windows.max(1) as usize - 1);
+      for frame in 0..24 {
+        a.open = (frame < 16).then(|| Open { panel, screen: 1, from: "pill".into(), at: None });
+        p.memory.anims.pace = 1.0;
+        p.memory.anims.begin(0.03);
+        p.memory.hits.clear();
+        p.memory.thumbs.clear();
+        gpu.picture(800, 480, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+        p.memory.anims.end();
       }
     }
   }

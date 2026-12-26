@@ -27,6 +27,7 @@ pub struct Saved {
   pub stash: Vec<Stashed>,
   pub used: HashMap<String, u32>,
   pub reveal: Option<String>,
+  pub limit: Option<String>,
 }
 
 const MOST: usize = 30;

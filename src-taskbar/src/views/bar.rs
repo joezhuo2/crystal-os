@@ -24,20 +24,52 @@ const BUILT_IN: u32 = 0x66d4cf;
 const GRAPHICS: u32 = 0x30d158;
 const DISK: u32 = 0xbf5af2;
 const NETWORK: u32 = 0x409cff;
-const LIMIT: u32 = 0xff9f7a;
+const CAUTION: u32 = 0xffd60a;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tint {
+  Load(u32),
+  Plain(u32),
+  Plan,
+}
 
 pub struct Arc {
   pub part: Option<f32>,
-  pub ink: u32,
-  pub levels: bool,
+  pub tint: Tint,
 }
 
 fn arc(part: Option<f32>, ink: u32) -> Arc {
-  Arc { part, ink, levels: true }
+  Arc { part, tint: Tint::Load(ink) }
+}
+
+fn plan_rings(l: &Limit) -> Vec<Arc> {
+  let named = |n: &str| l.windows.iter().find(|w| w.label == n);
+  let shown = match (named("7d"), named("5h")) {
+    (Some(week), Some(hours)) => vec![week, hours],
+    _ => l.windows.iter().take(2).collect(),
+  };
+  shown.into_iter().map(|w| Arc { part: Some(w.used as f32), tint: Tint::Plan }).collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Place {
+  Pill,
+  Rings,
+  End,
+}
+
+pub fn place(item: &str) -> Place {
+  match item {
+    "weather" => Place::Pill,
+    "cpu" | "ram" | "igpu" | "gpu" | "disk" | "network" | "limits" => Place::Rings,
+    _ => Place::End,
+  }
 }
 
 pub struct Entry {
   pub key: String,
+  pub place: Place,
+  pub mark: &'static str,
   pub icon: Option<char>,
   pub rings: Vec<Arc>,
   pub text: String,
@@ -51,6 +83,7 @@ pub struct Plan {
   pub apps: Rect,
   pub pill: Rect,
   pub tray_at: Rect,
+  pub rings: Rect,
   pub items: Rect,
   pub slots: Vec<Slot>,
   pub cell: f32,
@@ -146,8 +179,9 @@ fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
     let gap = if lead > 0.0 && !text.is_empty() { 6.0 } else { 0.0 };
     let words = g.width(&text, STRONG).max(if more.is_empty() { 0.0 } else { g.width(&more, SMALL) }).ceil();
     let w = if !rings.is_empty() { RING } else { S8 * 2.0 + lead + gap + words };
-    out.push(Entry { key: key.into(), icon, rings, text, more, name, act, w });
+    out.push(Entry { key: key.into(), place: place(key), mark: "", icon, rings, text, more, name, act, w });
   };
+  let mut mark = "";
   let d = &a.today_data;
   let system = pill::tab(crate::act::Tab::System);
   for i in &a.cfg.items {
@@ -172,21 +206,23 @@ fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
         add("disk", None, vec![arc(active.map(|v| v / 100.0), DISK)], String::new(), String::new(), about_disks(a, active, if all.is_empty() { &a.disks } else { all }), system.clone());
       }
       "network" => {
-        let part = |v: u64| Arc { levels: false, ..arc(Some(v as f32 / a.net_peak), NETWORK) };
+        let part = |v: u64| Arc { part: Some(v as f32 / a.net_peak), tint: Tint::Plain(NETWORK) };
         let about = format!("Network\t{}\nDown\t{}/s\nUp\t{}/s", a.net.ssid, bytes(a.load.down), bytes(a.load.up));
         add("network", None, vec![part(a.load.down), part(a.load.up)], String::new(), String::new(), about, system.clone());
       }
-      "limits" => {
-        let all = a.limits();
-        for (n, l) in all.iter().filter(|l| !l.windows.is_empty()).take(4).enumerate() {
-          let mut rings = vec![arc(Some(l.windows[0].used as f32), LIMIT)];
-          rings.extend(l.windows[1..].iter().map(|w| w.used as f32).max_by(f32::total_cmp).map(|v| arc(Some(v), LIMIT)));
-          add(&if n == 0 { "limits".to_string() } else { format!("limits{n}") }, None, rings, String::new(), String::new(), about_limit(a, l), Act::Open(Panel::Limits));
+      "limits" => match a.limit_shown() {
+        Some((l, more)) => {
+          let about = about_limit(a, l) + if more { "\nClick for the next plan" } else { "" };
+          add("limits", None, plan_rings(l), String::new(), String::new(), about, Act::NextLimit);
+          mark = match l.provider.as_str() {
+            "codex" => "C",
+            "kiro" => "K",
+            "opencode" => "O",
+            _ => "",
+          };
         }
-        if all.is_empty() {
-          add("limits", Some('\u{E9D9}'), vec![], String::new(), String::new(), "AI plan limits".into(), Act::Open(Panel::Limits));
-        }
-      }
+        None => add("limits", None, vec![Arc { part: None, tint: Tint::Plan }, Arc { part: None, tint: Tint::Plan }], String::new(), String::new(), "AI plan\tNo data yet".into(), Act::Open(Panel::Limits)),
+      },
       "github" => {
         let n = d.github.as_ref().map(|g| g.unread).unwrap_or(0);
         add("github", Some('\u{E943}'), vec![], if n > 0 { n.to_string() } else { String::new() }, String::new(), if n > 0 { format!("{n} waiting on GitHub") } else { "GitHub".into() }, Act::Open(Panel::Github));
@@ -196,6 +232,10 @@ fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
       "clock" => add("clock", None, vec![], when::time(a.now), a.today.short(), a.today.written("dddd d MMMM yyyy"), Act::Open(Panel::Calendar)),
       _ => {}
     }
+  }
+  if let Some(e) = out.iter_mut().find(|e| e.key == "limits" && !mark.is_empty()) {
+    e.mark = mark;
+    e.w += S12;
   }
   out
 }
@@ -218,7 +258,12 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
   let mut cell = CELL;
   let room = w - S16;
   let tray_wide = |shown: usize| if icons == 0 { 0.0 } else { S8 + shown as f32 * 32.0 + if icons > shown { 32.0 } else { 0.0 } };
-  let whole = |cell: f32, n: usize, pill: f32, e: &[Entry], shown: usize| S8 + (n + 1) as f32 * cell + GAP + pill + GAP + S8 + e.iter().map(|x| x.w).sum::<f32>() + quick + if icons == 0 { 0.0 } else { GAP + tray_wide(shown) };
+  let sum = |e: &[Entry], at: Place| e.iter().filter(|x| x.place == at).map(|x| x.w).sum::<f32>();
+  let rings_wide = |e: &[Entry]| if e.iter().any(|x| x.place == Place::Rings) { S8 + sum(e, Place::Rings) } else { 0.0 };
+  let whole = |cell: f32, n: usize, pill: f32, e: &[Entry], shown: usize| {
+    let pieces = [pill + sum(e, Place::Pill), S8 + (n + 1) as f32 * cell, tray_wide(shown), rings_wide(e), S8 + sum(e, Place::End) + quick];
+    pieces.iter().filter(|w| **w > 0.0).map(|w| w + GAP).sum::<f32>() - GAP
+  };
   if whole(cell, slots.len(), pill, &entries, seen.len()) > room {
     pill = pill.min(240.0);
   }
@@ -237,18 +282,20 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
     let i = slots.iter().rposition(|s| s.windows.is_empty()).unwrap_or(slots.len() - 1);
     slots.remove(i);
   }
+  let whole_w = total(cell, slots.len(), pill, &entries);
   let apps_w = S8 + (slots.len() + 1) as f32 * cell;
-  let items_w = S8 + entries.iter().map(|e| e.w).sum::<f32>() + quick;
-  let mut x = ((w - total(cell, slots.len(), pill, &entries)) / 2.0).max(S8).round();
+  let items_w = S8 + sum(&entries, Place::End) + quick;
+  let (pill, rings_w) = (pill + sum(&entries, Place::Pill), rings_wide(&entries));
+  let mut x = ((w - whole_w) / 2.0).max(S8).round();
   let mut piece = |width: f32| {
     let r = rect(x, y + (BAR - PIECE) / 2.0, width, PIECE);
     x += width + if width > 0.0 { GAP } else { 0.0 };
     r
   };
-  let (apps, pill, tray_at, items) = (piece(apps_w), piece(pill), piece(tray_wide(seen.len())), piece(items_w));
+  let (pill, apps, tray_at, rings, items) = (piece(pill), piece(apps_w), piece(tray_wide(seen.len())), piece(rings_w), piece(items_w));
   let overflow = icons > seen.len();
   a.tray_shown.borrow_mut().clone_from(&seen);
-  Plan { apps, pill, tray_at, items, slots, cell, show, entries, tray: seen, overflow, quick }
+  Plan { apps, pill, tray_at, rings, items, slots, cell, show, entries, tray: seen, overflow, quick }
 }
 
 pub fn tray_name(t: &crate::sys::tray::Tray) -> String {
@@ -256,7 +303,7 @@ pub fn tray_name(t: &crate::sys::tray::Tray) -> String {
 }
 
 pub fn settle(u: &mut Ui, p: &mut Plan) {
-  for (k, r) in [("apps", &mut p.apps), ("pill", &mut p.pill), ("tray", &mut p.tray_at), ("items", &mut p.items)] {
+  for (k, r) in [("apps", &mut p.apps), ("pill", &mut p.pill), ("tray", &mut p.tray_at), ("rings", &mut p.rings), ("items", &mut p.items)] {
     if r.w > 0.0 {
       r.x = u.spring(&format!("{k}~x"), r.x, SOFT);
       r.w = u.spring(&format!("{k}~w"), r.w, SOFT).max(r.h);
@@ -268,7 +315,25 @@ pub fn draw(u: &mut Ui, a: &App, p: &Plan) {
   apps(u, a, p);
   the_pill(u, a, p);
   tray(u, a, p);
+  rings(u, a, p);
   items(u, a, p);
+}
+
+fn rings(u: &mut Ui, a: &App, p: &Plan) {
+  let r = p.rings;
+  if r.w <= 0.0 {
+    return;
+  }
+  let mut x = r.x + S4;
+  let (t, off, bounds, alive, fields) = (u.t, u.off, u.bounds, u.alive, u.fields);
+  let m = &mut *u.m;
+  u.c.clipped(r, r.h / 2.0, 1.0, |c| {
+    let u = &mut Ui { c, t, m, fields, off, bounds, alive };
+    for e in p.entries.iter().filter(|e| e.place == Place::Rings) {
+      entry(u, a, e, rect(x, r.y, e.w, r.h));
+      x += e.w;
+    }
+  });
 }
 
 fn opened(a: &App, key: &str) -> bool {
@@ -294,7 +359,7 @@ fn apps(u: &mut Ui, a: &App, p: &Plan) {
     let x = match held {
       Some(x) => {
         let key = u.key(&format!("{k}~x"));
-        let x = (x - c / 2.0).clamp(r.x + S4 + c, r.r() - S4 - c);
+        let x = (x - c / 2.0).min(r.r() - S4 - c).max(r.x + S4 + c);
         u.m.anims.jump(&key, x - r.x);
         x
       }
@@ -333,9 +398,16 @@ fn apps(u: &mut Ui, a: &App, p: &Plan) {
 }
 
 fn the_pill(u: &mut Ui, a: &App, p: &Plan) {
-  let (r, s) = (p.pill, &p.show);
+  let (whole, s) = (p.pill, &p.show);
+  let side = p.entries.iter().filter(|e| e.place == Place::Pill).map(|e| e.w).sum::<f32>();
+  let r = Rect { w: (whole.w - side).max(0.0), ..whole };
+  let mut x = r.r() - S4;
+  for e in p.entries.iter().filter(|e| e.place == Place::Pill) {
+    entry(u, a, e, rect(x, r.y, e.w, r.h));
+    x += e.w;
+  }
   if a.dropping.is_some() {
-    u.c.outline(r.pad(1.0), r.h / 2.0, 2.0, u.t.accent);
+    u.c.outline(whole.pad(1.0), r.h / 2.0, 2.0, u.t.accent);
   }
   u.feel("pill", r.pad(2.0), r.h / 2.0 - 2.0, true);
   let hit = u.hit("pill", r, s.act.clone(), Role::Button, &format!("{} {}", s.text, s.detail));
@@ -437,7 +509,7 @@ fn items(u: &mut Ui, a: &App, p: &Plan) {
   u.c.clipped(r, r.h / 2.0, 1.0, |c| {
     let u = &mut Ui { c, t, m, fields, off, bounds, alive };
     let clock = p.entries.iter().position(|e| e.key == "clock");
-    for (i, e) in p.entries.iter().enumerate() {
+    for (i, e) in p.entries.iter().enumerate().filter(|(_, e)| e.place == Place::End) {
       if Some(i) != clock {
         entry(u, a, e, rect(x, r.y, e.w, r.h));
         x += e.w;
@@ -486,6 +558,10 @@ fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
     line = line.after(24.0);
   }
   let wide = if e.rings.len() > 1 { 2.5 } else { 3.5 };
+  let mid = (r.mid().0 + if e.mark.is_empty() { 0.0 } else { 6.0 }, r.mid().1);
+  if !e.mark.is_empty() {
+    u.text(e.mark, rect(r.x + S4, r.y, S12, r.h), SMALL.mid(), u.t.soft);
+  }
   for (i, x) in e.rings.iter().enumerate() {
     let (name, to) = (format!("{}~part{i}", e.key), x.part.unwrap_or(0.0).clamp(0.0, 1.0));
     let key = u.key(&name);
@@ -493,13 +569,17 @@ fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
       u.m.anims.jump(&key, to);
     }
     let v = u.spring(&name, to, SOFT);
-    let own = if u.t.high_contrast { u.t.accent } else if u.t.dark { hex(x.ink) } else { hex(x.ink).toward(BLACK, 0.42) };
-    let ink = match x.part {
-      Some(p) if x.levels && p > 0.9 => u.t.bad,
-      Some(p) if x.levels && p > 0.7 => u.t.warn,
-      _ => own,
+    let own = |ink: u32| if u.t.high_contrast { u.t.accent } else if u.t.dark { hex(ink) } else { hex(ink).toward(BLACK, 0.42) };
+    let used = x.part.unwrap_or(0.0);
+    let ink = match x.tint {
+      Tint::Load(_) | Tint::Plan if used > 0.9 => u.t.bad,
+      Tint::Load(_) if used > 0.7 => u.t.warn,
+      Tint::Plan if used > 0.75 => u.t.warn,
+      Tint::Plan if used > 0.6 => own(CAUTION),
+      Tint::Plan => u.t.soft,
+      Tint::Load(ink) | Tint::Plain(ink) => own(ink),
     };
-    u.c.ring(r.mid(), 11.0 - wide / 2.0 - i as f32 * (wide + 1.5), wide, v, ink, u.t.press.fade(if x.part.is_some() { 1.0 } else { 0.5 }));
+    u.c.ring(mid, 11.0 - wide / 2.0 - i as f32 * (wide + 1.5), wide, v, ink, u.t.press.fade(if x.part.is_some() { 1.0 } else { 0.5 }));
   }
   if e.more.is_empty() {
     u.text(&e.text, line, STRONG, u.t.text);

@@ -153,6 +153,7 @@ pub enum Act {
   NovaOpen(String),
   ConvertBrowse,
   ConvertClear,
+  NextLimit,
   ConvertPick(usize),
   ConvertKind(bool),
   ConvertStart,

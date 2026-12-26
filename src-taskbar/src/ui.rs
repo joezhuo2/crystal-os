@@ -267,7 +267,7 @@ impl<'a, 'c> Ui<'a, 'c> {
     let bar = rect(r.x, r.y + r.h / 2.0 - 3.0 - grow, r.w, 6.0 + grow * 2.0);
     self.c.fill(bar, 4.0, self.t.press);
     self.c.fill(bar.left((bar.w * v).max(bar.h)), 4.0, self.t.accent);
-    self.c.dot((r.x + (r.w * v).clamp(6.0, r.w - 6.0), r.y + r.h / 2.0), 6.0 + grow, self.t.text);
+    self.c.dot((r.x + (r.w * v).min(r.w - 6.0).max(6.0), r.y + r.h / 2.0), 6.0 + grow, self.t.text);
     if self.m.show_focus && self.m.focus.as_ref() == Some(&self.key(k)) {
       self.c.outline(r.pad2(-4.0, 0.0), 8.0, 2.0, self.t.accent);
     }

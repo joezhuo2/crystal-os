@@ -150,11 +150,11 @@ impl Pane {
       let mut u = Ui { c, t, m: &mut m, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: true };
       bar::settle(&mut u, &mut plan);
     }
-    self.pieces = [plan.apps, plan.pill, plan.tray_at, plan.items].into_iter().filter(|r| r.w > 0.0).collect();
+    self.pieces = [plan.apps, plan.pill, plan.tray_at, plan.rings, plan.items].into_iter().filter(|r| r.w > 0.0).collect();
     let grown = here.is_some_and(|o| !a.cfg.floating && o.panel == Panel::Home);
     self.memory = m;
     if hide < 0.99 {
-      for (name, r) in [("apps", plan.apps), ("pill", plan.pill), ("tray", plan.tray_at), ("items", plan.items)] {
+      for (name, r) in [("apps", plan.apps), ("pill", plan.pill), ("tray", plan.tray_at), ("rings", plan.rings), ("items", plan.items)] {
         if name != "pill" || !grown {
           self.glass(c, name, r, r.h / 2.0, Kind::Bar, t, 1.0);
         }
@@ -200,7 +200,7 @@ impl Pane {
     let key = format!("{place}/panel");
     let tall = self.memory.scrolls.get(&key).map(|s| s.full).unwrap_or(0.0);
     let known = tall > 0.0;
-    let high = tall.clamp(48.0, views::most_height(o.panel, room));
+    let high = tall.max(48.0).min(views::most_height(o.panel, room));
     let x = match o.panel {
       Panel::Switcher | Panel::Start | Panel::Shot if o.at.is_none() => (w - wide) / 2.0,
       Panel::Menu => from.x,
@@ -289,6 +289,7 @@ impl Pane {
     self.tip_shown = true;
     if let Some(now) = self.memory.hits.iter().find(|h| self.memory.hot.as_ref() == Some(&h.key) && h.tip && !h.name.is_empty()) {
       x.text.clone_from(&now.name);
+      x.at = now.at;
     }
     let g = c.gpu();
     let rows: Vec<(&str, &str)> = if x.text.contains('\n') { x.text.split('\n').map(|l| l.split_once('\t').unwrap_or((l, ""))).collect() } else { vec![] };
@@ -307,7 +308,7 @@ impl Pane {
     let left = (x.at.mid().0 - wide / 2.0).clamp(S8, (w - wide - S8).max(S8));
     let below = top || x.at.y - tall - S8 < 0.0;
     let y = if below { x.at.b() + S8 } else { x.at.y - tall - S8 };
-    let r = rect(left, y.clamp(S4, h - tall - S4), wide, tall);
+    let r = rect(left, y.min(h - tall - S4).max(S4), wide, tall);
     c.clipped(r.pad(-12.0), 0.0, v, |c| {
       c.shadow(r, S8, 10.0, 0.3);
       c.fill(r, S8, t.popup);
@@ -417,7 +418,7 @@ impl Pane {
   pub fn look_covered(&mut self, a: &App) -> bool {
     let covered = match a.cfg.hide {
       Hide::Never => false,
-      Hide::Always => true,
+      Hide::Always => a.windows.iter().any(|w| !w.minimized && w.screen == self.screen.id),
       Hide::Covered => {
         let edge = if a.cfg.edge == Edge::Top { self.place.top } else { self.place.bottom };
         let bar = (BAR * self.scale()) as i32;

@@ -90,6 +90,8 @@ struct Shelf {
 
 thread_local!(static SHELF: RefCell<Option<Shelf>> = const { RefCell::new(None) });
 static OURS: AtomicIsize = AtomicIsize::new(0);
+static TRIES: AtomicIsize = AtomicIsize::new(0);
+const LOOK_AGAIN: u32 = 1500;
 
 impl Shelf {
   fn take(&mut self, d: Data) -> bool {
@@ -169,6 +171,17 @@ unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT
       let ours = parse(b).is_some_and(|d| SHELF.with_borrow_mut(|s| s.as_mut().is_some_and(|s| s.take(d))));
       LRESULT((ours || real.0 != 0) as isize)
     }
+    WM_TIMER => {
+      let left = TRIES.fetch_sub(1, Ordering::Relaxed);
+      let empty = SHELF.with_borrow(|s| s.as_ref().is_none_or(|s| s.icons.is_empty()));
+      if empty && left > 0 {
+        announce();
+      }
+      if !empty || left <= 1 {
+        let _ = KillTimer(Some(w), 1);
+      }
+      LRESULT(0)
+    }
     STOP => {
       let _ = DestroyWindow(w);
       LRESULT(0)
@@ -193,8 +206,9 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
     let Ok(w) = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Shell_TrayWnd"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(me.into()), None) else { return };
     OURS.store(w.0 as isize, Ordering::Relaxed);
     let _ = ChangeWindowMessageFilterEx(w, WM_COPYDATA, MSGFLT_ALLOW, None);
-    raise();
-    let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
+    TRIES.store(4, Ordering::Relaxed);
+    announce();
+    SetTimer(Some(w), 1, LOOK_AGAIN, None);
     let mut m = MSG::default();
     while GetMessageW(&mut m, None, 0, 0).as_bool() {
       DispatchMessageW(&m);
@@ -203,6 +217,11 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
     SHELF.set(None);
     let _ = UnregisterClassW(w!("Shell_TrayWnd"), Some(me.into()));
   });
+}
+
+fn announce() {
+  raise();
+  let _ = unsafe { SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0)) };
 }
 
 pub fn raise() {
