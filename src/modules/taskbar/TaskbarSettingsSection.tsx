@@ -21,7 +21,7 @@ const ITEM_LABELS: Record<TaskbarItem, [string, string]> = {
   cpu: ["CPU ring", "The inner ring is its temperature."],
   ram: ["RAM ring", ""],
   igpu: ["Integrated GPU ring", "Shown only when the PC has one."],
-  gpu: ["GPU ring", "The inner ring is its temperature. Shown only when the PC has one."],
+  gpu: ["GPU ring", "The inner ring is its temperature. Hidden while the GPU sleeps."],
   disk: ["Disk ring", ""],
   network: ["Network ring", ""],
   limits: ["AI plan ring", "Click it for the next plan, right-click for all of them."],

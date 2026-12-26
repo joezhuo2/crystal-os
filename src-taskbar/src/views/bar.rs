@@ -135,9 +135,6 @@ fn about_graphics(a: &App, g: &stats::Card, word: &str) -> String {
   if !g.name.is_empty() {
     s += &format!("\n{}\t", g.name);
   }
-  if g.asleep {
-    return s + "\nState\tAsleep";
-  }
   heat(&mut s, g.temp);
   match (g.vram_used, g.vram_total) {
     (Some(u), Some(t)) => s += &format!("\nMemory\t{} of {}", bytes(u), bytes(t)),
@@ -252,7 +249,7 @@ pub fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
       "ram" => add("ram", None, vec![arc(Some(a.load.ram), RAM)], String::new(), String::new(), about_memory(a), system.clone()),
       "igpu" | "gpu" => {
         let (kind, word, ink) = if i == "gpu" { ("discrete", "GPU", GRAPHICS) } else { ("integrated", "Integrated GPU", BUILT_IN) };
-        if let Some(x) = a.stats.as_ref().and_then(|s| s.gpus.iter().find(|g| g.kind == kind)) {
+        if let Some(x) = a.stats.as_ref().and_then(|s| s.gpus.iter().find(|g| g.kind == kind && !g.asleep)) {
           add(i, None, vec![arc(Some(x.usage / 100.0), ink), arc(x.temp.map(|t| t / HOT), ink)], String::new(), String::new(), about_graphics(a, x, word), system.clone());
         }
       }

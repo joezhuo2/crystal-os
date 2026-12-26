@@ -168,6 +168,10 @@ fn the_bar_runs_from_luma_to_the_calendar() {
   let order = ["pill", "mail", "tasks", "weather", "start", "cpu", "limits", "quick", "clock", "calendar"].map(at);
   assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
   assert_eq!(p.memory.hits.iter().filter(|h| h.key.starts_with("bar/limits")).count(), 1);
+  let gpu_ring = |a: &App| crate::views::bar::entries(a, &gpu).iter().any(|e| e.key == "gpu");
+  assert!(gpu_ring(&a));
+  a.stats.as_mut().unwrap().gpus.iter_mut().filter(|g| g.kind == "discrete").for_each(|g| g.asleep = true);
+  assert!(!gpu_ring(&a));
   let shown = |a: &App| a.limit_shown().map(|(l, _)| l.provider.clone()).unwrap();
   assert_eq!(shown(&a), "claude");
   a.act(Act::NextLimit);
