@@ -163,7 +163,7 @@ pub enum Act {
   QuickAdd,
   Reveal(bool),
   SwitchTo(usize),
-  TrayPin(String),
+  TrayMove(String),
   Tray(String, bool),
   Toggle(&'static str),
 

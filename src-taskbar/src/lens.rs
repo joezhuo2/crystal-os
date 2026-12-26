@@ -6,9 +6,10 @@ const SPLIT: f32 = 0.03;
 const CLEAR: f32 = 0.8;
 const CARD_RIM: f32 = 40.0;
 const CARD_FADE: f32 = 20.0;
-const FROST_LIFT: f32 = 0.006;
-const FROST_MOST: f32 = 0.11;
-const VEIL: f32 = 0.46;
+const FROST_LIFT: f32 = 0.004;
+const FROST_MOST: [f32; 2] = [0.15, 0.12];
+const FROST_BLUR: [f32; 2] = [0.5, 0.75];
+const VEIL: f32 = 0.36;
 const GRAIN: f32 = 0.05;
 const BLUR_STEP: usize = 4;
 
@@ -178,9 +179,9 @@ fn outward(px: f32, py: f32, half: (f32, f32), r: f32) -> (f32, f32) {
   (x * px.signum(), y * py.signum())
 }
 
-fn frost(c: [f32; 3]) -> [f32; 3] {
+fn frost(c: [f32; 3], most: f32) -> [f32; 3] {
   let l = luma(c);
-  let to = FROST_LIFT + (FROST_MOST - FROST_LIFT) * (1.0 - (-l / FROST_MOST).exp());
+  let to = FROST_LIFT + (most - FROST_LIFT) * (1.0 - (-l / most).exp());
   c.map(|v| if l > 0.0005 { v * to / l } else { to })
 }
 
@@ -227,10 +228,12 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
       let near = d / (0.16 * tall);
       let ring = hair * mix(0.01, 0.022, top) * (1.0 + lit) + 0.022 * (-near * near).exp() * lit;
       let speck = 1.0 + grain(ix, iy) * GRAIN * (1.0 - rim) * if look.dark { 1.0 } else { 0.25 };
-      let milk = frost(soft);
+      let sharp = |c: usize| scene.at(mx + px, my + py, c);
+      let paper: [f32; 3] = if rim < 0.995 { std::array::from_fn(|c| mix(sharp(c), soft[c], FROST_BLUR[card as usize])) } else { soft };
+      let milk = frost(paper, FROST_MOST[card as usize]);
       let i = ix * 4;
       for c in 0..3 {
-        let v = if look.dark { mix(milk[c] * speck, bare[c] * CLEAR, rim) } else { veil(mix(soft[c], bare[c], rim), rim) * speck };
+        let v = if look.dark { mix(milk[c] * speck, bare[c] * CLEAR, rim) } else { veil(mix(paper[c], bare[c], rim), rim) * speck };
         out[i + 2 - c] = encode(mix(v, 1.0, ring));
       }
     }
@@ -292,7 +295,7 @@ mod tests {
       row.iter().max().unwrap() - row.iter().min().unwrap()
     };
     assert!(spread(2) > 60, "{}", spread(2));
-    assert!(spread(h / 2) < 30, "{}", spread(h / 2));
+    assert!(spread(h / 2) < spread(2), "{} {}", spread(h / 2), spread(2));
   }
 
   fn worst(paper: [u8; 3], dark: bool) -> f32 {

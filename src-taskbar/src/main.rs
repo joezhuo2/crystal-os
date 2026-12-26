@@ -32,7 +32,9 @@ fn main() {
   let first = args.first().map(String::as_str).unwrap_or("");
   match first {
     "--restore" => {
-      guard::restore();
+      if !guard::restore() {
+        guard::show_bars();
+      }
     }
     "--guard" => {
       if let Some(pid) = args.get(1).and_then(|p| p.parse().ok()) {

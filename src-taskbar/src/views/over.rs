@@ -120,7 +120,7 @@ pub fn menu(u: &mut Ui, a: &App, r: Rect) -> f32 {
 
 pub fn overflow(u: &mut Ui, a: &App, r: Rect) -> f32 {
   let r = r.pad(S12);
-  let list: Vec<_> = a.tray.iter().filter(|t| !t.hidden && !a.cfg.tray_pins.iter().any(|p| p.eq_ignore_ascii_case(&bar::tray_name(t)))).collect();
+  let list: Vec<_> = a.tray.iter().filter(|t| !t.hidden && !a.tray_shown.borrow().contains(&t.key)).collect();
   if list.is_empty() {
     u.empty(rect(r.x, r.y, r.w, 110.0), '\u{E70E}', "No hidden icons", "");
     return 110.0 + S24;
@@ -134,11 +134,11 @@ pub fn overflow(u: &mut Ui, a: &App, r: Rect) -> f32 {
     let hit = u.hit(&k, at, Act::Tray(t.key.clone(), false), Role::Button, if t.tip.is_empty() { "Notification icon" } else { &t.tip });
     hit.tip = true;
     hit.menu = Some(Act::Tray(t.key.clone(), true));
-    hit.middle = Some(Act::TrayPin(bar::tray_name(t)));
+    hit.middle = Some(Act::TrayMove(bar::tray_name(t)));
   }
   let h = list.len().div_ceil(across) as f32 * 40.0;
   let line = rect(r.x, r.y + h + S8, r.w, 32.0);
-  u.text("Middle-click an icon to keep it on the bar.", line, SMALL.lines(2), u.t.quiet);
+  u.text("Middle-click an icon to move it to or from the bar.", line, SMALL.lines(2), u.t.quiet);
   h + S8 + 32.0 + S24
 }
 

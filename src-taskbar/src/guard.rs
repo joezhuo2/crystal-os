@@ -3,11 +3,11 @@ use crate::config::{cache_dir, write_whole};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use windows::core::{w, BOOL};
+use windows::core::BOOL;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowW, GetClassNameW, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
 
 pub const LEFT_ON_PURPOSE: u32 = 0;
 const CRASHED_TOO_SOON: Duration = Duration::from_secs(60);
@@ -25,13 +25,19 @@ fn remembered(path: &Path) -> Option<Before> {
   serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+fn from_explorer(w: HWND) -> bool {
+  use crate::sys::windows::{exe_of, process_of};
+  exe_of(process_of(w)).to_lowercase().ends_with("\\explorer.exe")
+}
+
 pub fn bars() -> Vec<HWND> {
   unsafe extern "system" fn each(w: HWND, out: LPARAM) -> BOOL {
     let mut name = [0u16; 64];
     let n = GetClassNameW(w, &mut name).max(0) as usize;
     let name = String::from_utf16_lossy(&name[..n]);
-    if name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd" {
-      (*(out.0 as *mut Vec<HWND>)).push(w);
+    if (name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd") && from_explorer(w) {
+      let all = &mut *(out.0 as *mut Vec<HWND>);
+      all.insert(if name == "Shell_TrayWnd" { 0 } else { all.len() }, w);
     }
     true.into()
   }
@@ -41,7 +47,7 @@ pub fn bars() -> Vec<HWND> {
 }
 
 fn data() -> APPBARDATA {
-  let main = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
+  let main = bars().first().copied().unwrap_or_default();
   APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: main, ..Default::default() }
 }
 

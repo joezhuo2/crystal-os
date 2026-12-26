@@ -195,6 +195,7 @@ pub struct App {
   pub loads: Vec<load::Load>,
   pub stats: Option<stats::Stats>,
   pub peek: bool,
+  pub tray_shown: std::cell::RefCell<Vec<String>>,
   pub net_peak: f32,
   pub processes: Vec<stats::Process>,
   pub sort: u8,
@@ -281,7 +282,7 @@ impl App {
       installed: vec![], games: vec![], found: Default::default(), hits: vec![], pick: 0,
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
-      load: Default::default(), loads: vec![], stats: None, peek: false, net_peak: NET_FLOOR, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
+      load: Default::default(), loads: vec![], stats: None, peek: false, tray_shown: Default::default(), net_peak: NET_FLOOR, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
       clips, clip_filter: 0, clock, month: 0, day: when::local(now).day, shot: None, walls: (None, vec![]),
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
@@ -1262,13 +1263,13 @@ impl App {
           win::focus(id);
         }
       }
-      Act::TrayPin(k) => {
+      Act::TrayMove(k) => {
         self.shut();
-        match self.cfg.tray_pins.iter().position(|p| *p == k) {
+        match self.cfg.tray_hidden.iter().position(|p| *p == k) {
           Some(i) => {
-            self.cfg.tray_pins.remove(i);
+            self.cfg.tray_hidden.remove(i);
           }
-          None => self.cfg.tray_pins.push(k),
+          None => self.cfg.tray_hidden.push(k),
         }
         self.save_config();
       }

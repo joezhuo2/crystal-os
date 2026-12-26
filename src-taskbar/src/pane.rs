@@ -150,11 +150,11 @@ impl Pane {
       let mut u = Ui { c, t, m: &mut m, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: true };
       bar::settle(&mut u, &mut plan);
     }
-    self.pieces = vec![plan.apps, plan.pill, plan.items];
+    self.pieces = [plan.apps, plan.pill, plan.tray_at, plan.items].into_iter().filter(|r| r.w > 0.0).collect();
     let grown = here.is_some_and(|o| !a.cfg.floating && o.panel == Panel::Home);
     self.memory = m;
     if hide < 0.99 {
-      for (name, r) in [("apps", plan.apps), ("pill", plan.pill), ("items", plan.items)] {
+      for (name, r) in [("apps", plan.apps), ("pill", plan.pill), ("tray", plan.tray_at), ("items", plan.items)] {
         if name != "pill" || !grown {
           self.glass(c, name, r, r.h / 2.0, Kind::Bar, t, 1.0);
         }

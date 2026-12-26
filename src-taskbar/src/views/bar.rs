@@ -12,6 +12,7 @@ use crate::when;
 
 const CELL: f32 = 40.0;
 const RING: f32 = 30.0;
+const TRAY_MOST: usize = 10;
 const PILL_LEAST: f32 = 160.0;
 const PILL_MOST: f32 = 420.0;
 
@@ -48,6 +49,7 @@ pub struct Entry {
 pub struct Plan {
   pub apps: Rect,
   pub pill: Rect,
+  pub tray_at: Rect,
   pub items: Rect,
   pub slots: Vec<Slot>,
   pub cell: f32,
@@ -111,6 +113,20 @@ fn about_disks(a: &App, active: Option<f32>, list: &[stats::Disk]) -> String {
   s + &busiest(a, |p| p.disk as f64, |p| format!("{}/s", bytes(p.disk)))
 }
 
+fn about_weather(w: &crate::data::Weather) -> String {
+  let mut s = format!("{}\t{}", w.place, w.condition);
+  w.feels.iter().for_each(|v| s += &format!("\nFeels like\t{v:.0}°"));
+  if let Some(d) = w.days.first() {
+    let v = |n: Option<f64>| n.map(|n| format!("{n:.0}°")).unwrap_or("–".into());
+    s += &format!("\nHigh and low\t{} and {}", v(d.high), v(d.low));
+  }
+  w.humidity.iter().for_each(|v| s += &format!("\nHumidity\t{v:.0}%"));
+  if !w.wind.is_empty() {
+    s += &format!("\nWind\t{}", w.wind);
+  }
+  s
+}
+
 fn about_limit(a: &App, l: &Limit) -> String {
   let mut s = format!("{}\t{}", crate::app::capital(&l.provider), if a.cfg.private { "" } else { &l.login });
   for w in &l.windows {
@@ -135,7 +151,7 @@ fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
       "weather" => match &d.weather {
         Some(w) => {
           let t = w.temp.map(|t| format!("{t:.0}°")).unwrap_or_default();
-          add("weather", Some(small::sky(&w.icon)), vec![], t.clone(), String::new(), format!("{} {t} in {}", w.condition, w.place), Act::Open(Panel::Weather));
+          add("weather", Some(small::sky(&w.icon)), vec![], t.clone(), String::new(), about_weather(w), Act::Open(Panel::Weather));
         }
         None => add("weather", Some('\u{E753}'), vec![], String::new(), String::new(), "Weather".into(), Act::Open(Panel::Weather)),
       },
@@ -192,16 +208,20 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
   let mut entries = entries(a, g);
   let show = pill::pick(a);
   let mut pill = pill_width(a, g, &show);
-  let seen: Vec<String> = a.tray.iter().filter(|t| !t.hidden && a.cfg.tray_pins.iter().any(|p| p.eq_ignore_ascii_case(&tray_name(t)))).map(|t| t.key.clone()).collect();
-  let overflow = a.tray.iter().filter(|t| !t.hidden).count() > seen.len();
+  let icons = a.tray.iter().filter(|t| !t.hidden).count();
+  let mut seen: Vec<String> = a.tray.iter().filter(|t| !t.hidden && !a.cfg.tray_hidden.iter().any(|p| p.eq_ignore_ascii_case(&tray_name(t)))).take(TRAY_MOST).map(|t| t.key.clone()).collect();
   let quick = S8 * 2.0 + 18.0 * (1 + a.net.wifi.is_some() as usize + a.battery.is_some() as usize) as f32 + 6.0 * (a.net.wifi.is_some() as usize + a.battery.is_some() as usize) as f32;
   let mut cell = CELL;
   let room = w - S16;
-  let extra = seen.len() as f32 * 32.0 + if overflow { 28.0 } else { 0.0 } + quick;
-  let total = |cell: f32, n: usize, pill: f32, e: &[Entry]| S8 + (n + 1) as f32 * cell + GAP + pill + GAP + S8 + e.iter().map(|x| x.w).sum::<f32>() + extra;
-  if total(cell, slots.len(), pill, &entries) > room {
+  let tray_wide = |shown: usize| if icons == 0 { 0.0 } else { S8 + shown as f32 * 32.0 + if icons > shown { 32.0 } else { 0.0 } };
+  let whole = |cell: f32, n: usize, pill: f32, e: &[Entry], shown: usize| S8 + (n + 1) as f32 * cell + GAP + pill + GAP + S8 + e.iter().map(|x| x.w).sum::<f32>() + quick + if icons == 0 { 0.0 } else { GAP + tray_wide(shown) };
+  if whole(cell, slots.len(), pill, &entries, seen.len()) > room {
     pill = pill.min(240.0);
   }
+  while whole(cell, slots.len(), pill, &entries, seen.len()) > room && !seen.is_empty() {
+    seen.pop();
+  }
+  let total = |cell: f32, n: usize, pill: f32, e: &[Entry]| whole(cell, n, pill, e, seen.len());
   while total(cell, slots.len(), pill, &entries) > room && entries.iter().any(|e| e.key != "clock") {
     let i = entries.iter().rposition(|e| e.key != "clock").unwrap_or(0);
     entries.remove(i);
@@ -214,15 +234,17 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
     slots.remove(i);
   }
   let apps_w = S8 + (slots.len() + 1) as f32 * cell;
-  let items_w = S8 + entries.iter().map(|e| e.w).sum::<f32>() + extra;
-  let mut x = ((w - apps_w - pill - items_w - GAP * 2.0) / 2.0).max(S8).round();
+  let items_w = S8 + entries.iter().map(|e| e.w).sum::<f32>() + quick;
+  let mut x = ((w - total(cell, slots.len(), pill, &entries)) / 2.0).max(S8).round();
   let mut piece = |width: f32| {
     let r = rect(x, y + (BAR - PIECE) / 2.0, width, PIECE);
-    x += width + GAP;
+    x += width + if width > 0.0 { GAP } else { 0.0 };
     r
   };
-  let (apps, pill, items) = (piece(apps_w), piece(pill), piece(items_w));
-  Plan { apps, pill, items, slots, cell, show, entries, tray: seen, overflow, quick }
+  let (apps, pill, tray_at, items) = (piece(apps_w), piece(pill), piece(tray_wide(seen.len())), piece(items_w));
+  let overflow = icons > seen.len();
+  a.tray_shown.borrow_mut().clone_from(&seen);
+  Plan { apps, pill, tray_at, items, slots, cell, show, entries, tray: seen, overflow, quick }
 }
 
 pub fn tray_name(t: &crate::sys::tray::Tray) -> String {
@@ -230,15 +252,18 @@ pub fn tray_name(t: &crate::sys::tray::Tray) -> String {
 }
 
 pub fn settle(u: &mut Ui, p: &mut Plan) {
-  for (k, r) in [("apps", &mut p.apps), ("pill", &mut p.pill), ("items", &mut p.items)] {
-    r.x = u.spring(&format!("{k}~x"), r.x, SOFT);
-    r.w = u.spring(&format!("{k}~w"), r.w, SOFT).max(r.h);
+  for (k, r) in [("apps", &mut p.apps), ("pill", &mut p.pill), ("tray", &mut p.tray_at), ("items", &mut p.items)] {
+    if r.w > 0.0 {
+      r.x = u.spring(&format!("{k}~x"), r.x, SOFT);
+      r.w = u.spring(&format!("{k}~w"), r.w, SOFT).max(r.h);
+    }
   }
 }
 
 pub fn draw(u: &mut Ui, a: &App, p: &Plan) {
   apps(u, a, p);
   the_pill(u, a, p);
+  tray(u, a, p);
   items(u, a, p);
 }
 
@@ -366,6 +391,40 @@ fn the_pill(u: &mut Ui, a: &App, p: &Plan) {
   });
 }
 
+fn tray(u: &mut Ui, a: &App, p: &Plan) {
+  let r = p.tray_at;
+  if r.w <= 0.0 {
+    return;
+  }
+  let mut x = r.x + S4;
+  let (t, off, bounds, alive, fields) = (u.t, u.off, u.bounds, u.alive, u.fields);
+  let m = &mut *u.m;
+  u.c.clipped(r, r.h / 2.0, 1.0, |c| {
+    let u = &mut Ui { c, t, m, fields, off, bounds, alive };
+    for k in &p.tray {
+      let Some(t) = a.tray.iter().find(|t| t.key == *k) else { continue };
+      let at = rect(x, r.y, 32.0, r.h);
+      let key = format!("tray:{k}");
+      u.feel(&key, at.boxed(30.0, 32.0), 10.0, true);
+      u.picture_or(a.picture(&key), at.boxed(16.0, 16.0), 0.0, '\u{E71D}');
+      let hit = u.hit(&key, at, Act::Tray(k.clone(), false), Role::Button, if t.tip.is_empty() { "Notification icon" } else { &t.tip });
+      hit.tip = true;
+      hit.menu = Some(Act::Tray(k.clone(), true));
+      hit.middle = Some(Act::TrayMove(tray_name(t)));
+      x += 32.0;
+    }
+    if p.overflow {
+      let at = rect(x, r.y, 32.0, r.h);
+      if opened(a, "overflow") {
+        u.c.fill(at.boxed(30.0, 32.0), 10.0, u.t.press);
+      }
+      u.feel("overflow", at.boxed(30.0, 32.0), 10.0, true);
+      u.icon(if a.cfg.edge == Edge::Top { '\u{E70D}' } else { '\u{E70E}' }, at, 11.0, u.t.soft);
+      u.hit("overflow", at, Act::Open(Panel::Overflow), Role::Button, "Hidden icons").tip = true;
+    }
+  });
+}
+
 fn items(u: &mut Ui, a: &App, p: &Plan) {
   let r = p.items;
   let mut x = r.x + S4;
@@ -379,28 +438,6 @@ fn items(u: &mut Ui, a: &App, p: &Plan) {
         entry(u, a, e, rect(x, r.y, e.w, r.h));
         x += e.w;
       }
-    }
-    for k in &p.tray {
-      let Some(t) = a.tray.iter().find(|t| t.key == *k) else { continue };
-      let at = rect(x, r.y, 32.0, r.h);
-      let key = format!("tray:{k}");
-      u.feel(&key, at.boxed(30.0, 32.0), 10.0, true);
-      u.picture_or(a.picture(&key), at.boxed(16.0, 16.0), 0.0, '\u{E71D}');
-      let hit = u.hit(&key, at, Act::Tray(k.clone(), false), Role::Button, if t.tip.is_empty() { "Notification icon" } else { &t.tip });
-      hit.tip = true;
-      hit.menu = Some(Act::Tray(k.clone(), true));
-      hit.middle = Some(Act::TrayPin(tray_name(t)));
-      x += 32.0;
-    }
-    if p.overflow {
-      let at = rect(x, r.y, 28.0, r.h);
-      if opened(a, "overflow") {
-        u.c.fill(at.boxed(28.0, 32.0), 10.0, u.t.press);
-      }
-      u.feel("overflow", at.boxed(28.0, 32.0), 10.0, true);
-      u.icon(if a.cfg.edge == Edge::Top { '\u{E70D}' } else { '\u{E70E}' }, at, 11.0, u.t.soft);
-      u.hit("overflow", at, Act::Open(Panel::Overflow), Role::Button, "Hidden icons").tip = true;
-      x += 28.0;
     }
     let at = rect(x, r.y, p.quick, r.h);
     if opened(a, "quick") {

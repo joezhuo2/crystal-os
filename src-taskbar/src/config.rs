@@ -30,7 +30,6 @@ pub enum Tone {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Takeover {
-  pub taskbar: bool,
   pub start: bool,
   pub switcher: bool,
   pub clipboard: bool,
@@ -39,7 +38,7 @@ pub struct Takeover {
 
 impl Default for Takeover {
   fn default() -> Self {
-    Takeover { taskbar: false, start: false, switcher: false, clipboard: false, quick: false }
+    Takeover { start: false, switcher: false, clipboard: false, quick: false }
   }
 }
 
@@ -84,7 +83,7 @@ pub struct Config {
   pub middle_closes: bool,
   pub items: Vec<String>,
   pub pins: Option<Vec<String>>,
-  pub tray_pins: Vec<String>,
+  pub tray_hidden: Vec<String>,
   pub pill: Pill,
   pub sounds: bool,
   pub private: bool,
@@ -112,7 +111,7 @@ impl Default for Config {
       middle_closes: false,
       items: ["weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "clock"].map(String::from).to_vec(),
       pins: None,
-      tray_pins: vec![],
+      tray_hidden: vec![],
       pill: Pill::default(),
       sounds: true,
       private: false,
@@ -193,7 +192,7 @@ mod tests {
   fn takes_over_nothing_by_default() {
     let c = Config::default();
     assert!(!c.enabled);
-    assert_eq!(c.takeover, Takeover { taskbar: false, start: false, switcher: false, clipboard: false, quick: false });
+    assert_eq!(c.takeover, Takeover { start: false, switcher: false, clipboard: false, quick: false });
   }
 
   #[test]

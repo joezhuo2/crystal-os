@@ -23,13 +23,11 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HWINEVENTHOOK};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const MAIN: windows::core::PCWSTR = w!("LumaBarMain");
 const SHOW: windows::core::PCWSTR = w!("LumaBarShow");
 const INPUT: windows::core::PCWSTR = w!("LumaBarInput");
-const APPBAR: u32 = WM_APP + 2;
 const PREVIEW_AFTER: Duration = Duration::from_millis(320);
 const PREVIEW_GONE: Duration = Duration::from_millis(260);
 const BLINK: Duration = Duration::from_millis(530);
@@ -104,6 +102,10 @@ unsafe extern "system" fn main_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LR
 
 unsafe extern "system" fn input_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT {
   let id = w.0 as isize;
+  if matches!(m, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP) {
+    let p = point(l);
+    push(Ev::Move(id, p.0, p.1));
+  }
   match m {
     WM_MOUSEMOVE => {
       let p = point(l);
@@ -141,7 +143,6 @@ unsafe extern "system" fn input_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> L
       return DefWindowProcW(w, m, a, l);
     }
     WM_ERASEBKGND => return LRESULT(1),
-    APPBAR => push(Ev::Screens),
     WM_CLOSE => {}
     _ => return DefWindowProcW(w, m, a, l),
   }
@@ -328,7 +329,7 @@ impl Host {
 
   fn take_over(&mut self) {
     let t = self.a.cfg.takeover.clone();
-    if t.taskbar && !self.took {
+    if !self.trial && !self.took {
       if self.guard.is_none() {
         self.guard = guard::detached(&["--guard", &std::process::id().to_string()]).ok();
       }
@@ -339,10 +340,8 @@ impl Host {
       } else {
         self.a.say('\u{E783}', "The Windows taskbar was kept", "Luma could not start its safety check", app::Mood::Bad);
       }
-    } else if !t.taskbar && self.took {
-      self.give_back();
     }
-    keys::take(Taken { start: t.start, slots: t.taskbar, clipboard: t.clipboard, quick: t.quick, switcher: t.switcher });
+    keys::take(Taken { start: t.start, slots: self.took, clipboard: t.clipboard, quick: t.quick, switcher: t.switcher });
   }
 
   fn give_back(&mut self) {
@@ -352,10 +351,10 @@ impl Host {
       self.a.tray.clear();
     }
     if self.took {
+      guard::restore();
       for p in &self.panes {
         reserve(p.screen.area);
       }
-      guard::restore();
       self.took = false;
     }
   }
@@ -366,10 +365,6 @@ impl Host {
       p.surface = None;
       drops::refuse(p.input);
       unsafe {
-        if !self.took {
-          let mut d = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: p.input, ..Default::default() };
-          SHAppBarMessage(ABM_REMOVE, &mut d);
-        }
         let _ = DestroyWindow(p.show);
         let _ = DestroyWindow(p.input);
       }
@@ -391,9 +386,7 @@ impl Host {
           (_, true) => RECT { top: area.top + bar, ..area },
           (_, false) => RECT { bottom: area.bottom - bar, ..area },
         };
-        reserve(work);
-      } else if keep {
-        edge = dock(input, area, bar, top);
+        sys::worker("work-area", move || reserve(work));
       } else {
         edge = if top { s.work.top } else { s.work.bottom };
       }
@@ -1422,8 +1415,6 @@ impl Host {
       p.drop_thumbs();
       drops::refuse(p.input);
       unsafe {
-        let mut d = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: p.input, ..Default::default() };
-        SHAppBarMessage(ABM_REMOVE, &mut d);
         let _ = DestroyWindow(p.show);
         let _ = DestroyWindow(p.input);
       }
@@ -1459,15 +1450,3 @@ fn reserve(work: RECT) {
   let _ = unsafe { SystemParametersInfoW(SPI_SETWORKAREA, 0, Some(&mut r as *mut _ as _), SPIF_SENDCHANGE) };
 }
 
-fn dock(w: HWND, area: RECT, bar: i32, top: bool) -> i32 {
-  unsafe {
-    let edge = if top { ABE_TOP } else { ABE_BOTTOM };
-    let mut d = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: w, uCallbackMessage: APPBAR, uEdge: edge, rc: area, ..Default::default() };
-    SHAppBarMessage(ABM_NEW, &mut d);
-    if top { d.rc.bottom = area.top + bar } else { d.rc.top = area.bottom - bar }
-    SHAppBarMessage(ABM_QUERYPOS, &mut d);
-    if top { d.rc.bottom = d.rc.top + bar } else { d.rc.top = d.rc.bottom - bar }
-    SHAppBarMessage(ABM_SETPOS, &mut d);
-    if top { d.rc.top } else { d.rc.bottom }
-  }
-}
