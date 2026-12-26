@@ -20,7 +20,7 @@ use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveClipboardFormatListener};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Accessibility::{SetWinEventHook, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HWINEVENTHOOK};
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HWINEVENTHOOK};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -40,6 +40,7 @@ pub enum Button {
 }
 
 pub enum Ev {
+  BarBack,
   Move(isize, f32, f32),
   Leave(isize),
   Down(isize, Button),
@@ -91,6 +92,7 @@ unsafe extern "system" fn main_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LR
     },
     _ if created != 0 && m == created => push(Ev::Explorer),
     WM_CLIPBOARDUPDATE => push(Ev::Copied),
+    WM_SETTINGCHANGE if a.0 as u32 == SPI_SETWORKAREA.0 => push(Ev::Screens),
     WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Ev::Look),
     WM_DISPLAYCHANGE => push(Ev::Screens),
     WM_CLOSE => push(Ev::Quit),
@@ -159,6 +161,12 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, _: u32, w: HWND, object: i3
   }
 }
 
+unsafe extern "system" fn on_shown(_: HWINEVENTHOOK, _: u32, w: HWND, object: i32, child: i32, _: u32, _: u32) {
+  if object == 0 && child == 0 && guard::is_windows_bar(w) {
+    push(Ev::BarBack);
+  }
+}
+
 pub fn accent() -> crate::theme::Color {
   let v: Option<u32> = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey("Software\\Microsoft\\Windows\\DWM").ok().and_then(|k| k.get_value("AccentColor").ok());
   hex(v.map(|c| (c & 0xff) << 16 | c & 0xff00 | c >> 16 & 0xff).unwrap_or(0x0078d4))
@@ -200,6 +208,8 @@ pub struct Host {
   blink: Instant,
   look_at: Option<Instant>,
   screens_at: Option<Instant>,
+  repaper: bool,
+  shown_hook: HWINEVENTHOOK,
   tick_at: Instant,
   drop_over: Option<(Act, Instant)>,
   tray_on: bool,
@@ -319,7 +329,7 @@ impl Host {
     a.want_level();
     let mut h = Host {
       a, rx, gpu: Gpu::new()?, panes: vec![], theme, reduced, trial, hold: false, before: 0, pressed: None, sliding: None, drawing: false, hover: None, leaving: None, blink: Instant::now(),
-      look_at: None, screens_at: None, tick_at: Instant::now(), drop_over: None, tray_on: false, took: false, guard: None, quit: false, rested: false, gen: 0, frames: 0,
+      look_at: None, screens_at: None, repaper: false, shown_hook: HWINEVENTHOOK::default(), tick_at: Instant::now(), drop_over: None, tray_on: false, took: false, guard: None, quit: false, rested: false, gen: 0, frames: 0,
     };
     h.take_over();
     h.a.look_at_windows();
@@ -335,6 +345,7 @@ impl Host {
       }
       if self.guard.is_some() && guard::hide_windows_bar().is_ok() {
         self.took = true;
+        self.watch_explorer();
         tray::start(self.a.work.post.with(Msg::Tray));
         self.tray_on = true;
       } else {
@@ -342,6 +353,16 @@ impl Host {
       }
     }
     keys::take(Taken { start: t.start, slots: self.took, clipboard: t.clipboard, quick: t.quick, switcher: t.switcher });
+  }
+
+  fn watch_explorer(&mut self) {
+    unsafe {
+      if !self.shown_hook.is_invalid() {
+        let _ = UnhookWinEvent(self.shown_hook);
+      }
+      let pid = guard::bars().first().map(|w| win::process_of(*w)).unwrap_or(0);
+      self.shown_hook = if pid == 0 { HWINEVENTHOOK::default() } else { SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, None, Some(on_shown), pid, 0, WINEVENT_OUTOFCONTEXT) };
+    }
   }
 
   fn give_back(&mut self) {
@@ -1088,6 +1109,7 @@ impl Host {
       }
       Ev::Look => {
         (self.theme, self.reduced) = look(self.a.cfg.tone);
+        self.repaper = true;
         self.screens_at = Some(Instant::now() + Duration::from_millis(400));
         self.all_dirty();
       }
@@ -1096,8 +1118,16 @@ impl Host {
         if self.took {
           guard::hide_again();
           tray::raise();
+          self.watch_explorer();
         }
+        self.repaper = true;
         self.screens_at = Some(Instant::now() + Duration::from_millis(800));
+      }
+      Ev::BarBack => {
+        if self.took {
+          guard::hide_again();
+          self.screens_at = self.screens_at.or(Some(Instant::now() + Duration::from_millis(400)));
+        }
       }
       Ev::Press(w, key) => {
         if let Some(i) = self.pane(w) {
@@ -1126,11 +1156,13 @@ impl Host {
         let bar = (BAR * s.scale).round() as i32;
         let want = if self.a.cfg.edge == Edge::Top { RECT { top: s.area.top + bar, ..s.area } } else { RECT { bottom: s.area.bottom - bar, ..s.area } };
         if s.work != want && p.screen.id == s.id {
-          reserve(want);
+          sys::worker("work-area", move || reserve(want));
         }
       }
     }
-    self.scenes();
+    if std::mem::take(&mut self.repaper) {
+      self.scenes();
+    }
   }
 
   fn want(&mut self, w: Want) {

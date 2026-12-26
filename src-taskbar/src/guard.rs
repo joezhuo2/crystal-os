@@ -30,6 +30,10 @@ fn from_explorer(w: HWND) -> bool {
   exe_of(process_of(w)).to_lowercase().ends_with("\\explorer.exe")
 }
 
+pub fn is_windows_bar(w: HWND) -> bool {
+  bars().contains(&w)
+}
+
 pub fn bars() -> Vec<HWND> {
   unsafe extern "system" fn each(w: HWND, out: LPARAM) -> BOOL {
     let mut name = [0u16; 64];
@@ -87,8 +91,11 @@ pub fn restore() -> bool {
     }
     return false;
   };
-  show_bars();
   set_state(before.state);
+  for wait in [0, 150, 400] {
+    std::thread::sleep(Duration::from_millis(wait));
+    show_bars();
+  }
   let _ = std::fs::remove_file(&path);
   true
 }

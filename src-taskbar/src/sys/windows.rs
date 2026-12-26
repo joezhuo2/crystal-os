@@ -193,6 +193,10 @@ pub fn covers(id: isize, area: RECT) -> bool {
   if id == 0 || matches!(c.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow" | "Windows.UI.Core.CoreWindow" | "ForegroundStaging" | "MultitaskingViewFrame") || process_of(w) == std::process::id() {
     return false;
   }
+  let framed = unsafe { GetWindowLongPtrW(w, GWL_STYLE) } as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+  if framed && unsafe { IsZoomed(w).as_bool() } {
+    return false;
+  }
   frame(id).is_some_and(|r| r.left <= area.left && r.top <= area.top && r.right >= area.right && r.bottom >= area.bottom) && !unsafe { IsIconic(w).as_bool() }
 }
 
