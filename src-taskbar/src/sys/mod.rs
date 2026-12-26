@@ -1,4 +1,6 @@
 pub mod apps;
+pub mod audio;
+pub mod media;
 pub mod pictures;
 pub mod wallpaper;
 pub mod windows;
