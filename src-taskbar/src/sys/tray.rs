@@ -3,8 +3,9 @@ use crate::canvas::Image;
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
-use windows::core::w;
+use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -94,13 +95,17 @@ struct Shelf {
   tell: Box<dyn Fn(Told)>,
 }
 
+thread_local!(static LATER: RefCell<Option<Sender<(usize, Vec<u8>)>>> = const { RefCell::new(None) });
 thread_local!(static SHELF: RefCell<Option<Shelf>> = const { RefCell::new(None) });
 static OURS: AtomicIsize = AtomicIsize::new(0);
 static TRIES: AtomicIsize = AtomicIsize::new(0);
 static ASIDE: Mutex<()> = Mutex::new(());
 static CLICKED: Mutex<Option<(isize, u32, RECT)>> = Mutex::new(None);
 pub const OUR_WORD: usize = 0x4c75;
-const LOOK_AGAIN: u32 = 1500;
+const SOON: u32 = 300;
+const LOOK_AGAIN: u32 = 1200;
+const ROUNDS: isize = 3;
+static ROUND: AtomicIsize = AtomicIsize::new(0);
 
 impl Shelf {
   fn take(&mut self, d: Data) -> bool {
@@ -188,23 +193,31 @@ unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT
           return LRESULT(at);
         }
       }
-      let real = pass_on(m, a, l);
       if c.dwData != 1 || c.lpData.is_null() {
-        return real;
+        return pass_on(m, a, l);
       }
       let b = std::slice::from_raw_parts(c.lpData as *const u8, c.cbData as usize);
       let ours = parse(b).is_some_and(|d| SHELF.with_borrow_mut(|s| s.as_mut().is_some_and(|s| s.take(d))));
-      LRESULT((ours || real.0 != 0) as isize)
+      LATER.with_borrow(|l| l.as_ref().map(|l| l.send((a.0, b.to_vec()))));
+      LRESULT(ours as isize)
     }
     WM_TIMER => {
       let left = TRIES.fetch_sub(1, Ordering::Relaxed);
-      let empty = SHELF.with_borrow(|s| s.as_ref().is_none_or(|s| s.icons.is_empty()));
-      if empty || left > 2 {
-        announce();
-      }
-      if left <= 1 {
+      if explorer_answers() {
+        let empty = SHELF.with_borrow(|s| s.as_ref().is_none_or(|s| s.icons.is_empty()));
+        let round = ROUND.fetch_add(1, Ordering::Relaxed);
+        if round < ROUNDS || empty {
+          announce(round + 1 >= ROUNDS);
+        }
+        if round + 1 >= ROUNDS && !empty || left <= 1 {
+          let _ = KillTimer(Some(w), 1);
+          return LRESULT(0);
+        }
+      } else if left <= 1 {
         let _ = KillTimer(Some(w), 1);
+        return LRESULT(0);
       }
+      SetTimer(Some(w), 1, LOOK_AGAIN, None);
       LRESULT(0)
     }
     ANNOUNCE => {
@@ -228,6 +241,7 @@ unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT
 pub fn start(tell: impl Fn(Told) + Send + 'static) {
   std::thread::spawn(move || unsafe {
     super::com_ui();
+    LATER.set(Some(hand_on()));
     SHELF.set(Some(Shelf { icons: vec![], tell: Box::new(tell) }));
     let me = GetModuleHandleW(None).unwrap_or_default();
     let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: me.into(), lpszClassName: w!("Shell_TrayWnd"), ..Default::default() };
@@ -244,19 +258,42 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
     }
     OURS.store(0, Ordering::Relaxed);
     SHELF.set(None);
+    LATER.set(None);
     let _ = UnregisterClassW(w!("Shell_TrayWnd"), Some(me.into()));
   });
 }
 
 fn announce_until_settled(w: HWND) {
-  announce();
-  TRIES.store(4, Ordering::Relaxed);
-  unsafe { SetTimer(Some(w), 1, LOOK_AGAIN, None) };
+  raise();
+  TRIES.store(12, Ordering::Relaxed);
+  ROUND.store(0, Ordering::Relaxed);
+  unsafe { SetTimer(Some(w), 1, SOON, None) };
 }
 
-fn announce() {
+fn explorer_answers() -> bool {
+  windows_own().is_none_or(|w| unsafe { SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG | SMTO_BLOCK, 100, None) }.0 != 0)
+}
+
+fn announce(everyone: bool) {
   raise();
-  let _ = unsafe { SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(OUR_WORD), LPARAM(0)) };
+  unsafe extern "system" fn each(w: HWND, everyone: LPARAM) -> BOOL {
+    if everyone.0 != 0 || !IsWindowVisible(w).as_bool() {
+      let _ = SendNotifyMessageW(w, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(OUR_WORD), LPARAM(0));
+    }
+    BOOL(1)
+  }
+  let _ = unsafe { EnumWindows(Some(each), LPARAM(everyone as isize)) };
+}
+
+fn hand_on() -> Sender<(usize, Vec<u8>)> {
+  let (tx, rx) = channel::<(usize, Vec<u8>)>();
+  super::worker("tray", move || {
+    while let Ok((from, mut b)) = rx.recv() {
+      let c = COPYDATASTRUCT { dwData: 1, cbData: b.len() as u32, lpData: b.as_mut_ptr() as *mut c_void };
+      pass_on(WM_COPYDATA, WPARAM(from), LPARAM(&c as *const _ as isize));
+    }
+  });
+  tx
 }
 
 pub fn aside(f: impl FnOnce()) {
