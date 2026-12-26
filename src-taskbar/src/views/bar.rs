@@ -355,7 +355,7 @@ fn apps(u: &mut Ui, a: &App, p: &Plan) {
   for (i, s) in p.slots.iter().enumerate() {
     let to = r.x + S4 + (i + 1) as f32 * c;
     let k = format!("app:{}", s.id);
-    let held = a.drag_pin.as_ref().filter(|d| d.0 == s.id).map(|d| d.1);
+    let held = a.held(&s.id);
     let x = match held {
       Some(x) => {
         let key = u.key(&format!("{k}~x"));
@@ -391,9 +391,7 @@ fn apps(u: &mut Ui, a: &App, p: &Plan) {
     hit.tip = quiet;
     hit.menu = Some(Act::AppMenu(s.id.clone()));
     hit.middle = Some(Act::AppMiddle(s.id.clone()));
-    if s.pinned {
-      hit.drag = Some(Drag::Pin(s.id.clone()));
-    }
+    hit.drag = Some(Drag::Pin(s.id.clone()));
   }
 }
 

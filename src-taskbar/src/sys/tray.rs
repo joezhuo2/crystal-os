@@ -76,6 +76,10 @@ fn parse(b: &[u8]) -> Option<Data> {
   })
 }
 
+pub fn doubled(key: &str) -> bool {
+  ["73", "74", "75"].iter().any(|n| key.strip_prefix(n) == Some("ae2078e323294282c1e41cb67d5b9c"))
+}
+
 fn key(d: &Data) -> String {
   if d.flags & HAS_GUID != 0 && d.guid != [0; 16] {
     return d.guid.iter().map(|b| format!("{b:02x}")).collect();

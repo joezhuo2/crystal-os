@@ -1,5 +1,5 @@
 use crate::act::{Act, Field, Panel, Tab, TABS};
-use crate::app::{self, App, Msg, Post, Want, Work};
+use crate::app::{self, App, Carried, Msg, Post, Want, Work};
 use crate::canvas::{Gpu, Image};
 use crate::config::{self, Edge, Hide, Tone};
 use crate::edit::Move;
@@ -595,22 +595,40 @@ impl Host {
     }
   }
 
+  fn pins_before(&self, i: usize, id: &str, x: f32) -> usize {
+    let pins = self.a.pins();
+    let cells = self.panes[i].memory.hits.iter().filter_map(|h| Some((h.key.strip_prefix("bar/app:")?, h.at.mid().0)));
+    cells.filter(|(c, at)| *at < x && !c.eq_ignore_ascii_case(id) && pins.iter().any(|p| p.eq_ignore_ascii_case(c))).count()
+  }
+
   fn dragged(&mut self, i: usize, key: &str, from: (f32, f32), at: (f32, f32)) -> bool {
     let far = (at.0 - from.0).abs().max((at.1 - from.1).abs()) > 6.0;
     let hit = self.panes[i].memory.hits.iter().find(|h| h.key == key).cloned();
     if let Some((id, _)) = self.a.drag_pin.clone() {
       self.a.drag_pin = Some((id.clone(), at.0));
-      let cells: Vec<(String, f32)> = self.panes[i].memory.hits.iter().filter(|h| matches!(h.drag, Some(Drag::Pin(_)))).map(|h| (h.key["bar/app:".len()..].to_string(), h.at.mid().0)).collect();
-      let to = cells.iter().filter(|(c, x)| *c != id && *x < at.0).count();
+      let to = self.pins_before(i, &id, at.0);
       if self.a.pins().iter().position(|p| *p == id).is_some_and(|n| n != to) {
         self.a.move_pin(&id, to);
       }
       self.panes[i].dirty = true;
       return true;
     }
+    if let Some(mut c) = self.a.carried.take() {
+      let bar = self.panes[i].pieces.first().copied().unwrap_or_default();
+      c.at = at;
+      c.to = (at.1 >= bar.y - S8 && at.1 <= bar.b() + S8).then(|| self.pins_before(i, &c.id, at.0));
+      self.a.carried = Some(c);
+      self.panes[i].dirty = true;
+      return true;
+    }
     match hit.and_then(|h| h.drag.map(|d| (d, h.role)).or(None)) {
       Some((Drag::Pin(id), _)) if far => {
-        self.a.drag_pin = Some((id, at.0));
+        let on_bar = key.starts_with("bar/");
+        if on_bar && self.a.pins().iter().any(|p| p.eq_ignore_ascii_case(&id)) {
+          self.a.drag_pin = Some((id, at.0));
+        } else if !on_bar || (at.0 - from.0).abs() > 24.0 {
+          self.a.carried = Some(Carried { id, at, to: None, screen: self.panes[i].screen.id });
+        }
         self.panes[i].dirty = true;
         true
       }
@@ -765,6 +783,9 @@ impl Host {
     }
     if self.a.drag_pin.take().is_some() {
       return;
+    }
+    if self.a.carried.is_some() {
+      return self.a.put_down();
     }
     let Some((_, key, _, _)) = pressed.filter(|p| p.3 == b) else { return };
     let p = &self.panes[i];

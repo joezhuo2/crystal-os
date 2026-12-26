@@ -36,6 +36,7 @@ fn found(u: &mut Ui, a: &App, r: Rect) {
       row(u, a, &k, at, front, &h.title, &h.detail, Act::RunIndex(i));
       if let (Some(app), Some(hit)) = (&h.app, u.m.hits.last_mut()) {
         hit.menu = Some(Act::AppMenu(app.clone()));
+        hit.drag = Some(Drag::Pin(app.clone()));
       }
     }
     (c.y - r.y - S4).max(0.0)
@@ -52,6 +53,7 @@ fn tile(u: &mut Ui, a: &App, k: &str, at: Rect, h: &crate::search::Hit) {
   u.text(&h.title, rect(at.x + S4, at.y + 54.0, at.w - S8, 28.0), SMALL.mid(), u.t.text);
   let hit = u.hit(k, at, h.act.clone(), Role::Button, &h.title);
   hit.menu = h.app.clone().map(Act::AppMenu);
+  hit.drag = h.app.clone().map(Drag::Pin);
 }
 
 fn home(u: &mut Ui, a: &App, r: Rect) {

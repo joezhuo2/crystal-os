@@ -166,6 +166,10 @@ impl Pane {
       self.memory = m;
     }
     self.panel(a, t, c, &plan, (w, h), y);
+    if let Some(d) = a.carried.as_ref().filter(|d| d.to.is_none() && d.screen == self.screen.id) {
+      let u = Ui { c, t, m: &mut self.memory, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: false };
+      u.picture_or(a.picture(&format!("app:{}", d.id)), rect(d.at.0 - 18.0, d.at.1 - 18.0, 36.0, 36.0), 0.0, '\u{E71D}');
+    }
     self.tip(t, c, (w, h), top);
   }
 

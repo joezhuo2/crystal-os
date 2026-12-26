@@ -324,3 +324,31 @@ fn the_wheel_moves_the_open_list_and_not_one_from_an_earlier_panel() {
     }
   }
 }
+
+#[test]
+fn an_app_carried_onto_the_bar_is_pinned_where_it_is_dropped() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = App::new(Work::quiet(), dir.path().join("c"), dir.path().join("d"));
+  a.cfg.pins = Some(vec!["one".into(), "two".into()]);
+  a.carried = Some(crate::app::Carried { id: "new".into(), at: (50.0, 5.0), to: None, screen: 1 });
+  assert!(a.slots_on(1).iter().all(|s| s.id != "new"));
+  a.put_down();
+  assert_eq!(a.pins(), ["one", "two"]);
+  a.carried = Some(crate::app::Carried { id: "new".into(), at: (50.0, 5.0), to: Some(0), screen: 1 });
+  assert_eq!(a.slots_on(1).first().map(|s| (s.id.as_str(), s.pinned)), Some(("new", true)));
+  assert_eq!(a.held("new"), Some(50.0));
+  a.put_down();
+  assert_eq!(a.pins(), ["new", "one", "two"]);
+  a.carried = Some(crate::app::Carried { id: "TWO".into(), at: (50.0, 5.0), to: Some(1), screen: 1 });
+  a.put_down();
+  assert_eq!(a.pins(), ["new", "TWO", "one"]);
+}
+
+#[test]
+fn windows_own_volume_network_and_battery_icons_stay_out_of_the_tray() {
+  for n in ["73", "74", "75"] {
+    assert!(sys::tray::doubled(&format!("{n}ae2078e323294282c1e41cb67d5b9c")));
+  }
+  assert!(!sys::tray::doubled("78ae2078e323294282c1e41cb67d5b9c"));
+  assert!(!sys::tray::doubled("66958:1"));
+}

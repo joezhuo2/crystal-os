@@ -103,6 +103,14 @@ pub struct Open {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+  pub id: String,
+  pub at: (f32, f32),
+  pub to: Option<usize>,
+  pub screen: isize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Slot {
   pub id: String,
   pub name: String,
@@ -242,6 +250,7 @@ pub struct App {
   pub sending: HashSet<String>,
   pub dropping: Option<bool>,
   pub drag_pin: Option<(String, f32)>,
+  pub carried: Option<Carried>,
   pub clicked: String,
   pub level: load::Level,
 }
@@ -288,7 +297,7 @@ impl App {
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
       chats: vec![], nova_limits: vec![], own_limits: Ok(vec![]), picked_session: None, answers: HashMap::new(), shown_quiz: false,
-      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, clicked: String::new(), level: load::Level::Off, cache,
+      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, carried: None, clicked: String::new(), level: load::Level::Off, cache,
     };
     a.remembered();
     a.read_limits();
@@ -354,7 +363,7 @@ impl App {
   pub fn name_of(&self, id: &str) -> String {
     let named = self.installed.iter().find(|a| a.id.eq_ignore_ascii_case(id)).map(|a| a.name.clone());
     named.or_else(|| self.windows.iter().find(|w| w.app.eq_ignore_ascii_case(id)).and_then(|w| self.installed.iter().find(|a| a.id.eq_ignore_ascii_case(&w.exe)).map(|a| a.name.clone()))).unwrap_or_else(|| {
-      let n = file_name(id);
+      let n = file_name(self.windows.iter().find(|w| w.app.eq_ignore_ascii_case(id) && !w.exe.is_empty()).map_or(id, |w| &w.exe));
       let n = n.strip_suffix(".exe").or(n.strip_suffix(".lnk")).unwrap_or(&n).to_string();
       let n = n.split('!').next().unwrap_or(&n).split('_').next().unwrap_or(&n).to_string();
       let mut c = n.chars();
@@ -388,6 +397,29 @@ impl App {
   }
 
   pub fn slots_on(&self, screen: isize) -> Vec<Slot> {
+    let mut list = self.slots_here(screen);
+    if let Some((c, n)) = self.carried.as_ref().filter(|c| c.screen == screen).and_then(|c| Some((c, c.to?))) {
+      let old = list.iter().position(|s| s.id.eq_ignore_ascii_case(&c.id)).map(|i| list.remove(i));
+      let s = old.unwrap_or_else(|| Slot { id: c.id.clone(), name: self.name_of(&c.id), ..Default::default() });
+      list.insert(n.min(list.len()), Slot { pinned: true, ..s });
+    }
+    list
+  }
+
+  pub fn held(&self, id: &str) -> Option<f32> {
+    let pinned = self.drag_pin.as_ref().filter(|d| d.0 == id).map(|d| d.1);
+    pinned.or_else(|| self.carried.as_ref().filter(|c| c.to.is_some() && c.id.eq_ignore_ascii_case(id)).map(|c| c.at.0))
+  }
+
+  pub fn put_down(&mut self) {
+    let Some(c) = self.carried.take() else { return };
+    let Some(to) = c.to else { return };
+    let mut p: Vec<String> = self.pins().into_iter().filter(|x| !x.eq_ignore_ascii_case(&c.id)).collect();
+    p.insert(to.min(p.len()), c.id);
+    self.set_pins(p);
+  }
+
+  fn slots_here(&self, screen: isize) -> Vec<Slot> {
     if !self.cfg.own_screen_apps {
       return self.slots.clone();
     }
@@ -1569,7 +1601,7 @@ impl App {
         self.net = n;
       }
       Msg::Light(l) => self.light = l,
-      Msg::Tray(tray::Told::All(list)) => self.tray = list,
+      Msg::Tray(tray::Told::All(list)) => self.tray = list.into_iter().filter(|t| !tray::doubled(&t.key)).collect(),
       Msg::Tray(tray::Told::Icon(key, i)) => {
         self.pictures.insert(format!("tray:{key}"), Some(Rc::new(i)));
       }
