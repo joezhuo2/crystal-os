@@ -193,6 +193,7 @@ pub struct App {
   pub ending: Option<String>,
   pub health: Vec<warnings::Warning>,
   pub battery: Option<stats::Battery>,
+  pub disks: Vec<stats::Disk>,
   pub mic: Vec<String>,
   pub camera: Vec<String>,
 
@@ -269,7 +270,7 @@ impl App {
       installed: vec![], games: vec![], found: Default::default(), hits: vec![], pick: 0,
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
-      load: Default::default(), loads: vec![], stats: None, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, mic: vec![], camera: vec![],
+      load: Default::default(), loads: vec![], stats: None, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
       clips, clip_filter: 0, clock, month: 0, day: when::local(now).day, shot: None, walls: (None, vec![]),
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
@@ -408,6 +409,10 @@ impl App {
     let app = self.cfg.screen_time.then(|| self.windows.iter().find(|w| w.id == self.front && !w.minimized).map(|w| w.app.clone())).flatten();
     let now = when::now();
     self.clock.front(app, now, &when::local(now).day.key(), idle_seconds());
+  }
+
+  pub fn disks(&self) -> Vec<stats::Disk> {
+    self.disks.clone()
   }
 
   pub fn window(&self, id: isize) -> Option<&win::Win> {
@@ -1066,6 +1071,11 @@ impl App {
           s.lines.pop();
         }
       }
+      Act::ShotPen(i) => {
+        if let Some(s) = &mut self.shot {
+          s.colour = i;
+        }
+      }
       Act::ShotSave | Act::ShotCopy => {}
       Act::ShotGo => {
         self.shot = None;
@@ -1603,7 +1613,8 @@ impl App {
       load::Told::Full(s, p) => {
         (self.stats, self.processes) = (Some(*s), p);
       }
-      load::Told::Health(h, b) => {
+      load::Told::Health(h, b, d) => {
+        self.disks = d;
         let new: Vec<warnings::Warning> = h.iter().filter(|w| !self.health.iter().any(|o| o.kind == w.kind)).cloned().collect();
         for w in new {
           self.moment(Moment { key: format!("health:{}", w.kind), icon: '\u{E7BA}', picture: None, text: w.message, detail: w.detail.unwrap_or_default(), act: Act::Many(vec![Act::Tab(Tab::System), Act::Open(Panel::Home)]), button: None, mood: Mood::Warn, until: Instant::now() + LONG });

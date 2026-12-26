@@ -88,6 +88,8 @@ pub struct Memory {
   pub show_focus: bool,
   pub caret_on: bool,
   pub place: String,
+  pub again: bool,
+  pub thumbs: Vec<(isize, Rect, f32)>,
 }
 
 pub struct Ui<'a, 'c> {
@@ -382,30 +384,46 @@ impl<'a, 'c> Ui<'a, 'c> {
     }
   }
 
-  pub fn scroll(&mut self, k: &str, r: Rect, full: f32, draw: impl FnOnce(&mut Ui, Rect)) {
+  pub fn scroll(&mut self, k: &str, r: Rect, draw: impl FnOnce(&mut Ui, Rect) -> f32) {
     let key = self.key(k);
-    let most = (full - r.h).max(0.0);
     let world = r.shift(self.off.0, self.off.1);
     let s = self.m.scrolls.entry(key.clone()).or_default();
+    let full = s.full.max(r.h);
+    let most = (full - r.h).max(0.0);
     s.to = s.to.clamp(0.0, most);
-    (s.view, s.full, s.at) = (r.h, full, world);
+    (s.view, s.at) = (r.h, world);
     let to = s.to;
     let at = self.m.anims.go(&format!("{key}~s"), to, QUICK).clamp(0.0, most);
     let (t, off, alive, fields) = (self.t, self.off, self.alive, self.fields);
     let (x, y) = (world.x.max(self.bounds.x), world.y.max(self.bounds.y));
     let bounds = rect(x, y, (world.r().min(self.bounds.r()) - x).max(0.0), (world.b().min(self.bounds.b()) - y).max(0.0));
     let m = &mut *self.m;
+    let mut used = 0.0;
     self.c.clipped(r, 0.0, 1.0, |c| {
       c.moved(0.0, -at, |c| {
         let mut inner = Ui { c, t, m, fields, off: (off.0, off.1 - at), bounds, alive };
-        draw(&mut inner, rect(r.x, r.y, r.w, full.max(r.h)));
+        used = draw(&mut inner, rect(r.x, r.y, r.w, full));
       });
     });
+    self.used(k, used);
     if most > 1.0 {
       let h = (r.h * r.h / full).max(24.0);
       let y = r.y + (r.h - h) * at / most;
       self.c.fill(rect(r.r() + S4, y, 3.0, h), 1.5, self.t.press);
     }
+  }
+
+  pub fn used(&mut self, k: &str, full: f32) {
+    let key = self.key(k);
+    let s = self.m.scrolls.entry(key).or_default();
+    if (s.full - full).abs() > 0.5 {
+      s.full = full;
+      self.m.again = true;
+    }
+  }
+
+  pub fn full(&self, k: &str) -> f32 {
+    self.m.scrolls.get(&self.key(k)).map(|s| s.full).unwrap_or(0.0)
   }
 
   pub fn visible(&self, y: f32, h: f32) -> bool {

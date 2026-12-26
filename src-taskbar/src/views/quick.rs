@@ -1,0 +1,110 @@
+use super::*;
+use crate::act::{Field, Tile};
+use crate::app::volume_icon;
+
+fn tile(u: &mut Ui, k: &str, r: Rect, icon: char, name: &str, more: &str, on: bool, act: Act) {
+  let p = u.spring(&format!("{k}~on"), on as u8 as f32, crate::anim::QUICK).clamp(0.0, 1.0);
+  u.c.fill(r, ROUND, u.t.tile.toward(u.t.accent, p));
+  u.feel(k, r, ROUND, true);
+  let ink = if on { u.t.on_accent } else { u.t.text };
+  u.icon(icon, rect(r.x + S12, r.y, 20.0, r.h), 16.0, ink);
+  let side = r.after(S12 + 20.0 + S12).before(S8);
+  let top = r.y + r.h / 2.0;
+  if more.is_empty() {
+    u.text(name, side, STRONG, ink);
+  } else {
+    u.text(name, rect(side.x, top - 18.0, side.w, 18.0), STRONG, ink);
+    u.text(more, rect(side.x, top + 1.0, side.w, 16.0), SMALL, ink.fade(0.8));
+  }
+  u.hit(k, r, act, Role::Toggle(on), name);
+}
+
+pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
+  let r = r.pad(PAD);
+  u.scroll("list", r, |u, r| {
+    let mut c = Col::new(r);
+    let n = &a.net;
+    let mut tiles: Vec<(&str, char, String, String, bool, Act)> = vec![];
+    if let Some(on) = n.wifi {
+      let more = if !on { "Off".into() } else if n.ssid.is_empty() { "Not connected".into() } else { n.ssid.clone() };
+      tiles.push(("wifi", '\u{E701}', "Wi-Fi".into(), more, on, Act::Tile(Tile::Wifi)));
+    }
+    if let Some(on) = n.bluetooth {
+      let more = if !on { "Off".into() } else { n.devices.first().cloned().unwrap_or("On".into()) };
+      tiles.push(("bt", '\u{E702}', "Bluetooth".into(), more, on, Act::Tile(Tile::Bluetooth)));
+    }
+    if let Some(p) = a.light.power {
+      tiles.push(("power", '\u{E945}', "Power mode".into(), p.name().into(), p == crate::sys::light::Power::Fast, Act::Tile(Tile::Power)));
+    }
+    if let Some(m) = a.sound.mic_muted {
+      tiles.push(("mic", if m { '\u{F781}' } else { '\u{E720}' }, "Microphone".into(), if m { "Muted" } else { "On" }.into(), !m, Act::Tile(Tile::MicMute)));
+    }
+    tiles.push(("night", '\u{E793}', "Night light".into(), "Opens settings".into(), false, Act::Tile(Tile::NightLight)));
+    tiles.push(("colour", '\u{EF3C}', "Pick a colour".into(), String::new(), false, Act::Tile(Tile::Colour)));
+    tiles.push(("private", '\u{ED1A}', "Privacy mode".into(), "Hides money and mail".into(), a.cfg.private, Act::Toggle("private")));
+    for line in tiles.chunks(2) {
+      let at = c.take(TALL_ROW);
+      for (cell, (k, icon, name, more, on, act)) in at.columns(2, S8).iter().zip(line) {
+        tile(u, k, *cell, *icon, name, more, *on, act.clone());
+      }
+    }
+    if n.wifi == Some(true) && !n.networks.is_empty() {
+      section(u, &mut c, "Networks");
+      for w in n.networks.iter().take(8) {
+        let at = c.take(ROW);
+        let k = format!("net{}", w.ssid);
+        let icon = match w.signal {
+          0..=25 => '\u{E872}',
+          26..=50 => '\u{E873}',
+          51..=75 => '\u{E874}',
+          _ => '\u{E701}',
+        };
+        let more = if w.current { "Connected" } else if w.known { "Saved" } else if !w.secure { "Open" } else { "" };
+        if w.current {
+          row(u, a, &k, at, Front::Icon(icon, u.t.accent), &w.ssid, more, Act::None);
+          u.line_of_buttons("leave", at, true, vec![(words("Forget").kind(Kind::Plain), Act::WifiForget), (words("Disconnect"), Act::WifiLeave)]);
+        } else {
+          row(u, a, &k, at, Front::Icon(icon, u.t.text), &w.ssid, more, Act::Wifi(w.ssid.clone()));
+        }
+        if a.saved.reveal.as_ref() == Some(&w.ssid) {
+          let at = c.take(ROW);
+          u.field(Field::WifiKey, at.before(96.0), "Wi-Fi key", Some('\u{E72E}'));
+          u.button("join", rect(at.r() - 88.0, at.y + 4.0, 88.0, BUTTON), words("Connect").kind(Kind::Main).when(!a.text(Field::WifiKey).is_empty()), Act::WifiJoin(w.ssid.clone()));
+        }
+      }
+    }
+    if !a.sound.outputs.is_empty() {
+      section(u, &mut c, "Sound");
+      let at = c.take(ROW);
+      let icon = volume_icon(a.sound.volume, a.sound.muted);
+      u.button("mute", rect(at.x, at.y + 4.0, BUTTON, BUTTON), b(icon, if a.sound.muted { "Unmute" } else { "Mute" }), Act::Tile(Tile::Mute));
+      u.slider("volume", at.after(BUTTON + S12).before(48.0), a.sound.volume, "Volume", Slide::Volume);
+      u.text(&format!("{:.0}%", a.sound.volume * 100.0), at, SMALL.end(), u.t.soft);
+      if a.sound.outputs.len() > 1 {
+        for (i, o) in a.sound.outputs.iter().enumerate() {
+          let at = c.take(ROW);
+          row(u, a, &format!("out{i}"), at, Front::Icon(if o.current { '\u{ECCB}' } else { '\u{ECCA}' }, if o.current { u.t.accent } else { u.t.soft }), &o.name, "", Act::Output(o.id.clone()));
+        }
+      }
+      for x in &a.sound.apps {
+        let at = c.take(ROW);
+        let icon = rect(at.x + 6.0, at.y + 10.0, 20.0, 20.0);
+        if x.exe.is_empty() { u.icon('\u{E767}', icon, 14.0, u.t.soft) } else { u.picture_or(a.picture(&format!("app:{}", x.exe)), icon, 4.0, '\u{E767}') }
+        let name = if x.exe.is_empty() { "System sounds".into() } else { a.name_of(&x.exe) };
+        u.slider(&format!("app{}", x.pid), at.after(BUTTON + S12).before(48.0), x.volume, &name, Slide::AppVolume(x.pid));
+        u.text(&if x.muted { "Muted".into() } else { format!("{:.0}%", x.volume * 100.0) }, at, SMALL.end(), u.t.soft);
+      }
+    }
+    if !a.light.screens.is_empty() {
+      section(u, &mut c, "Brightness");
+      for (i, (name, v)) in a.light.screens.iter().enumerate() {
+        let at = c.take(ROW);
+        u.icon('\u{E706}', at.left(BUTTON), 15.0, u.t.soft);
+        u.slider(&format!("light{i}"), at.after(BUTTON + S12).before(48.0), *v, name, Slide::Brightness(i));
+        u.text(&format!("{:.0}%", v * 100.0), at, SMALL.end(), u.t.soft);
+      }
+    }
+    c.used()
+  });
+  u.full("list") + PAD * 2.0
+}

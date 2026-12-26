@@ -14,8 +14,10 @@ mod link;
 mod search;
 mod store;
 mod sums;
+mod pill;
 mod sys;
 mod theme;
 mod ui;
+mod views;
 mod when;
 fn main() {}

@@ -127,6 +127,7 @@ pub enum Act {
   ShotOpen,
   ShotDraw,
   ShotUndo,
+  ShotPen(usize),
   ShotSave,
   ShotCopy,
   ShotGo,

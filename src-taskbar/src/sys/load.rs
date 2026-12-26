@@ -24,7 +24,7 @@ pub enum Level {
 pub enum Told {
   Load(Load),
   Full(Box<Stats>, Vec<Process>),
-  Health(Vec<Warning>, Option<stats::Battery>),
+  Health(Vec<Warning>, Option<stats::Battery>, Vec<stats::Disk>),
 }
 
 const BAR_EVERY: Duration = Duration::from_secs(3);
@@ -62,7 +62,7 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) -> Sender<Level> {
       if health.is_none_or(|h| h.elapsed() >= HEALTH_EVERY) {
         health = Some(std::time::Instant::now());
         let light = Stats { disks: stats::disks(), battery: stats::battery(), ..Default::default() };
-        tell(Told::Health(warnings::evaluate(&light, &[], &[]), light.battery));
+        tell(Told::Health(warnings::evaluate(&light, &[], &[]), light.battery, light.disks));
       }
       let wait = match level {
         Level::Off => HEALTH_EVERY,
