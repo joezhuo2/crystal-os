@@ -1,0 +1,414 @@
+use crate::act::{Act, Panel};
+use crate::anim::{Feel, CLOSE, PANEL, QUICK, SOFT};
+use crate::app::{App, Open};
+use crate::canvas::{Canvas, Gpu, Image, Surface};
+use crate::config::{Edge, Hide};
+use crate::geom::{rect, Rect};
+use crate::lens::{self, Kind, Look, Scene};
+use crate::sys::windows::{self as win, Screen};
+use crate::theme::Theme;
+use crate::ui::*;
+use crate::views::{self, bar, BAR, GAP};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Graphics::Dwm::{DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION, DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
+
+pub const TALL: f32 = 760.0;
+const TIP_AFTER: Duration = Duration::from_millis(450);
+
+struct Glass {
+  at: Rect,
+  look: Look,
+  radius: f32,
+  gen: u64,
+  image: Rc<Image>,
+}
+
+pub struct Tip {
+  pub text: String,
+  pub at: Rect,
+  pub since: Instant,
+}
+
+pub struct Pane {
+  pub screen: Screen,
+  pub show: HWND,
+  pub input: HWND,
+  pub surface: Option<Surface>,
+  pub memory: Memory,
+  pub scene: Rc<Scene>,
+  pub gen: u64,
+  glass: HashMap<&'static str, Glass>,
+  pub shown: Option<Open>,
+  pub panel_at: Rect,
+  pub pieces: Vec<Rect>,
+  pub dirty: bool,
+  pub last: Instant,
+  region: Vec<[i32; 4]>,
+  thumbs: HashMap<isize, isize>,
+  pub hidden: bool,
+  pub gone: bool,
+  pub near: bool,
+  pub tip: Option<Tip>,
+  pub tip_shown: bool,
+  pub place: RECT,
+}
+
+fn pixel(r: Rect, k: f32) -> Rect {
+  let (x, y) = ((r.x * k).round(), (r.y * k).round());
+  rect(x, y, (r.r() * k).round() - x, (r.b() * k).round() - y)
+}
+
+impl Pane {
+  pub fn new(screen: Screen, show: HWND, input: HWND, place: RECT) -> Pane {
+    let size = ((screen.area.right - screen.area.left).max(1) as usize, (screen.area.bottom - screen.area.top).max(1) as usize);
+    Pane {
+      screen, show, input, surface: None, memory: Memory::default(), scene: Rc::new(Scene::flat(size.0, size.1, [28, 24, 24])), gen: 0, glass: HashMap::new(),
+      shown: None, panel_at: Rect::default(), pieces: vec![], dirty: true, last: Instant::now(), region: vec![], thumbs: HashMap::new(), hidden: false, gone: false, near: false,
+      tip: None, tip_shown: false, place,
+    }
+  }
+
+  pub fn scale(&self) -> f32 {
+    self.screen.scale
+  }
+
+  pub fn size(&self) -> (f32, f32) {
+    let k = self.scale();
+    ((self.place.right - self.place.left) as f32 / k, (self.place.bottom - self.place.top) as f32 / k)
+  }
+
+  fn glass(&mut self, c: &Canvas, name: &'static str, r: Rect, radius: f32, kind: Kind, t: Theme, opacity: f32) {
+    let k = c.scale;
+    let at = pixel(r, k);
+    if at.w < 2.0 || at.h < 2.0 {
+      return;
+    }
+    if t.high_contrast {
+      c.fill(r, radius, t.popup.fade(opacity));
+      c.outline(r.pad(0.5), radius, 1.0, t.line);
+      return;
+    }
+    let old = self.glass.get(name);
+    let still = old.is_some_and(|g| g.at == at && g.radius == radius);
+    let look = Look { kind, dark: t.dark, scale: k, fine: still || old.is_none() };
+    let same = still && old.is_some_and(|g| g.look == look && g.gen == self.gen);
+    if !same {
+      let off = ((self.place.left - self.screen.area.left) as f32, (self.place.top - self.screen.area.top) as f32);
+      let (w, h, px) = lens::render(&self.scene, at.shift(off.0, off.1), radius * k, look);
+      if let Some(i) = Image::new(w, h, px) {
+        self.glass.insert(name, Glass { at, look, radius, gen: self.gen, image: Rc::new(i) });
+      }
+    }
+    if !look.fine {
+      self.memory.again = true;
+    }
+    if let Some(g) = self.glass.get(name) {
+      c.shadow(r, radius, if kind == Kind::Bar { 10.0 } else { 24.0 }, if t.dark { 0.28 } else { 0.16 } * opacity);
+      c.image(&g.image, rect(at.x / k, at.y / k, at.w / k, at.h / k), radius, opacity, false);
+    }
+  }
+
+  pub fn draw(&mut self, gpu: &Gpu, a: &App, t: Theme, reduced: bool) -> bool {
+    let Some(mut surface) = self.surface.take() else { return true };
+    let now = Instant::now();
+    let dt = (now - self.last).as_secs_f32().clamp(0.001, 0.034);
+    self.last = now;
+    let m = &mut self.memory;
+    (m.anims.reduced, m.anims.calm, m.anims.pace) = (reduced, a.cfg.calm, a.cfg.pace);
+    m.anims.begin(dt);
+    m.hits.clear();
+    m.thumbs.clear();
+    m.again = false;
+    let scale = self.scale();
+    let done = gpu.paint(&mut surface, scale, |c| self.paint(gpu, a, t, c));
+    self.surface = Some(surface);
+    self.memory.anims.end();
+    self.set_region(scale);
+    self.set_thumbs(scale);
+    self.dirty = self.memory.anims.busy || self.memory.again;
+    done.is_ok()
+  }
+
+  pub fn paint(&mut self, gpu: &Gpu, a: &App, t: Theme, c: &mut Canvas) {
+    let (w, h) = self.size();
+    let top = a.cfg.edge == Edge::Top;
+    let base = if top { 0.0 } else { h - BAR };
+    let here = a.open.as_ref().filter(|o| o.screen == self.screen.id);
+    let away = self.hidden && here.is_none() && !self.near && a.dropping.is_none();
+    let whole = rect(0.0, 0.0, w, h);
+    let mut m = std::mem::take(&mut self.memory);
+    m.place = "bar".into();
+    let hide = m.anims.go("bar/hide", if away { 1.0 } else { 0.0 }, SOFT).clamp(0.0, 1.0);
+    self.gone = hide > 0.99;
+    let y = base + hide * BAR * if top { -1.0 } else { 1.0 };
+    let mut plan = bar::plan(a, gpu, &self.screen, w, y);
+    {
+      let mut u = Ui { c, t, m: &mut m, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: true };
+      bar::settle(&mut u, &mut plan);
+    }
+    self.pieces = vec![plan.apps, plan.pill, plan.items];
+    let grown = here.is_some_and(|o| !a.cfg.floating && o.panel == Panel::Home);
+    self.memory = m;
+    if hide < 0.99 {
+      for (name, r) in [("apps", plan.apps), ("pill", plan.pill), ("items", plan.items)] {
+        if name != "pill" || !grown {
+          self.glass(c, name, r, r.h / 2.0, Kind::Bar, t, 1.0);
+        }
+      }
+      let mut m = std::mem::take(&mut self.memory);
+      let mut u = Ui { c, t, m: &mut m, fields: &a.fields, off: (0.0, 0.0), bounds: whole, alive: hide < 0.5 };
+      bar::draw(&mut u, a, &plan);
+      self.memory = m;
+    }
+    self.panel(a, t, c, &plan, (w, h), y);
+    self.tip(t, c, (w, h), top);
+  }
+
+  fn anchor(&self, o: &Open, plan: &bar::Plan) -> Rect {
+    if let Some((x, y)) = o.at {
+      return rect(x, y, 1.0, 1.0);
+    }
+    let key = format!("bar/{}", o.from);
+    self.memory.hits.iter().find(|h| h.key == key).map(|h| h.at).unwrap_or(plan.pill)
+  }
+
+  fn panel(&mut self, a: &App, t: Theme, c: &mut Canvas, plan: &bar::Plan, (w, h): (f32, f32), y: f32) {
+    let here = a.open.as_ref().filter(|o| o.screen == self.screen.id).cloned();
+    let fresh = self.shown.is_none();
+    if let Some(o) = &here {
+      if self.shown.as_ref() != Some(o) {
+        let same = self.shown.as_ref().is_some_and(|s| s.panel == o.panel);
+        if !same {
+          self.memory.anims.jump("panel~o", 0.0);
+          self.memory.focus = None;
+        }
+        self.shown = Some(o.clone());
+      }
+    }
+    let Some(o) = self.shown.clone() else { return };
+    let open = here.is_some();
+    let top = a.cfg.edge == Edge::Top;
+    let place = format!("{:?}", o.panel);
+    let from = self.anchor(&o, plan);
+    let grown = !a.cfg.floating && o.panel == Panel::Home;
+    let room = if grown { h - S16 } else { h - BAR - GAP * 2.0 };
+    let wide = views::width(a, o.panel, w);
+    let key = format!("{place}/panel");
+    let tall = self.memory.scrolls.get(&key).map(|s| s.full).unwrap_or(0.0);
+    let known = tall > 0.0;
+    let high = tall.clamp(48.0, views::most_height(o.panel, room));
+    let x = match o.panel {
+      Panel::Switcher | Panel::Start | Panel::Shot if o.at.is_none() => (w - wide) / 2.0,
+      Panel::Menu => from.x,
+      _ => from.mid().0 - wide / 2.0,
+    };
+    let x = x.clamp(S8, (w - wide - S8).max(S8)).round();
+    let to = if o.panel == Panel::Menu && from.w <= 1.0 {
+      let y = if from.y + high > h - S8 || !top { (from.y - high - S4).max(S8) } else { from.y + S4 };
+      rect(x, y, wide, high)
+    } else if grown {
+      if top { rect(x, plan.pill.y, wide, high) } else { rect(x, plan.pill.b() - high, wide, high) }
+    } else if top {
+      rect(x, y + BAR + S4, wide, high)
+    } else {
+      rect(x, y - S4 - high, wide, high)
+    };
+    let to = if o.panel == Panel::Switcher && h > 500.0 && !top { rect(x, (y - S24 - high).max(S8), wide, high) } else { to };
+    let small = matches!(o.panel, Panel::Menu | Panel::Preview | Panel::Switcher | Panel::Overflow);
+    let start = if small { rect(to.x + wide * 0.03, to.y + if top { -S8 } else { S8 }, wide * 0.94, high) } else { from };
+    let feel: Feel = if !open { CLOSE } else if small { SOFT } else { PANEL };
+    let target = if open { to } else { start };
+    let an = &mut self.memory.anims;
+    let mut at = Rect::default();
+    if open && !known {
+      at = start;
+      for (k, v) in [("x", start.x), ("y", start.y), ("w", start.w), ("h", start.h)] {
+        if fresh {
+          an.jump(&format!("panel~{k}"), v);
+        }
+        let v = an.value(&format!("panel~{k}")).unwrap_or(v);
+        an.go(&format!("panel~{k}"), v, feel);
+      }
+    } else {
+      for (k, s, v, out) in [("x", start.x, target.x, &mut at.x), ("y", start.y, target.y, &mut at.y), ("w", start.w, target.w, &mut at.w), ("h", start.h, target.h, &mut at.h)] {
+        *out = if fresh { an.go_from(&format!("panel~{k}"), s, v, feel) } else { an.go(&format!("panel~{k}"), v, feel) };
+      }
+    }
+    (at.w, at.h) = (at.w.max(8.0), at.h.max(8.0));
+    let ink = an.go_from("panel~o", 0.0, if open && known { 1.0 } else { 0.0 }, if open { SOFT } else { CLOSE }).clamp(0.0, 1.0);
+    let body = an.go_from("panel~b", 0.0, open as u8 as f32, QUICK).clamp(0.0, 1.0);
+    if !open && body < 0.02 {
+      self.shown = None;
+      self.panel_at = Rect::default();
+      self.memory.scrolls.retain(|k, _| !k.starts_with(&place) && !k.starts_with("home:"));
+      self.glass.remove("panel");
+      self.memory.anims.forget("panel~");
+      self.memory.again = true;
+      return;
+    }
+    let radius = PANEL_ROUND.min(at.h / 2.0).min(at.w / 2.0);
+    let radius = if small { 16.0f32.min(radius) } else { radius };
+    if views::popup(o.panel) {
+      c.shadow(at, radius, 16.0, 0.35 * body);
+      c.fill(at, radius, t.popup.fade(body));
+      if t.high_contrast {
+        c.outline(at.pad(0.5), radius, 1.0, t.line);
+      }
+    } else {
+      self.glass(c, "panel", at, radius, Kind::Panel, t, body);
+    }
+    self.panel_at = at;
+    let mut m = std::mem::take(&mut self.memory);
+    m.place = place.clone();
+    let ground = Hit { key: format!("{place}/ground"), at, act: Act::None, menu: None, middle: None, role: Role::Still, name: String::new(), tip: false, on: open, slide: None, drag: None };
+    m.hits.push(ground);
+    let off = (0.0, 0.0);
+    let mut used = tall;
+    let place_at = if top || (o.panel == Panel::Menu && o.at.is_some()) { rect(to.x + (at.mid().0 - to.mid().0), at.y, wide, high) } else { rect(to.x + (at.mid().0 - to.mid().0), at.b() - high, wide, high) };
+    c.clipped(at, radius, if known { ink } else { 0.003 }, |c| {
+      let mut u = Ui { c, t, m: &mut m, fields: &a.fields, off, bounds: at, alive: open };
+      used = views::draw(&mut u, a, o.panel, place_at);
+    });
+    m.place = place;
+    let s = m.scrolls.entry(key).or_default();
+    if (s.full - used).abs() > 0.5 {
+      s.full = used;
+      m.again = true;
+    }
+    self.memory = m;
+  }
+
+  fn tip(&mut self, t: Theme, c: &mut Canvas, (w, h): (f32, f32), top: bool) {
+    let ready = self.tip.as_ref().is_some_and(|x| self.tip_shown || x.since.elapsed() >= TIP_AFTER);
+    let v = self.memory.anims.go_from("tip~o", 0.0, ready as u8 as f32, if ready { SOFT } else { QUICK }).clamp(0.0, 1.0);
+    let Some(x) = self.tip.as_ref().filter(|_| ready) else { return };
+    self.tip_shown = true;
+    let wide = (c.gpu().width(&x.text, SMALL).ceil() + S24).min(w - S16).min(360.0);
+    let tall = c.gpu().height(&x.text, SMALL.lines(3), wide - S24).ceil() + S12;
+    let left = (x.at.mid().0 - wide / 2.0).clamp(S8, (w - wide - S8).max(S8));
+    let below = top || x.at.y - tall - S8 < 0.0;
+    let y = if below { x.at.b() + S8 } else { x.at.y - tall - S8 };
+    let r = rect(left, y.clamp(S4, h - tall - S4), wide, tall);
+    c.clipped(r.pad(-12.0), 0.0, v, |c| {
+      c.shadow(r, S8, 10.0, 0.3);
+      c.fill(r, S8, t.popup);
+      if t.high_contrast {
+        c.outline(r.pad(0.5), S8, 1.0, t.line);
+      }
+      c.text(&x.text, r.pad2(S12, 6.0), SMALL.lines(3).mid(), t.text);
+    });
+  }
+
+  pub fn next_tip(&self) -> Option<Duration> {
+    self.tip.as_ref().filter(|_| !self.tip_shown).map(|t| TIP_AFTER.saturating_sub(t.since.elapsed()).max(Duration::from_millis(1)))
+  }
+
+  fn set_region(&mut self, k: f32) {
+    let (w, h) = self.size();
+    let mut list: Vec<Rect> = vec![];
+    if self.gone {
+      list.push(rect(0.0, if self.pieces.first().is_some_and(|p| p.y < h / 2.0) { 0.0 } else { h - 2.0 }, w, 2.0));
+    } else {
+      list.extend(self.pieces.iter().copied());
+    }
+    if self.panel_at.w > 0.0 {
+      list.push(self.panel_at);
+    }
+    let px: Vec<[i32; 4]> = list.iter().map(|r| [(r.x * k) as i32, (r.y * k) as i32, (r.r() * k).ceil() as i32, (r.b() * k).ceil() as i32]).collect();
+    if px == self.region {
+      return;
+    }
+    unsafe {
+      let all = CreateRectRgn(0, 0, 0, 0);
+      for p in &px {
+        let one = CreateRectRgn(p[0], p[1], p[2], p[3]);
+        CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+        let _ = DeleteObject(one.into());
+      }
+      SetWindowRgn(self.input, Some(all), false);
+    }
+    self.region = px;
+  }
+
+  fn set_thumbs(&mut self, k: f32) {
+    let want = std::mem::take(&mut self.memory.thumbs);
+    let ink = self.memory.anims.value("panel~o").unwrap_or(0.0).clamp(0.0, 1.0);
+    self.thumbs.retain(|id, t| {
+      let stay = want.iter().any(|w| w.0 == *id);
+      if !stay {
+        let _ = unsafe { DwmUnregisterThumbnail(*t) };
+      }
+      stay
+    });
+    for (id, r, _) in want {
+      let t = match self.thumbs.get(&id) {
+        Some(t) => *t,
+        None => match unsafe { DwmRegisterThumbnail(self.show, win::handle(id)) } {
+          Ok(t) => {
+            self.thumbs.insert(id, t);
+            t
+          }
+          Err(_) => continue,
+        },
+      };
+      unsafe {
+        let Ok(size) = DwmQueryThumbnailSourceSize(t) else { continue };
+        let f = (r.w / size.cx.max(1) as f32).min(r.h / size.cy.max(1) as f32);
+        let at = r.boxed(size.cx as f32 * f, size.cy as f32 * f);
+        let p = DWM_THUMBNAIL_PROPERTIES {
+          dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY,
+          rcDestination: RECT { left: (at.x * k) as i32, top: (at.y * k) as i32, right: (at.r() * k) as i32, bottom: (at.b() * k) as i32 },
+          opacity: (ink * 255.0) as u8,
+          fVisible: (ink > 0.05).into(),
+          fSourceClientAreaOnly: false.into(),
+          ..Default::default()
+        };
+        let _ = DwmUpdateThumbnailProperties(t, &p);
+      }
+    }
+  }
+
+  pub fn drop_thumbs(&mut self) {
+    for (_, t) in self.thumbs.drain() {
+      let _ = unsafe { DwmUnregisterThumbnail(t) };
+    }
+  }
+
+  pub fn set_scene(&mut self, s: Scene) {
+    self.scene = Rc::new(s);
+    self.gen += 1;
+    self.dirty = true;
+  }
+
+  pub fn under(&self, p: (f32, f32)) -> Option<&Hit> {
+    self.memory.hits.iter().rev().find(|h| h.on && h.at.has(p))
+  }
+
+  pub fn look_covered(&mut self, a: &App) -> bool {
+    let covered = match a.cfg.hide {
+      Hide::Never => false,
+      Hide::Always => true,
+      Hide::Covered => {
+        let edge = if a.cfg.edge == Edge::Top { self.place.top } else { self.place.bottom };
+        let bar = (BAR * self.scale()) as i32;
+        let (from, to) = if a.cfg.edge == Edge::Top { (edge, edge + bar) } else { (edge - bar, edge) };
+        a.windows.iter().filter(|w| !w.minimized && w.screen == self.screen.id).any(|w| win::frame(w.id).is_some_and(|r| r.top < to && r.bottom > from && r.left < self.place.right && r.right > self.place.left))
+      }
+    };
+    let changed = covered != self.hidden;
+    self.hidden = covered;
+    self.dirty |= changed;
+    changed
+  }
+}
+
+pub fn no_region(w: HWND) {
+  unsafe {
+    let r: HRGN = CreateRectRgn(0, 0, 0, 0);
+    SetWindowRgn(w, Some(r), false);
+  }
+}

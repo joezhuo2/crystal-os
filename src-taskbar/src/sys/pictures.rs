@@ -5,7 +5,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Shell::{IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateMemStream, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SIIGBF_RESIZETOFIT, SIIGBF_THUMBNAILONLY};
-use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetClassLongPtrW, GetIconInfo, SendMessageTimeoutW, GCLP_HICON, GCLP_HICONSM, HICON, ICONINFO, ICON_BIG, SMTO_ABORTIFHUNG, WM_GETICON};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassLongPtrW, GetIconInfo, SendMessageTimeoutW, GCLP_HICON, GCLP_HICONSM, HICON, ICONINFO, ICON_BIG, SMTO_ABORTIFHUNG, WM_GETICON};
 
 fn wic() -> Result<IWICImagingFactory> {
   unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
@@ -174,10 +174,6 @@ pub fn from_window(w: HWND) -> Option<Image> {
     }
     (got != 0).then(|| from_icon(HICON(got as _))).flatten()
   }
-}
-
-pub fn drop_icon(icon: HICON) {
-  let _ = unsafe { DestroyIcon(icon) };
 }
 
 #[cfg(test)]

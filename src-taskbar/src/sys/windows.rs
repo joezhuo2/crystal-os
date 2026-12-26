@@ -7,7 +7,7 @@ use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_MENU};
+use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -187,16 +187,6 @@ pub fn frame(id: isize) -> Option<RECT> {
   Some(r)
 }
 
-pub fn move_to(id: isize, x: i32, y: i32) {
-  let w = handle(id);
-  unsafe {
-    if IsIconic(w).as_bool() || IsZoomed(w).as_bool() {
-      let _ = ShowWindow(w, SW_RESTORE);
-    }
-    let _ = SetWindowPos(w, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-  }
-}
-
 pub fn covers(id: isize, area: RECT) -> bool {
   let w = handle(id);
   let c = class(w);
@@ -204,10 +194,6 @@ pub fn covers(id: isize, area: RECT) -> bool {
     return false;
   }
   frame(id).is_some_and(|r| r.left <= area.left && r.top <= area.top && r.right >= area.right && r.bottom >= area.bottom) && !unsafe { IsIconic(w).as_bool() }
-}
-
-pub fn alt_is_down() -> bool {
-  unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(VK_MENU.0 as i32) < 0 }
 }
 
 #[cfg(test)]

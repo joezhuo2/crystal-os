@@ -56,7 +56,6 @@ pub struct Hit {
 pub enum Drag {
   Pin(String),
   Files(Vec<String>),
-  Window(isize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

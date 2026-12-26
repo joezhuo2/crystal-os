@@ -144,7 +144,7 @@ pub fn overflow(u: &mut Ui, a: &App, r: Rect) -> f32 {
 
 pub fn fit(s: &Shot, r: Rect) -> Rect {
   let k = (r.w / s.image.w as f32).min(r.h / s.image.h as f32).min(1.0) * s.zoom;
-  r.boxed(s.image.w as f32 * k, s.image.h as f32 * k)
+  r.boxed(s.image.w as f32 * k, s.image.h as f32 * k).shift(s.pan.0, s.pan.1)
 }
 
 pub fn shot(u: &mut Ui, a: &App, r: Rect) -> f32 {

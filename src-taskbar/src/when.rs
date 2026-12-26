@@ -107,10 +107,6 @@ pub fn local(at: i64) -> Local {
   Local { day: Day { y: l.wYear as i32, m: l.wMonth as u32, d: l.wDay as u32 }, h: l.wHour as u32, min: l.wMinute as u32, s: l.wSecond as u32 }
 }
 
-pub fn today() -> Day {
-  local(now()).day
-}
-
 pub fn time(at: i64) -> String {
   let l = local(at);
   let s = SYSTEMTIME { wHour: l.h as u16, wMinute: l.min as u16, ..l.day.system() };

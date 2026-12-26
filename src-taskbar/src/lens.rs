@@ -194,8 +194,7 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
   let fade = half.0.min(half.1).min(CARD_FADE * look.scale);
   let (mx, my) = (shape.x + half.0, shape.y + half.1);
   let taps: &[(f32, f32)] = if look.fine { &[(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)] } else { &[(0.0, 0.0)] };
-  let mut out = vec![255u8; w * h * 4];
-  for iy in 0..h {
+  let line = |iy: usize, out: &mut [u8]| {
     let py = iy as f32 + 0.5 - half.1;
     for ix in 0..w {
       let px = ix as f32 + 0.5 - half.0;
@@ -235,13 +234,22 @@ pub fn render(scene: &Scene, shape: Rect, radius: f32, look: Look) -> (u32, u32,
       let near = d / (0.16 * tall);
       let ring = hair * mix(0.01, 0.022, top) * (1.0 + lit) + 0.022 * (-near * near).exp() * lit;
       rgb = rgb.map(|v| mix(v, 1.0, ring));
-      let i = (iy * w + ix) * 4;
+      let i = ix * 4;
       for c in 0..3 {
         let v = encode(rgb[c]);
         out[i + 2 - c] = if look.dark { v } else { 255 - ((255 - lift(rgb[c], soft[c], card)) as f32) as u8 };
       }
     }
-  }
+  };
+  let mut out = vec![255u8; w * h * 4];
+  let hands = if w * h > 40_000 { std::thread::available_parallelism().map_or(2, |n| n.get().clamp(1, 6)) } else { 1 };
+  let share = h.div_ceil(hands);
+  std::thread::scope(|s| {
+    for (n, part) in out.chunks_mut(share * w * 4).enumerate() {
+      let mut work = move || part.chunks_mut(w * 4).enumerate().for_each(|(i, row)| line(n * share + i, row));
+      if hands == 1 { work() } else { s.spawn(work); }
+    }
+  });
   (w as u32, h as u32, out)
 }
 

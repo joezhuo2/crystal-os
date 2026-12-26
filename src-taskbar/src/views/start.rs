@@ -68,7 +68,7 @@ fn home(u: &mut Ui, a: &App, r: Rect) {
     first.extend(often.iter().map(|x| x.1).filter(|x| !pins.contains(&x.id)));
     first.truncate(14);
     let n = 7;
-    let mut grid = |u: &mut Ui, c: &mut Col, name: &str, list: &[&crate::sys::apps::App]| {
+    let grid = |u: &mut Ui, c: &mut Col, name: &str, list: &[&crate::sys::apps::App]| {
       if list.is_empty() {
         return;
       }

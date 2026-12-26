@@ -242,6 +242,24 @@ fn with_file_header(dib: &[u8]) -> Option<Vec<u8>> {
   Some(out)
 }
 
+pub fn take(dir: &Path) -> Option<(What, String)> {
+  let (got, from) = read(HWND::default())?;
+  let ours = std::env::current_exe().ok().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(&from));
+  let what = match got {
+    Got::Text(text) => What::Text { text },
+    Got::Files(files) => What::Files { files },
+    Got::Picture(_) if ours => return None,
+    Got::Picture(i) => {
+      let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+      let file = format!("{ms}.png");
+      std::fs::create_dir_all(dir).ok()?;
+      super::pictures::save_png(&dir.join(&file), &i).ok()?;
+      What::Picture { file, w: i.w, h: i.h }
+    }
+  };
+  Some((what, if ours { String::new() } else { from }))
+}
+
 pub fn dropped(h: HDROP) -> Vec<String> {
   unsafe {
     (0..DragQueryFileW(h, u32::MAX, None))

@@ -34,11 +34,11 @@ pub enum Msg {
   Installed(Vec<apps::App>, Vec<apps::App>),
   Picture(String, Option<Image>),
   Found(String, Vec<find::Found>),
-  Clip(clip::Got, String),
+  Clip(clip::What, String),
+  Colour(u32),
   Scene(isize, u64, crate::lens::Scene),
   Walls(Option<String>, Vec<String>),
   Say(String, bool),
-  Quit,
 }
 
 #[derive(Clone)]
@@ -74,13 +74,23 @@ pub struct Work {
   pub nova: Option<Arc<Link>>,
 }
 
+#[cfg(test)]
+impl Work {
+  pub fn quiet() -> Work {
+    fn dead<T>() -> Sender<T> {
+      std::sync::mpsc::channel().0
+    }
+    Work { post: Post { tx: dead(), wake: 0 }, media: dead(), sound: dead(), notes: dead(), net: dead(), light: dead(), load: dead(), find: dead(), pictures: dead(), luma: None, nova: None }
+  }
+}
+
 pub enum Want {
   Keyboard,
   LetGo,
   PasteAfter,
+  SaveShot(bool),
   DragOut(Vec<String>),
   Settings,
-  Rearrange,
   Quit,
 }
 
@@ -136,12 +146,8 @@ pub struct Shot {
   pub lines: Vec<(Vec<(f32, f32)>, usize)>,
   pub drawing: bool,
   pub zoom: f32,
+  pub pan: (f32, f32),
   pub colour: usize,
-}
-
-#[derive(Default)]
-pub struct Drawing {
-  pub busy: bool,
 }
 
 pub struct App {
@@ -232,6 +238,7 @@ pub struct App {
   pub sending: HashSet<String>,
   pub dropping: Option<bool>,
   pub drag_pin: Option<(String, f32)>,
+  pub clicked: String,
   pub level: load::Level,
 }
 
@@ -275,7 +282,7 @@ impl App {
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
       chats: vec![], nova_limits: vec![], own_limits: Ok(vec![]), picked_session: None, answers: HashMap::new(), shown_quiz: false,
-      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, level: load::Level::Off, cache,
+      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, clicked: String::new(), level: load::Level::Off, cache,
     };
     a.remembered();
     a.read_limits();
@@ -835,7 +842,8 @@ impl App {
       Act::Close => self.shut(),
       Act::Open(p) => {
         let screen = self.open.as_ref().map(|o| o.screen).unwrap_or_else(|| self.front_screen());
-        self.show(p, screen, "", None);
+        let from = if self.clicked.is_empty() { "pill".into() } else { self.clicked.clone() };
+        self.show(p, screen, &from, None);
       }
       Act::Tab(t) => {
         self.tab = t;
@@ -844,7 +852,6 @@ impl App {
         self.want_level();
       }
       Act::Edit(_) => {}
-      Act::Set(f, s) => self.set_text(f, &s),
       Act::App(id) => {
         self.shut_for(&[Panel::Start, Panel::Preview, Panel::Menu]);
         self.slot(&id, false);
@@ -905,7 +912,6 @@ impl App {
         self.shut();
         win::focus(w);
       }
-      Act::Minimize(w) => win::minimize(w),
       Act::CloseWindow(w) => win::close(w),
       Act::Run(line) => {
         self.shut();
@@ -1076,7 +1082,8 @@ impl App {
           s.colour = i;
         }
       }
-      Act::ShotSave | Act::ShotCopy => {}
+      Act::ShotSave => self.wants.push(Want::SaveShot(false)),
+      Act::ShotCopy => self.wants.push(Want::SaveShot(true)),
       Act::ShotGo => {
         self.shot = None;
         self.shut_for(&[Panel::Shot]);
@@ -1110,7 +1117,6 @@ impl App {
           post.send(Msg::Say(what, bad));
         });
       }
-      Act::Stock(_) => {}
       Act::StockPin(s) => {
         self.stocks.pinned_ticker = (self.stocks.pinned_ticker.as_ref() != Some(&s)).then_some(s);
         self.save_stocks();
@@ -1268,17 +1274,6 @@ impl App {
         }
       }
       Act::Toggle(what) => self.flip(what),
-      Act::Item(i) => {
-        match self.cfg.items.iter().position(|x| x == i) {
-          Some(at) => {
-            self.cfg.items.remove(at);
-          }
-          None => self.cfg.items.push(i.into()),
-        }
-        self.cfg.items.sort_by_key(|x| config::ITEMS.iter().position(|i| i == x));
-        self.save_config();
-        self.want_level();
-      }
       Act::BarMenu => self.bar_menu(),
       Act::TaskManager => {
         self.shut();
@@ -1286,7 +1281,11 @@ impl App {
           apps::open("taskmgr.exe", "", None);
         });
       }
-      Act::Quit => self.wants.push(Want::Quit),
+      Act::Quit => {
+        self.cfg.enabled = false;
+        self.save_config();
+        self.wants.push(Want::Quit);
+      }
     }
   }
 
@@ -1356,7 +1355,7 @@ impl App {
         let post = self.work.post.clone();
         crate::sys::worker("colour", move || {
           if let Some(c) = crate::sys::colour::pick() {
-            post.send(Msg::Clip(clip::Got::Text(format!("#{c:06x}")), "colour".into()));
+            post.send(Msg::Colour(c));
           }
         });
       }
@@ -1419,11 +1418,6 @@ impl App {
       m.push(Item { danger: true, ..item('\u{E711}', &label, Act::AppClose(id)) });
     }
     self.open_menu(m);
-  }
-
-  pub fn tray_menu(&mut self, key: &str) {
-    let on = self.cfg.tray_pins.iter().any(|p| p == key);
-    self.open_menu(vec![item('\u{E718}', if on { "Move to the hidden icons" } else { "Keep on the bar" }, Act::TrayPin(key.into()))]);
   }
 
   pub fn bar_menu(&mut self) {
@@ -1523,7 +1517,13 @@ impl App {
   pub fn on(&mut self, m: Msg) -> bool {
     match m {
       Msg::Key(k) => self.key(k),
-      Msg::Media(media::Told::State(p)) => self.playing = p,
+      Msg::Media(media::Told::State(p)) => {
+        let on = |p: &Option<media::Playing>| p.as_ref().is_some_and(|p| p.playing);
+        if on(&p) != on(&self.playing) {
+          let _ = self.work.sound.send(audio::Ask::Wave(on(&p)));
+        }
+        self.playing = p;
+      }
       Msg::Media(media::Told::Cover(c)) => self.cover = c.map(Rc::new),
       Msg::Sound(audio::Told::Wave(w)) => {
         self.wave = w;
@@ -1590,10 +1590,15 @@ impl App {
         self.search();
       }
       Msg::Clip(g, from) => self.on_clip(g, from),
+      Msg::Colour(c) => {
+        let c = format!("#{c:06x}");
+        self.act(Act::CopyText(c.clone()));
+        self.moments.retain(|m| !m.key.starts_with("say:"));
+        self.say('\u{EF3C}', &format!("Copied {c}"), "", Mood::Good);
+      }
       Msg::Scene(..) => {}
       Msg::Walls(now, list) => self.walls = (now, list),
       Msg::Say(s, bad) => self.say(if bad { '\u{E783}' } else { '\u{E73E}' }, &s, "", if bad { Mood::Bad } else { Mood::Good }),
-      Msg::Quit => self.wants.push(Want::Quit),
     }
     true
   }
@@ -1652,34 +1657,14 @@ impl App {
     self.cfg.pill.focus && self.luma.pomodoro.running && self.luma.pomodoro.phase == "focus"
   }
 
-  fn on_clip(&mut self, g: clip::Got, from: String) {
-    if from == "colour" {
-      if let clip::Got::Text(c) = g {
-        self.act(Act::CopyText(c.clone()));
-        self.moments.clear();
-        self.say('\u{EF3C}', &format!("Copied {c}"), "", Mood::Good);
-      }
-      return;
-    }
-    if let clip::Got::Files(f) = &g {
-      self.take_files(f.clone(), String::new());
+  fn on_clip(&mut self, what: clip::What, from: String) {
+    if let clip::What::Files { files } = &what {
+      self.take_files(files.clone(), String::new());
     }
     if !self.cfg.clipboard_history {
       return;
     }
     let id = self.clips.new_id();
-    let what = match g {
-      clip::Got::Text(text) => clip::What::Text { text },
-      clip::Got::Files(files) => clip::What::Files { files },
-      clip::Got::Picture(i) => {
-        let file = format!("{id}.png");
-        let _ = std::fs::create_dir_all(self.clips.path(""));
-        if pictures::save_png(&self.clips.path(&file), &i).is_err() {
-          return;
-        }
-        clip::What::Picture { file, w: i.w, h: i.h }
-      }
-    };
     self.clips.add(id, when::now(), from, what);
     self.clips.save();
   }
@@ -1717,7 +1702,7 @@ impl App {
     }
     let Ok(image) = pictures::from_file(&path.to_string_lossy(), 4096) else { return false };
     let path = path.to_string_lossy().into_owned();
-    self.shot = Some(Shot { path, image: Rc::new(image), lines: vec![], drawing: false, zoom: 1.0, colour: 0 });
+    self.shot = Some(Shot { path, image: Rc::new(image), lines: vec![], drawing: false, zoom: 1.0, pan: (0.0, 0.0), colour: 0 });
     self.moment(Moment { key: "shot".into(), icon: '\u{E722}', picture: None, text: "Screenshot".into(), detail: "Drag it out, or click to draw".into(), act: Act::ShotOpen, button: None, mood: Mood::Plain, until: Instant::now() + Duration::from_secs(12) });
     true
   }

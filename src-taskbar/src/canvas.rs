@@ -561,18 +561,6 @@ impl<'a> Canvas<'a> {
     }
   }
 
-  pub fn stretched(&self, image: &Rc<Image>, r: Rect, q: f32, opacity: f32) {
-    let Some(b) = self.gpu.upload(image) else { return };
-    self.aim();
-    let brush = D2D1_BITMAP_BRUSH_PROPERTIES1 { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_INTERPOLATION_MODE_LINEAR };
-    let place = D2D1_BRUSH_PROPERTIES { opacity, transform: Matrix3x2 { M11: r.w / image.w as f32, M12: 0.0, M21: 0.0, M22: r.h / image.h as f32, M31: r.x, M32: r.y } };
-    unsafe {
-      if let Ok(paint) = self.gpu.dc.CreateBitmapBrush(&b, Some(&brush), Some(&place)) {
-        self.gpu.dc.FillRoundedRectangle(&self.rounded(r, q), &paint);
-      }
-    }
-  }
-
   pub fn shadow(&self, r: Rect, q: f32, reach: f32, opacity: f32) {
     let unit = 24u32;
     let image = self.gpu.shadow_image(unit);

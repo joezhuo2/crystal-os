@@ -108,7 +108,6 @@ pub fn colour(u: &Ui, m: Mood) -> Color {
 pub enum Front<'a> {
   Icon(char, Color),
   Picture(&'a str, char),
-  None,
 }
 
 pub fn two_lines(u: &Ui, r: Rect, title: &str, detail: &str) {
@@ -139,7 +138,6 @@ pub fn row(u: &mut Ui, a: &App, k: &str, r: Rect, front: Front, title: &str, det
         u.picture_or(a.picture(p), at, 4.0, i);
         inner = inner.after(size + S12);
       }
-      Front::None => {}
     }
     two_lines(u, inner, title, detail);
   }
