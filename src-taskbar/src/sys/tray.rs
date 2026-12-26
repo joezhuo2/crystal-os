@@ -22,6 +22,7 @@ const HAS_STATE: u32 = 8;
 const HAS_GUID: u32 = 32;
 const HIDDEN: u32 = 1;
 const STOP: u32 = WM_APP + 1;
+const ANNOUNCE: u32 = WM_APP + 2;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tray {
@@ -96,6 +97,7 @@ struct Shelf {
 thread_local!(static SHELF: RefCell<Option<Shelf>> = const { RefCell::new(None) });
 static OURS: AtomicIsize = AtomicIsize::new(0);
 static TRIES: AtomicIsize = AtomicIsize::new(0);
+static ASIDE: Mutex<()> = Mutex::new(());
 static CLICKED: Mutex<Option<(isize, u32, RECT)>> = Mutex::new(None);
 pub const OUR_WORD: usize = 0x4c75;
 const LOOK_AGAIN: u32 = 1500;
@@ -197,12 +199,16 @@ unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT
     WM_TIMER => {
       let left = TRIES.fetch_sub(1, Ordering::Relaxed);
       let empty = SHELF.with_borrow(|s| s.as_ref().is_none_or(|s| s.icons.is_empty()));
-      if empty && left > 0 {
+      if empty || left > 2 {
         announce();
       }
-      if !empty || left <= 1 {
+      if left <= 1 {
         let _ = KillTimer(Some(w), 1);
       }
+      LRESULT(0)
+    }
+    ANNOUNCE => {
+      announce_until_settled(w);
       LRESULT(0)
     }
     STOP => {
@@ -226,12 +232,12 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
     let me = GetModuleHandleW(None).unwrap_or_default();
     let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: me.into(), lpszClassName: w!("Shell_TrayWnd"), ..Default::default() };
     RegisterClassW(&class);
+    let gate = ASIDE.lock();
     let Ok(w) = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Shell_TrayWnd"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(me.into()), None) else { return };
     OURS.store(w.0 as isize, Ordering::Relaxed);
     let _ = ChangeWindowMessageFilterEx(w, WM_COPYDATA, MSGFLT_ALLOW, None);
-    TRIES.store(4, Ordering::Relaxed);
-    announce();
-    SetTimer(Some(w), 1, LOOK_AGAIN, None);
+    drop(gate);
+    announce_until_settled(w);
     let mut m = MSG::default();
     while GetMessageW(&mut m, None, 0, 0).as_bool() {
       DispatchMessageW(&m);
@@ -242,18 +248,27 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
   });
 }
 
+fn announce_until_settled(w: HWND) {
+  announce();
+  TRIES.store(4, Ordering::Relaxed);
+  unsafe { SetTimer(Some(w), 1, LOOK_AGAIN, None) };
+}
+
 fn announce() {
   raise();
   let _ = unsafe { SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(OUR_WORD), LPARAM(0)) };
 }
 
 pub fn aside(f: impl FnOnce()) {
+  let _gate = ASIDE.lock();
   let w = OURS.load(Ordering::Relaxed);
   if w != 0 {
     let _ = unsafe { SetWindowPos(win::handle(w), Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
   }
   f();
-  raise();
+  if w != 0 {
+    let _ = unsafe { PostMessageW(Some(win::handle(w)), ANNOUNCE, WPARAM(0), LPARAM(0)) };
+  }
 }
 
 pub fn raise() {

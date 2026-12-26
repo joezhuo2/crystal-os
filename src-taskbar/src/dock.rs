@@ -27,9 +27,7 @@ fn send(message: u32, s: &Strip) {
     rc: s.at,
     ..Default::default()
   };
-  crate::sys::tray::aside(|| unsafe {
-    SHAppBarMessage(message, &mut d);
-  });
+  unsafe { SHAppBarMessage(message, &mut d) };
 }
 
 pub fn start() -> Sender<Ask> {
@@ -41,13 +39,15 @@ pub fn start() -> Sender<Ask> {
         Ask::Hold(l) => (l, None),
         Ask::Free(done) => (vec![], Some(done)),
       };
-      held.iter().filter(|h| !list.iter().any(|s| s.window == h.window)).for_each(|h| send(ABM_REMOVE, h));
-      for s in &list {
-        if !held.iter().any(|h| h.window == s.window) {
-          send(ABM_NEW, s);
+      crate::sys::tray::aside(|| {
+        held.iter().filter(|h| !list.iter().any(|s| s.window == h.window)).for_each(|h| send(ABM_REMOVE, h));
+        for s in &list {
+          if !held.iter().any(|h| h.window == s.window) {
+            send(ABM_NEW, s);
+          }
+          send(ABM_SETPOS, s);
         }
-        send(ABM_SETPOS, s);
-      }
+      });
       held = list;
       if let Some(done) = done {
         let _ = done.send(());
