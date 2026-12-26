@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.22.0] - 2026-12-25 - A taskbar of Luma's own replaces the dynamic island.
+
 ### Added
 
 - **A taskbar that replaces the Windows one.** Floating pieces of liquid glass with your apps, tray icons, usage rings with temperatures, AI plan limits, weather and a pill for Luma with counts for mail, tasks, fills, payments, cards and habits, which also shows whatever needs you: approvals, music, the timer, the next event. Panels over an app window are solid. Turn it on in **Settings → Taskbar**, where every ring, key and message has its own switch. The Windows taskbar comes back whenever this one is off, quits or crashes. Windows 11 only.
