@@ -78,7 +78,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         if w.current {
           let (forget, leave) = (words("Forget").kind(Kind::Plain), words("Disconnect"));
           let tail = u.button_width(&forget) + u.button_width(&leave) + S8;
-          row_to(u, a, &k, at, tail, Front::Icon(icon, u.t.accent), &w.ssid, more, Act::None);
+          row_to(u, a, &k, at, tail, Front::Icon(icon, u.t.text), &w.ssid, more, Act::None);
           u.line_of_buttons("leave", at, true, vec![(forget, Act::WifiForget), (leave, Act::WifiLeave)]);
         } else {
           row(u, a, &k, at, Front::Icon(icon, u.t.text), &w.ssid, more, Act::Wifi(w.ssid.clone()));
@@ -100,7 +100,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
       if a.sound.outputs.len() > 1 {
         for (i, o) in a.sound.outputs.iter().enumerate() {
           let at = c.take(ROW);
-          row(u, a, &format!("out{i}"), at, Front::Icon(if o.current { '\u{ECCB}' } else { '\u{ECCA}' }, if o.current { u.t.accent } else { u.t.soft }), &o.name, "", Act::Output(o.id.clone()));
+          row(u, a, &format!("out{i}"), at, Front::Icon(if o.current { '\u{ECCB}' } else { '\u{ECCA}' }, if o.current { u.t.text } else { u.t.soft }), &o.name, "", Act::Output(o.id.clone()));
         }
       }
       for x in &a.sound.apps {

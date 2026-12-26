@@ -29,12 +29,12 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         u.text(&a.gain(pl, &l.currency), at.pad2(S16, 0.0), TITLE, ink);
         u.text("Today", at.pad2(S16, 0.0), SMALL.end(), u.t.soft);
         u.feel("pl", at, ROUND, true);
-        u.hit("pl", at, Act::OpenLuma("ledger"), Role::Button, "Profit and loss today");
+        u.hit("pl", at, Act::OpenLuma("trades"), Role::Button, "Profit and loss today");
       }
       for (i, f) in l.fills.iter().take(3).enumerate() {
         let at = c.take(ROW);
         let text = if a.cfg.private { "Order filled" } else { &f.text };
-        row(u, a, &format!("fill{i}"), at, Front::Icon('\u{E9D9}', u.t.accent), text, &when::ago(f.at / 1000, a.now), Act::OpenLuma("ledger"));
+        row(u, a, &format!("fill{i}"), at, Front::Icon('\u{E9D9}', u.t.text), text, &when::ago(f.at / 1000, a.now), Act::OpenLuma("trades"));
       }
     }
     if let Some(g) = &d.gap {
@@ -42,7 +42,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
         section(u, &mut c, "Free time");
         let at = c.take(TALL_ROW);
         let more = g.task.as_ref().map(|t| if t.minutes > 0 { format!("{} fits, about {}", t.title, span(t.minutes * 60)) } else { format!("{} fits", t.title) }).unwrap_or_default();
-        row(u, a, "gap", at, Front::Icon('\u{E823}', u.t.accent), &format!("Free until {}", when::soon(g.until / 1000, a.now)), &more, Act::OpenLuma("engine"));
+        row(u, a, "gap", at, Front::Icon('\u{E823}', u.t.text), &format!("Free until {}", when::soon(g.until / 1000, a.now)), &more, Act::OpenLuma("tasks"));
       }
     }
     if !d.mail.is_empty() {
@@ -55,7 +55,7 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
           _ => '\u{E715}',
         };
         let (t, s) = if a.cfg.private { ("Hidden in privacy mode", "") } else { (m.title.as_str(), m.detail.as_str()) };
-        row(u, a, &format!("mail{i}"), at, Front::Icon(icon, u.t.accent), t, s, Act::OpenLuma("mail"));
+        row(u, a, &format!("mail{i}"), at, Front::Icon(icon, u.t.text), t, s, Act::OpenLuma("mail"));
       }
     }
     if let Some(m) = d.money.as_ref().filter(|m| !m.cards.is_empty() || !m.budgets.is_empty()) {
@@ -69,10 +69,10 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
           1 => "due tomorrow".into(),
           n => format!("due in {n} days"),
         };
-        let ink = if days <= 3 { u.t.warn } else { u.t.accent };
+        let ink = if days <= 3 { u.t.warn } else { u.t.text };
         let sum = k.amount.map(|v| format!("{} · ", a.money(v, &m.currency))).unwrap_or_default();
         let name = if a.cfg.private { "Card" } else { &k.name };
-        row(u, a, &format!("card{i}"), at, Front::Icon('\u{E8C7}', ink), name, &format!("{sum}{due}"), Act::OpenLuma("vault"));
+        row(u, a, &format!("card{i}"), at, Front::Icon('\u{E8C7}', ink), name, &format!("{sum}{due}"), Act::OpenLuma("financials"));
       }
       for (i, k) in m.budgets.iter().take(6).enumerate() {
         let at = c.take(36.0);
@@ -94,12 +94,12 @@ pub fn draw(u: &mut Ui, a: &App, r: Rect) -> f32 {
           1 => "tomorrow".into(),
           n => format!("in {n} days"),
         };
-        row(u, a, "exam", at, Front::Icon('\u{E7BE}', if days <= 3 { u.t.warn } else { u.t.accent }), &e.name, &format!("{left}, {}", when::soon(e.at / 1000, a.now)), Act::OpenLuma("observatory"));
+        row(u, a, "exam", at, Front::Icon('\u{E7BE}', if days <= 3 { u.t.warn } else { u.t.text }), &e.name, &format!("{left}, {}", when::soon(e.at / 1000, a.now)), Act::OpenLuma("observatory"));
       }
       if s.due > 0 {
         let at = c.take(ROW);
         let n = if s.due == 1 { "1 review due".into() } else { format!("{} reviews due", s.due) };
-        row(u, a, "due", at, Front::Icon('\u{E82D}', u.t.accent), &n, "", Act::OpenLuma("observatory"));
+        row(u, a, "due", at, Front::Icon('\u{E82D}', u.t.text), &n, "", Act::OpenLuma("observatory"));
       }
       if let Some(q) = &s.quiz {
         let w = r.w - S32;

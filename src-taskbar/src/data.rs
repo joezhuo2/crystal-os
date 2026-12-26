@@ -55,7 +55,8 @@ parts! {
   Study { exam: Option<Exam>, due: i64, quiz: Option<Quiz> }
   Gap { until: i64, task: Option<Task> }
   Page { id: String, name: String, kind: String }
-  Today { at: i64, weather: Option<Weather>, github: Option<Github>, events: Vec<Event>, orbit: Option<Orbit>, ledger: Option<Ledger>, mail: Vec<Mail>, money: Option<Money>, study: Option<Study>, gap: Option<Gap>, pages: Vec<Page> }
+  Tasks { today: i64, all: i64 }
+  Today { at: i64, weather: Option<Weather>, github: Option<Github>, events: Vec<Event>, orbit: Option<Orbit>, ledger: Option<Ledger>, mail: Vec<Mail>, money: Option<Money>, study: Option<Study>, gap: Option<Gap>, tasks: Option<Tasks>, packages: Option<Vec<String>>, pages: Vec<Page> }
 
   Stocks { tickers: Vec<String>, pinned_ticker: Option<String>, quote_range: Option<String> }
   Quote { symbol: String, range: String, price: f64, change_pct: f64, currency: Option<String>, points: Vec<f64>, at: i64 }

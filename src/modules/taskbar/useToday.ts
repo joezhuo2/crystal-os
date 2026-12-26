@@ -11,15 +11,17 @@ import { pickedCalendarId } from "@/hooks/useTodayCapacity";
 import { createVaultNote, fetchRawNote, saveVaultNote, useVaultNotes, useVaultStatus, vaultErrorCode } from "@/hooks/useVault";
 import { useWeather, weatherAlerts } from "@/hooks/useWeather";
 import { appUi } from "@/lib/appUi";
+import { todaysOpenTasks } from "@/lib/capacity";
 import { capacityWindow, useCapacitySettings } from "@/lib/capacitySettings";
 import { MOODS, dailyNotePath, mergeToday, parseToday, pickDailyFolder } from "@/lib/dailyNote";
 import { fetchInbox } from "@/lib/github";
 import { isActiveOn } from "@/lib/habits";
-import { installedModules, useInstalledModules } from "@/lib/installedModules";
+import { installedModuleList, installedModules, useInstalledModules } from "@/lib/installedModules";
 import { db } from "@/lib/localDb";
 import { mailWasConnected } from "@/lib/mail";
 import { isDesktop, usesSidecar } from "@/lib/platform";
 import { quickTask } from "@/lib/quickCommand";
+import { awakeTasks } from "@/lib/snooze";
 import { readDrafts, writeDraft } from "@/lib/todayDraft";
 import { toLocalDateStr } from "@/lib/utils";
 import { listNotesNative } from "@/lib/vaultNative";
@@ -34,7 +36,7 @@ import { hourLater, readTyped } from "./when";
 import { eventRange, eventsPart, gapPart, githubPart, ledgerPart, mailPart, moneyPart, orbitPart, pagesPart, parseQuizId, quizId, weatherPart } from "./today";
 import type { ReviewGrade, Today, TodayAction, TodayStudy } from "./todayTypes";
 
-const OFF: Today = { at: 0, weather: null, github: null, events: [], orbit: null, ledger: null, mail: [], money: null, study: null, gap: null, pages: [] };
+const OFF: Today = { at: 0, weather: null, github: null, events: [], orbit: null, ledger: null, mail: [], money: null, study: null, gap: null, tasks: null, packages: [], pages: [] };
 const ALL_NOTES = { limit: 10000 };
 const GRADES: Record<ReviewGrade, Grade> = { again: 1, hard: 2, good: 3, easy: 4 };
 
@@ -164,6 +166,8 @@ export function useToday(on: boolean): Today {
         money: has("financials") && finance ? moneyPart(finance.accounts, transactions, categories, now) : null,
         study,
         gap: (calendarOn || tasks) && !loadingEvents ? gapPart(events ?? [], tasks ?? [], capacityWindow(settings), now) : null,
+        tasks: tasks ? { today: todaysOpenTasks(tasks, today).length, all: awakeTasks(tasks, today).filter((t) => !t.completed).length } : null,
+        packages: installedModuleList().map((m) => m.id),
         pages: pagesPart(
           visibleTabIds().map((id) => ({ id, label: moduleById[id].label })),
           tasks ?? [],

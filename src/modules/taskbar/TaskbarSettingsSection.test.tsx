@@ -48,7 +48,7 @@ describe("TaskbarSettingsSection", () => {
     flip("Disk ring");
     flip("GitHub");
     await waitFor(() => expect(api.set).toHaveBeenCalledTimes(2));
-    expect(api.set).toHaveBeenLastCalledWith({ items: ["weather", "cpu", "ram", "igpu", "gpu", "network", "limits", "github", "clock"] });
+    expect(api.set).toHaveBeenLastCalledWith({ items: ["mail", "tasks", "trades", "financials", "observatory", "orbit", "weather", "cpu", "ram", "igpu", "gpu", "network", "limits", "github", "clock", "calendar"] });
     expect(screen.getByRole("switch", { name: "Disk ring" })).not.toBeChecked();
   });
 

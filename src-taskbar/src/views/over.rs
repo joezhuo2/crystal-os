@@ -104,7 +104,7 @@ pub fn menu(u: &mut Ui, a: &App, r: Rect) -> f32 {
       Some(on) => {
         u.text(&m.label, inner, BODY, ink);
         if on {
-          u.icon('\u{E73E}', inner.right(16.0), 13.0, u.t.accent);
+          u.icon('\u{E73E}', inner.right(16.0), 13.0, u.t.text);
         }
       }
       None => {

@@ -29,7 +29,7 @@ impl Color {
   }
 }
 
-fn contrast(a: Color, b: Color) -> f32 {
+pub fn contrast(a: Color, b: Color) -> f32 {
   let (a, b) = (a.light(), b.light());
   (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }

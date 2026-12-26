@@ -22,6 +22,7 @@ use windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveCli
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HWINEVENTHOOK};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::Shell::ABN_FULLSCREENAPP;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -91,7 +92,7 @@ unsafe extern "system" fn main_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LR
       _ if a.0 as u32 == 0x8006 => push(Ev::Flash(l.0, true)),
       _ => push(Ev::Windows),
     },
-    _ if created != 0 && m == created => push(Ev::Explorer),
+    _ if created != 0 && m == created && a.0 != tray::OUR_WORD => push(Ev::Explorer),
     WM_CLIPBOARDUPDATE => push(Ev::Copied),
     WM_SETTINGCHANGE if a.0 as u32 == SPI_SETWORKAREA.0 => push(Ev::Screens),
     WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Ev::Look),
@@ -117,6 +118,7 @@ unsafe extern "system" fn input_proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> L
       push(Ev::Move(id, p.0, p.1));
     }
     WM_MOUSELEAVE => push(Ev::Leave(id)),
+    dock::TOLD if a.0 as u32 == ABN_FULLSCREENAPP => push(Ev::Windows),
     WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
       SetCapture(w);
       push(Ev::Down(id, Button::Left));
@@ -481,6 +483,7 @@ impl Host {
 
   fn do_act(&mut self, act: Act, key: &str) {
     self.a.clicked = key.strip_prefix("bar/").unwrap_or("").to_string();
+    self.a.clicked_at = self.panes.iter().find_map(|p| p.on_screen(key)).unwrap_or_default();
     let at = self.panes.iter().find_map(|p| p.memory.mouse.map(|m| (p.screen.id, m)));
     match &act {
       Act::AppMenu(_) | Act::BarMenu => {

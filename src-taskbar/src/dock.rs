@@ -4,6 +4,7 @@ use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABE_TOP, ABM_NEW, ABM_REMOVE, ABM_SETPOS, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
+pub const TOLD: u32 = WM_APP + 9;
 const LONGEST_WAIT: Duration = Duration::from_millis(1500);
 
 pub struct Strip {
@@ -21,12 +22,14 @@ fn send(message: u32, s: &Strip) {
   let mut d = APPBARDATA {
     cbSize: size_of::<APPBARDATA>() as u32,
     hWnd: crate::sys::windows::handle(s.window),
-    uCallbackMessage: WM_APP + 9,
+    uCallbackMessage: TOLD,
     uEdge: if s.top { ABE_TOP } else { ABE_BOTTOM },
     rc: s.at,
     ..Default::default()
   };
-  unsafe { SHAppBarMessage(message, &mut d) };
+  crate::sys::tray::aside(|| unsafe {
+    SHAppBarMessage(message, &mut d);
+  });
 }
 
 pub fn start() -> Sender<Ask> {

@@ -252,6 +252,7 @@ pub struct App {
   pub drag_pin: Option<(String, f32)>,
   pub carried: Option<Carried>,
   pub clicked: String,
+  pub clicked_at: windows::Win32::Foundation::RECT,
   pub level: load::Level,
 }
 
@@ -297,7 +298,7 @@ impl App {
       luma_up: false, nova_up: false, luma: Default::default(), claude: Default::default(), today_data: Default::default(), stocks: Default::default(), quotes: HashMap::new(), quote_failed: HashMap::new(),
       converter: Default::default(), inspection: None, convert_files: vec![], convert_kind: true, convert_pick: None, convert_busy: false,
       chats: vec![], nova_limits: vec![], own_limits: Ok(vec![]), picked_session: None, answers: HashMap::new(), shown_quiz: false,
-      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, carried: None, clicked: String::new(), level: load::Level::Off, cache,
+      moments: vec![], seen: HashSet::new(), calls: HashMap::new(), sending: HashSet::new(), dropping: None, drag_pin: None, carried: None, clicked: String::new(), clicked_at: Default::default(), level: load::Level::Off, cache,
     };
     a.remembered();
     a.read_limits();
@@ -1343,7 +1344,7 @@ impl App {
       }
       Act::Tray(k, right) => {
         if let Some(t) = self.tray.iter().find(|t| t.key == k) {
-          tray::click(t, right);
+          tray::click(t, right, self.clicked_at);
         }
       }
       Act::Toggle(what) => self.flip(what),
@@ -1642,6 +1643,8 @@ impl App {
       Msg::Shots(names) => return self.on_shot(&names),
       Msg::Installed(a, g) => {
         (self.installed, self.games) = (a, g);
+        self.pictures.retain(|_, p| p.is_some());
+        self.asked.borrow_mut().retain(|k| self.pictures.contains_key(k));
         if self.cfg.pins.is_none() {
           let mut pins = apps::windows_pins();
           pins.truncate(12);
@@ -1940,7 +1943,7 @@ impl App {
     if let Some(l) = &self.today_data.ledger {
       for f in l.fills.iter().filter(|f| !self.seen.contains(&f.id) && self.cfg.pill.money) {
         let text = if self.cfg.private { "Order filled".to_string() } else { f.text.clone() };
-        new.push((f.id.clone(), '\u{E9D9}', text, "Order filled".to_string(), "ledger"));
+        new.push((f.id.clone(), '\u{E9D9}', text, "Order filled".to_string(), "trades"));
       }
     }
     for m in self.today_data.mail.iter().filter(|m| !self.seen.contains(&m.id) && self.cfg.pill.mail) {
@@ -1960,7 +1963,7 @@ impl App {
           let id = format!("budget:{month}:{}:{step}", b.name);
           if b.used * 100.0 >= step as f64 {
             if !self.seen.contains(&id) {
-              new.push((id, '\u{E8C7}', format!("{} budget at {:.0}%", b.name, b.used * 100.0), if step == 100 { "Over budget".into() } else { "Close to the limit".into() }, "vault"));
+              new.push((id, '\u{E8C7}', format!("{} budget at {:.0}%", b.name, b.used * 100.0), if step == 100 { "Over budget".into() } else { "Close to the limit".into() }, "financials"));
             }
             break;
           }

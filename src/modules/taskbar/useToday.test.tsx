@@ -42,6 +42,8 @@ describe("useToday", () => {
     rerender();
     expect(result.current).toBe(first);
     expect(first.pages.length).toBeGreaterThan(0);
+    expect(first.tasks).toEqual({ today: 0, all: 0 });
+    expect(first.packages).toContain("mail");
   });
 
   it("rejects with a readable message when a task is not saved", async () => {

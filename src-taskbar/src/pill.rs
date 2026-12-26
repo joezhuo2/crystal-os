@@ -149,20 +149,7 @@ fn gap(a: &App) -> Option<Show> {
 }
 
 fn luma(a: &App) -> Show {
-  let d = &a.today_data;
-  let some = |n: usize, one: &str, many: &str| (n > 0).then(|| format!("{n} {}", if n == 1 { one } else { many }));
-  let result = d.ledger.as_ref().and_then(|l| l.pl.filter(|v| *v != 0.0).map(|v| format!("{} today", a.gain(v, &l.currency))));
-  let parts = [
-    some(d.events.iter().filter(|e| e.kind == "task" && when::local(e.at / 1000).day == a.today).count(), "task today", "tasks today"),
-    some(d.mail.len(), "mail for you", "mails for you"),
-    result.filter(|_| !a.cfg.private),
-    some(d.study.as_ref().map_or(0, |s| s.due.max(0) as usize), "card to review", "cards to review"),
-    some(d.orbit.as_ref().map_or(0, |o| o.habits.iter().filter(|h| !h.done).count()), "habit left", "habits left"),
-  ];
-  let mut parts = parts.into_iter().flatten().filter(|_| a.luma_up);
-  let first = parts.next().unwrap_or("Luma".into());
-  let rest = parts.collect::<Vec<_>>().join(" · ");
-  Show { lead: Lead::Picture(format!("app:{}", a.luma_app().unwrap_or_default()), '\u{E80F}'), ..show("luma", '\u{E80F}', first, rest, tab(Tab::Luma)) }
+  Show { lead: Lead::Picture(format!("app:{}", a.luma_app().unwrap_or_default()), '\u{E80F}'), ..show("luma", '\u{E80F}', "", "", tab(Tab::Luma)) }
 }
 
 pub fn pick(a: &App) -> Show {

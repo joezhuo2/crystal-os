@@ -613,12 +613,12 @@ A taskbar of Luma's own that replaces the Windows one (Windows 11, off by defaul
 
 **The Windows taskbar always comes back.** It returns when you turn the Luma taskbar off, when Luma quits, and when the bar crashes or is ended: a second small process watches the bar and restores it. `luma-bar.exe --restore` does the same by hand.
 
-- **Pill.** Luma, with the weather to its right. With nothing urgent it sums up your day in Luma: tasks today, mail for you, today's result, cards to review and habits left. Otherwise it shows the most urgent thing: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, an event in the next 15 minutes, an exam in the next two weeks, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
+- **Pill.** Luma's own icons, each with a count: mail that needs you, tasks left today (green with everything left once today is done), today's fills, card payments due this week, cards to review and habits left. An icon shows only while its page is installed, and a click opens that page. The weather is to their right. On the left the pill shows the most urgent thing, if any: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, an event in the next 15 minutes, an exam in the next two weeks, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
 - **Apps.** Pinned and open apps. Drag to reorder, drag an app from Start or an open one between the pins to pin it there, hover for live previews, middle click for a new window (or to close, by choice), `Win+1` to `Win+9`.
 - **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep and shown as such.
 - **AI plan.** Your limits from Nova: 5 hours inside, 7 days outside. Click for the next login, right-click for all. A JSON file can add limits of your own.
 - **Tray.** The icons of the notification area, with a panel for hidden ones. Windows' own volume, network and battery icons are left out, since **Status** has them.
-- **Status.** Wi-Fi, volume, battery and the clock. Click for quick settings: Wi-Fi (its arrow opens the list of networks), Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
+- **Status.** Wi-Fi, volume, battery, the clock, and a calendar icon that counts the events left today. Click the first three for quick settings: Wi-Fi (its arrow opens the list of networks), Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
 
 **Hiding.** The bar moves away for fullscreen apps. With **Hide while apps are open** it also hides while any window is open on that screen; point at the edge to show it. An empty desktop always shows it.
 

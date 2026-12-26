@@ -464,6 +464,13 @@ impl Pane {
     }
   }
 
+  pub fn on_screen(&self, key: &str) -> Option<RECT> {
+    let k = self.scale();
+    let at = self.memory.hits.iter().find(|h| h.key == key)?.at;
+    let to = |v: f32, from: i32| from + (v * k).round() as i32;
+    Some(RECT { left: to(at.x, self.place.left), top: to(at.y, self.place.top), right: to(at.r(), self.place.left), bottom: to(at.b(), self.place.top) })
+  }
+
   pub fn under(&self, p: (f32, f32)) -> Option<&Hit> {
     self.memory.hits.iter().rev().find(|h| h.on && h.at.has(p))
   }

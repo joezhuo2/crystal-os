@@ -111,6 +111,9 @@ pub fn belongs_on_bar(w: HWND) -> bool {
       return false;
     }
     let style = WINDOW_EX_STYLE(GetWindowLongPtrW(w, GWL_EXSTYLE) as u32);
+    if style.contains(WS_EX_TRANSPARENT | WS_EX_LAYERED) {
+      return false;
+    }
     if style.contains(WS_EX_APPWINDOW) {
       return !cloaked(w);
     }

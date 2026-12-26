@@ -3,8 +3,9 @@ use crate::canvas::Image;
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::Mutex;
 use windows::core::w;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -95,6 +96,8 @@ struct Shelf {
 thread_local!(static SHELF: RefCell<Option<Shelf>> = const { RefCell::new(None) });
 static OURS: AtomicIsize = AtomicIsize::new(0);
 static TRIES: AtomicIsize = AtomicIsize::new(0);
+static CLICKED: Mutex<Option<(isize, u32, RECT)>> = Mutex::new(None);
+pub const OUR_WORD: usize = 0x4c75;
 const LOOK_AGAIN: u32 = 1500;
 
 impl Shelf {
@@ -144,6 +147,16 @@ impl Shelf {
   }
 }
 
+fn place_asked(b: &[u8], (owner, id, r): &(isize, u32, RECT)) -> Option<isize> {
+  let at = |i: usize| Some(u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?));
+  let given = b.get(24..40).is_some_and(|g| g.iter().any(|b| *b != 0));
+  if at(16)? != 0 && at(16)? != *owner as u32 || !given && at(20)? != *id {
+    return None;
+  }
+  let (x, y) = if at(4)? == 1 { (r.left, r.top) } else { (r.right - r.left, r.bottom - r.top) };
+  Some((x as u16 as u32 | (y as u16 as u32) << 16) as i32 as isize)
+}
+
 fn windows_own() -> Option<HWND> {
   let mut after = None;
   loop {
@@ -167,6 +180,12 @@ unsafe extern "system" fn proc(w: HWND, m: u32, a: WPARAM, l: LPARAM) -> LRESULT
   match m {
     WM_COPYDATA => {
       let c = &*(l.0 as *const COPYDATASTRUCT);
+      if c.dwData == 3 && !c.lpData.is_null() {
+        let b = std::slice::from_raw_parts(c.lpData as *const u8, c.cbData as usize);
+        if let Some(at) = CLICKED.lock().ok().and_then(|c| place_asked(b, &(*c)?)) {
+          return LRESULT(at);
+        }
+      }
       let real = pass_on(m, a, l);
       if c.dwData != 1 || c.lpData.is_null() {
         return real;
@@ -225,7 +244,16 @@ pub fn start(tell: impl Fn(Told) + Send + 'static) {
 
 fn announce() {
   raise();
-  let _ = unsafe { SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0)) };
+  let _ = unsafe { SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(OUR_WORD), LPARAM(0)) };
+}
+
+pub fn aside(f: impl FnOnce()) {
+  let w = OURS.load(Ordering::Relaxed);
+  if w != 0 {
+    let _ = unsafe { SetWindowPos(win::handle(w), Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+  }
+  f();
+  raise();
 }
 
 pub fn raise() {
@@ -242,7 +270,10 @@ pub fn stop() {
   }
 }
 
-pub fn click(t: &Tray, right: bool) {
+pub fn click(t: &Tray, right: bool, on: RECT) {
+  if let Ok(mut c) = CLICKED.lock() {
+    *c = Some((t.owner, t.id, on));
+  }
   let mut at = POINT::default();
   unsafe {
     let _ = GetCursorPos(&mut at);
@@ -274,6 +305,17 @@ pub fn click(t: &Tray, right: bool) {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn an_app_learns_where_its_clicked_icon_is() {
+    let ask = |kind: u32, owner: u32, id: u32| [0x34753423, kind, 32, 0, owner, id, 0, 0, 0, 0].iter().flat_map(|v: &u32| v.to_le_bytes()).collect::<Vec<u8>>();
+    let clicked = (77, 5, RECT { left: 100, top: 1740, right: 164, bottom: 1780 });
+    assert_eq!(place_asked(&ask(1, 77, 5), &clicked), Some((1740 << 16) | 100));
+    assert_eq!(place_asked(&ask(2, 77, 5), &clicked), Some((40 << 16) | 64));
+    assert_eq!(place_asked(&ask(1, 77, 6), &clicked), None);
+    assert_eq!(place_asked(&ask(1, 78, 5), &clicked), None);
+    assert_eq!(place_asked(&[0; 9], &clicked), None);
+  }
 
   fn message(kind: u32, flags: u32, tip: &str) -> Vec<u8> {
     let mut b = vec![0u8; 8 + 956];

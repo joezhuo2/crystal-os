@@ -38,7 +38,7 @@ pub fn weather(u: &mut Ui, a: &App, r: Rect) -> f32 {
   };
   let mut c = Col::new(r);
   let top = c.take(72.0);
-  u.icon(sky(&w.icon), top.left(64.0), 40.0, u.t.accent);
+  u.icon(sky(&w.icon), top.left(64.0), 40.0, u.t.text);
   let side = top.after(64.0 + S16);
   let temp = w.temp.map(|t| format!("{t:.0}°")).unwrap_or("–".into());
   u.text(&temp, side.left(110.0), HUGE, u.t.text);
@@ -62,7 +62,7 @@ pub fn weather(u: &mut Ui, a: &App, r: Rect) -> f32 {
     let at = c.take(84.0);
     for (cell, h) in at.columns(hours.len(), 0.0).iter().zip(&hours) {
       u.text(&when::hour(h.at / 1000), rect(cell.x, cell.y, cell.w, 16.0), SMALL.mid(), u.t.soft);
-      u.icon(sky(&h.icon), rect(cell.x, cell.y + 20.0, cell.w, 24.0), 18.0, u.t.accent);
+      u.icon(sky(&h.icon), rect(cell.x, cell.y + 20.0, cell.w, 24.0), 18.0, u.t.text);
       u.text(&format!("{:.0}°", h.temp), rect(cell.x, cell.y + 48.0, cell.w, 18.0), BODY.mid(), u.t.text);
       if let Some(p) = h.rain.filter(|p| *p >= 10.0) {
         u.text(&format!("{p:.0}%"), rect(cell.x, cell.y + 67.0, cell.w, 16.0), SMALL.mid(), u.t.soft);
@@ -72,7 +72,7 @@ pub fn weather(u: &mut Ui, a: &App, r: Rect) -> f32 {
   for d in w.days.iter().take(6) {
     let at = c.take(28.0);
     u.text(&d.name, at.left(130.0), BODY, u.t.text);
-    u.icon(sky(&d.icon), rect(at.x + 138.0, at.y, 24.0, at.h), 16.0, u.t.accent);
+    u.icon(sky(&d.icon), rect(at.x + 138.0, at.y, 24.0, at.h), 16.0, u.t.text);
     if let Some(p) = d.rain.filter(|p| *p >= 10.0) {
       u.text(&format!("{p:.0}%"), rect(at.x + 170.0, at.y, 60.0, at.h), SMALL, u.t.soft);
     }
@@ -146,7 +146,7 @@ pub fn calendar(u: &mut Ui, a: &App, r: Rect) -> f32 {
   for (i, e) in list.iter().take(shown).enumerate() {
     let at = c.take(ROW);
     let time = if e.all_day { "All day".into() } else if e.end > e.at { format!("{} to {}", when::time(e.at / 1000), when::time(e.end / 1000)) } else { when::time(e.at / 1000) };
-    row(u, a, &format!("e{i}"), at, Front::Icon(if e.kind == "task" { '\u{E73A}' } else { '\u{E787}' }, u.t.accent), &e.title, &time, Act::OpenLuma(if e.kind == "task" { "tasks" } else { "calendar" }));
+    row(u, a, &format!("e{i}"), at, Front::Icon(if e.kind == "task" { '\u{E73A}' } else { '\u{E787}' }, u.t.text), &e.title, &time, Act::OpenLuma(if e.kind == "task" { "tasks" } else { "calendar" }));
   }
   if list.len() > shown {
     let at = c.take(BUTTON);
@@ -167,7 +167,7 @@ pub fn github(u: &mut Ui, a: &App, r: Rect) -> f32 {
   let r = r.pad(PAD);
   let Some(g) = &a.today_data.github else {
     return PAD * 2.0 + if a.luma_up {
-      u.error("connect", rect(r.x, r.y, r.w, 200.0), "GitHub is not connected", Some(("Connect it", Act::OpenLuma("settings:github"))));
+      u.error("connect", rect(r.x, r.y, r.w, 200.0), "Sign in to the GitHub CLI, then try again", Some(("Copy the command", Act::CopyText("gh auth login".into()))));
       200.0
     } else {
       need_luma(u, r, "Luma reads GitHub, and it is not running")
@@ -198,7 +198,7 @@ pub fn github(u: &mut Ui, a: &App, r: Rect) -> f32 {
   for (i, n) in g.items.iter().take(7).enumerate() {
     let at = c.take(TALL_ROW - S8);
     let icon = if n.kind == "pr" { '\u{E8AB}' } else { '\u{E9CE}' };
-    row(u, a, &format!("g{i}"), at, Front::Icon(icon, u.t.accent), &n.title, &n.repo, Act::Url(n.url.clone()));
+    row(u, a, &format!("g{i}"), at, Front::Icon(icon, u.t.text), &n.title, &n.repo, Act::Url(n.url.clone()));
   }
   let at = c.take(BUTTON);
   u.line_of_buttons("open", at, true, vec![(words("Open GitHub"), Act::Url("https://github.com/notifications".into()))]);

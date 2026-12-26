@@ -30,7 +30,7 @@ fn found(u: &mut Ui, a: &App, r: Rect) {
       }
       let front = match &h.picture {
         Some(p) => Front::Picture(p, h.icon),
-        None => Front::Icon(h.icon, u.t.accent),
+        None => Front::Icon(h.icon, u.t.text),
       };
       let k = format!("h{i}");
       row(u, a, &k, at, front, &h.title, &h.detail, Act::RunIndex(i));

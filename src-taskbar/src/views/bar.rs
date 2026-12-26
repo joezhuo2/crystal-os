@@ -6,13 +6,17 @@ use crate::config::Edge;
 use crate::data::Limit;
 use crate::pill::{self, Lead, Show};
 use crate::sys::stats;
-use crate::theme::{hex, BLACK};
+use crate::theme::{contrast, hex, BLACK, WHITE};
 use crate::sys::windows::Screen;
 use crate::when;
 
 const CELL: f32 = 40.0;
 const RING: f32 = 30.0;
 const TRAY_MOST: usize = 10;
+pub const LUMA: [&str; 6] = ["mail", "tasks", "trades", "financials", "observatory", "orbit"];
+const KEPT: [&str; 2] = ["clock", "calendar"];
+const TALL_ICON: f32 = 26.0;
+const BADGE: crate::canvas::Font = crate::canvas::font(10.0, 700);
 const SMALL_STEP: f32 = 0.04;
 const PILL_LEAST: f32 = 160.0;
 const PILL_MOST: f32 = 420.0;
@@ -60,7 +64,7 @@ pub enum Place {
 
 pub fn place(item: &str) -> Place {
   match item {
-    "weather" => Place::Pill,
+    "mail" | "tasks" | "trades" | "financials" | "observatory" | "orbit" | "weather" => Place::Pill,
     "cpu" | "ram" | "igpu" | "gpu" | "disk" | "network" | "limits" => Place::Rings,
     _ => Place::End,
   }
@@ -71,6 +75,7 @@ pub struct Entry {
   pub place: Place,
   pub mark: &'static str,
   pub icon: Option<char>,
+  pub badge: Option<(i64, Mood)>,
   pub rings: Vec<Arc>,
   pub text: String,
   pub more: String,
@@ -172,19 +177,69 @@ fn about_limit(a: &App, l: &Limit) -> String {
   s
 }
 
-fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
+fn about_luma(a: &App, item: &str) -> Option<(char, String, Option<(i64, Mood)>)> {
+  let d = &a.today_data;
+  if item != "calendar" && (!LUMA.contains(&item) || d.packages.as_ref().is_some_and(|p| !p.iter().any(|p| p == item))) {
+    return None;
+  }
+  let fresh = a.luma_up || when::local(d.at / 1000).day == a.today;
+  let count = |n: usize, mood: Mood| Some((n as i64, mood)).filter(|_| n > 0 && fresh);
+  let rows = |head: String, list: Vec<String>| if fresh && !a.cfg.private { list.into_iter().take(3).fold(head, |s, l| s + "\n" + &l) } else { head };
+  let day = |at: i64| when::local(at / 1000).day.number() - a.today.number();
+  Some(match item {
+    "mail" => ('\u{E715}', rows(format!("Courier\t{}", if d.mail.is_empty() { "Nothing needs you".into() } else { format!("{} for you", d.mail.len()) }), d.mail.iter().map(|m| format!("{}\t{}", m.title, m.kind)).collect()), count(d.mail.len(), Mood::Plain)),
+    "tasks" => {
+      let (today, all) = d.tasks.as_ref().map_or((0, 0), |t| (t.today.max(0), t.all.max(0)));
+      let list = d.events.iter().filter(|e| e.kind == "task" && day(e.at) == 0).map(|e| format!("{}\t{}", e.title, if e.all_day { String::new() } else { when::time(e.at / 1000) })).collect();
+      let badge = if today > 0 { count(today as usize, Mood::Plain) } else { count(all as usize, Mood::Good) };
+      ('\u{E9D5}', rows(format!("Tasks\t{}", if today > 0 { format!("{today} left today") } else { format!("Done for today, {all} in all") }), list), badge)
+    }
+    "trades" => {
+      let l = d.ledger.as_ref();
+      let pl = l.and_then(|l| l.pl.map(|v| a.gain(v, &l.currency))).unwrap_or("No result yet".into());
+      ('\u{E9D9}', rows(format!("Ledger\t{pl}"), l.iter().flat_map(|l| &l.symbols).map(|h| format!("{}\t{}", h.symbol, a.gain(h.pl, &l.unwrap().currency))).collect()), count(l.map_or(0, |l| l.fills.iter().filter(|f| day(f.at) == 0).count()), if l.and_then(|l| l.pl).unwrap_or(0.0) < 0.0 { Mood::Bad } else { Mood::Good }))
+    }
+    "financials" => {
+      let due: Vec<_> = d.money.iter().flat_map(|m| &m.cards).filter(|c| day(c.due) <= 7).collect();
+      let soon = due.iter().any(|c| day(c.due) <= 2);
+      ('\u{E8C7}', rows(format!("Vault\t{}", match due.len() { 0 => "Nothing due this week".into(), 1 => "1 card due this week".into(), n => format!("{n} cards due this week") }), due.iter().map(|c| format!("{}\t{}", c.name, when::soon(c.due / 1000, a.now))).collect()), count(due.len(), if soon { Mood::Warn } else { Mood::Plain }))
+    }
+    "observatory" => {
+      let s = d.study.as_ref();
+      let due = s.map_or(0, |s| s.due.max(0)) as usize;
+      let exam = s.and_then(|s| s.exam.as_ref()).filter(|e| day(e.at) >= 0);
+      ('\u{E7BE}', rows(format!("Observatory\t{}", if due == 1 { "1 card to review".into() } else { format!("{due} cards to review") }), exam.iter().map(|e| format!("{}\t{}", e.name, when::soon(e.at / 1000, a.now))).collect()), count(due, if exam.is_some_and(|e| day(e.at) <= 3) { Mood::Warn } else { Mood::Plain }))
+    }
+    "orbit" => {
+      let left: Vec<_> = d.orbit.iter().flat_map(|o| &o.habits).filter(|h| !h.done).collect();
+      ('\u{E95E}', rows(format!("Habits\t{}", if left.is_empty() { "None left today".into() } else { format!("{} left today", left.len()) }), left.iter().map(|h| format!("{}\t", h.name)).collect()), count(left.len(), Mood::Plain))
+    }
+    _ => {
+      let left: Vec<_> = d.events.iter().filter(|e| e.kind == "event" && e.end.max(e.at) / 1000 > a.now && day(e.at) <= 0).collect();
+      ('\u{E787}', rows(format!("Calendar\t{}", match left.len() { 0 => "Nothing more today".into(), 1 => "1 more event today".into(), n => format!("{n} more events today") }), left.iter().map(|e| format!("{}\t{}", e.title, if e.all_day { "All day".into() } else { when::time(e.at / 1000) })).collect()), count(left.len(), Mood::Plain))
+    }
+  })
+}
+
+pub fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
   let mut out: Vec<Entry> = vec![];
   let mut add = |key: &str, icon: Option<char>, rings: Vec<Arc>, text: String, more: String, name: String, act: Act| {
-    let lead = if icon.is_some() { 18.0 } else { 0.0 };
+    let lead = if icon.is_none() { 0.0 } else if key == "calendar" { TALL_ICON } else { 18.0 };
     let gap = if lead > 0.0 && !text.is_empty() { 6.0 } else { 0.0 };
     let words = g.width(&text, STRONG).max(if more.is_empty() { 0.0 } else { g.width(&more, SMALL) }).ceil();
     let w = if !rings.is_empty() { RING } else { S8 * 2.0 + lead + gap + words };
-    out.push(Entry { key: key.into(), place: place(key), mark: "", icon, rings, text, more, name, act, w });
+    out.push(Entry { key: key.into(), place: place(key), mark: "", icon, badge: None, rings, text, more, name, act, w });
   };
   let mut mark = "";
+  let mut badges = vec![];
   let d = &a.today_data;
   let system = pill::tab(crate::act::Tab::System);
   for i in &a.cfg.items {
+    if let Some((icon, name, badge)) = about_luma(a, i) {
+      add(i, Some(icon), vec![], String::new(), String::new(), name, if i == "calendar" { Act::Open(Panel::Calendar) } else { Act::OpenLuma(LUMA.iter().find(|p| *p == i).unwrap_or(&"")) });
+      badges.push((i, badge));
+      continue;
+    }
     match i.as_str() {
       "weather" => match &d.weather {
         Some(w) => {
@@ -237,10 +292,16 @@ fn entries(a: &App, g: &Gpu) -> Vec<Entry> {
     e.mark = mark;
     e.w += S12;
   }
+  for (k, badge) in badges {
+    out.iter_mut().filter(|e| e.key == *k).for_each(|e| e.badge = badge);
+  }
   out
 }
 
 fn pill_width(a: &App, g: &Gpu, s: &Show) -> f32 {
+  if s.text.is_empty() {
+    return S12 + 24.0 + S4 + if a.mic.is_empty() && a.camera.is_empty() { 0.0 } else { S24 };
+  }
   let words = g.width(&s.text, STRONG).max(g.width(&s.detail, SMALL)).ceil() + 2.0;
   let buttons: f32 = s.buttons.iter().map(|(l, ..)| g.width(l, STRONG) + S24 + S8).sum();
   let tail = if s.lead == Lead::Cover { 40.0 } else { 0.0 } + if a.mic.is_empty() && a.camera.is_empty() { 0.0 } else { S16 };
@@ -271,8 +332,8 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
     seen.pop();
   }
   let total = |cell: f32, n: usize, pill: f32, e: &[Entry]| whole(cell, n, pill, e, seen.len());
-  while total(cell, slots.len(), pill, &entries) > room && entries.iter().any(|e| e.key != "clock") {
-    let i = entries.iter().rposition(|e| e.key != "clock").unwrap_or(0);
+  while total(cell, slots.len(), pill, &entries) > room && entries.iter().any(|e| !KEPT.contains(&e.key.as_str())) {
+    let i = entries.iter().rposition(|e| !KEPT.contains(&e.key.as_str())).unwrap_or(0);
     entries.remove(i);
   }
   while total(cell, slots.len(), pill, &entries) > room && cell > 32.0 {
@@ -350,7 +411,7 @@ fn apps(u: &mut Ui, a: &App, p: &Plan) {
     u.c.fill(spot, 16.0, u.t.press);
   }
   u.feel("start", spot, 16.0, true);
-  u.icon('\u{F0E2}', at, 18.0, u.t.accent);
+  u.icon('\u{F0E2}', at, 18.0, u.t.text);
   u.hit("start", at, Act::Open(Panel::Start), Role::Button, "Start").tip = true;
   for (i, s) in p.slots.iter().enumerate() {
     let to = r.x + S4 + (i + 1) as f32 * c;
@@ -408,7 +469,9 @@ fn the_pill(u: &mut Ui, a: &App, p: &Plan) {
     u.c.outline(whole.pad(1.0), r.h / 2.0, 2.0, u.t.accent);
   }
   u.feel("pill", r.pad(2.0), r.h / 2.0 - 2.0, true);
-  let hit = u.hit("pill", r, s.act.clone(), Role::Button, &format!("{} {}", s.text, s.detail));
+  let idle = s.text.is_empty();
+  let hit = u.hit("pill", r, s.act.clone(), Role::Button, &if idle { "Luma".into() } else { format!("{} {}", s.text, s.detail) });
+  hit.tip = idle;
   hit.menu = Some(Act::BarMenu);
   if s.key == "shot" {
     if let Some(x) = &a.shot {
@@ -424,7 +487,7 @@ fn the_pill(u: &mut Ui, a: &App, p: &Plan) {
     let u = &mut Ui { c, t, m, fields, off, bounds, alive };
     let lead = rect(r.x + S12 - 2.0, r.y + (r.h - 24.0) / 2.0 + slide, 24.0, 24.0);
     match &s.lead {
-      Lead::Icon(i) => u.icon(*i, lead, 16.0, if s.mood == Mood::Plain { u.t.accent } else { ink }),
+      Lead::Icon(i) => u.icon(*i, lead, 16.0, if s.mood == Mood::Plain { u.t.text } else { ink }),
       Lead::Picture(k, i) => u.picture_or(a.picture(k), lead, 4.0, *i),
       Lead::Cover => u.picture_or(a.cover.as_ref(), lead, 6.0, '\u{E8D6}'),
       Lead::Part(v) => {
@@ -506,12 +569,10 @@ fn items(u: &mut Ui, a: &App, p: &Plan) {
   let m = &mut *u.m;
   u.c.clipped(r, r.h / 2.0, 1.0, |c| {
     let u = &mut Ui { c, t, m, fields, off, bounds, alive };
-    let clock = p.entries.iter().position(|e| e.key == "clock");
-    for (i, e) in p.entries.iter().enumerate().filter(|(_, e)| e.place == Place::End) {
-      if Some(i) != clock {
-        entry(u, a, e, rect(x, r.y, e.w, r.h));
-        x += e.w;
-      }
+    let (last, first): (Vec<&Entry>, Vec<&Entry>) = p.entries.iter().filter(|e| e.place == Place::End).partition(|e| KEPT.contains(&e.key.as_str()));
+    for e in first {
+      entry(u, a, e, rect(x, r.y, e.w, r.h));
+      x += e.w;
     }
     let at = rect(x, r.y, p.quick, r.h);
     if opened(a, "quick") {
@@ -537,11 +598,20 @@ fn items(u: &mut Ui, a: &App, p: &Plan) {
     }
     u.hit("quick", at, Act::Open(Panel::Quick), Role::Button, &name).tip = true;
     x += p.quick;
-    if let Some(i) = clock {
-      let e = &p.entries[i];
+    for e in last {
       entry(u, a, e, rect(x, r.y, e.w, r.h));
+      x += e.w;
     }
   });
+}
+
+fn badge(u: &mut Ui, (x, y): (f32, f32), n: i64, mood: Mood) {
+  let ink = if mood == Mood::Plain { u.t.accent } else { colour(u, mood) };
+  let words = if n > 99 { "99+".into() } else { n.to_string() };
+  let wide = (u.c.gpu().width(&words, BADGE).ceil() + 6.0).max(14.0);
+  let at = rect(x - 7.0, y - 7.0, wide, 14.0);
+  u.c.fill(at, 7.0, ink);
+  u.text(&words, at, BADGE.mid(), if mood == Mood::Plain { u.t.on_accent } else if contrast(ink, BLACK) > contrast(ink, WHITE) { BLACK } else { WHITE });
 }
 
 fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
@@ -552,8 +622,13 @@ fn entry(u: &mut Ui, a: &App, e: &Entry, r: Rect) {
   u.feel(&e.key, spot, 16.0, true);
   let mut line = r.pad2(S8, 0.0);
   if let Some(i) = e.icon {
-    u.icon(i, line.left(18.0), 15.0, u.t.accent);
-    line = line.after(24.0);
+    let size = if e.key == "calendar" { TALL_ICON } else { 18.0 };
+    let at = line.left(size);
+    u.icon(i, at, if size > 18.0 { 22.0 } else { 15.0 }, u.t.text);
+    if let Some((n, mood)) = e.badge {
+      badge(u, (at.r() - 1.0, r.mid().1 - size / 2.0 + if size > 18.0 { 4.0 } else { 0.0 }), n, mood);
+    }
+    line = line.after(size + 6.0);
   }
   let wide = if e.rings.len() > 1 { 2.5 } else { 3.5 };
   let mid = (r.mid().0 + if e.mark.is_empty() { 0.0 } else { 6.0 }, r.mid().1);

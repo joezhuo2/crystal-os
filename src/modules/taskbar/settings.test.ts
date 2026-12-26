@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, TASKBAR_ITEMS, carryOver, readConfig, withItem } from "./settings";
 
-const rust = readFileSync("src-taskbar/src/config.rs", "utf8");
+const rust = readFileSync("src-taskbar/src/config.rs", "utf8").replace(/\r\n/g, "\n");
 const camel = (s: string) => s.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
 
 function fields(of: string): Record<string, string> {
@@ -41,7 +41,7 @@ describe("the taskbar's settings", () => {
 
   it("carry the island's choices over", () => {
     const c = carryOver({ pill: { ram: false, dgpu: false, orb: false }, sounds: { enabled: false } });
-    expect(c.items).toEqual(["weather", "cpu", "igpu", "disk", "network", "limits", "clock"]);
+    expect(c.items).toEqual(DEFAULT_CONFIG.items.filter((i) => i !== "ram" && i !== "gpu"));
     expect(c).toMatchObject({ pill: { focus: true, claude: false, stock: true, converter: true }, sounds: false });
     expect(carryOver(null)).toEqual({});
   });

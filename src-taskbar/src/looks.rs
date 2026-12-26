@@ -77,7 +77,7 @@ pub fn demo(dir: &std::path::Path, long: bool) -> App {
   let day = |n: i64| (a.today.plus(n).start() + 36_000) * 1000;
   let events: Vec<_> = (0..12).map(|i| json!({ "id": i.to_string(), "title": name("Lecture"), "at": day(i * 2 - 4), "end": day(i * 2 - 4) + 3_600_000, "kind": "event" })).collect();
   a.today_data = crate::data::read(&json!({
-    "at": now, "events": events,
+    "at": now, "events": events, "tasks": { "today": 4, "all": 23 },
     "weather": { "place": "Markham", "temp": -3.0, "condition": "Light snow", "icon": "snow", "feels": -9.0, "humidity": 71, "wind": "NW 20", "hours": (0..9).map(|i| json!({ "at": now + i * 3_600_000, "temp": -3 - i, "icon": "snow", "rain": i * 10 })).collect::<Vec<_>>(), "days": (0..6).map(|i| json!({ "name": a.today.plus(i).written("dddd"), "high": i, "low": -i - 4, "icon": "partly", "rain": i * 15 })).collect::<Vec<_>>() },
     "github": { "unread": 3, "today": 5, "days": (0..182).map(|i| (i * 7 % 11) as i64 - 3).map(|v| v.max(0)).collect::<Vec<_>>(), "items": [{ "title": name("Crash on start"), "repo": "joezhuo2/nova", "url": "https://github.com", "kind": "issue" }] },
     "ledger": { "pl": 212.4, "currency": "USD", "symbols": [{ "symbol": "NVDA", "pl": 98.1 }], "fills": [{ "id": "f1", "text": name("Bought 10 NVDA"), "at": now - 60_000 }] },
@@ -158,14 +158,14 @@ fn hover(p: &mut Pane, ring: &str) {
 }
 
 #[test]
-fn the_bar_runs_from_the_calendar_to_the_clock() {
+fn the_bar_runs_from_luma_to_the_calendar() {
   sys::com_worker();
   let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
   let mut a = demo(dir.path(), false);
   let t = Theme::new(true, false, hex(0x4f8cff));
   let (p, _) = picture(&gpu, &a, t, (1920, 1080), 1.0, false, |_| {});
   let at = |k: &str| p.memory.hits.iter().find(|h| h.key == format!("bar/{k}")).unwrap_or_else(|| panic!("{k}")).at.x;
-  let order = ["pill", "weather", "start", "cpu", "limits", "quick", "clock"].map(at);
+  let order = ["pill", "mail", "tasks", "weather", "start", "cpu", "limits", "quick", "clock", "calendar"].map(at);
   assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
   assert_eq!(p.memory.hits.iter().filter(|h| h.key.starts_with("bar/limits")).count(), 1);
   let shown = |a: &App| a.limit_shown().map(|(l, _)| l.provider.clone()).unwrap();
@@ -283,19 +283,34 @@ fn every_panel_draws_and_stays_inside() {
 }
 
 #[test]
-fn luma_is_shown_when_nothing_else_is() {
-  let dir = tempfile::tempdir().unwrap();
+fn luma_icons_count_what_is_left_and_follow_the_installed_pages() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
   let mut a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
-  let said = |a: &App| (crate::pill::pick(a).text, crate::pill::pick(a).detail);
-  assert_eq!(said(&a), ("Luma".into(), "".into()));
-  a.today_data = crate::data::read(&json!({ "at": 1, "mail": [{ "id": "m" }], "events": [{ "id": "t", "kind": "task", "at": a.now * 1000 }], "ledger": { "pl": 5.0, "currency": "USD" }, "study": { "due": 12 }, "orbit": { "habits": [{ "id": "h", "done": true }, { "id": "i" }] } }));
-  assert_eq!(said(&a).0, "Luma");
-  a.luma_up = true;
-  let (first, rest) = said(&a);
-  assert_eq!(first, "1 task today");
-  assert!(rest.ends_with("today · 12 cards to review · 1 habit left"), "{rest}");
-  a.cfg.private = true;
-  assert_eq!(said(&a).1, "1 mail for you · 12 cards to review · 1 habit left");
+  a.now = a.today.start() + 12 * 3600;
+  assert_eq!(crate::pill::pick(&a).key, "luma");
+  let seen = |a: &App| -> Vec<(String, Option<(i64, crate::app::Mood)>)> { crate::views::bar::entries(a, &gpu).into_iter().filter(|e| crate::views::bar::LUMA.contains(&e.key.as_str()) || e.key == "calendar").map(|e| (e.key, e.badge)).collect() };
+  let count = |a: &App, k: &str| seen(a).into_iter().find(|e| e.0 == k).unwrap().1;
+  assert_eq!(seen(&a).len(), 7);
+  assert!(seen(&a).iter().all(|e| e.1.is_none()));
+  let at = |h: i64| (a.now + h * 3600) * 1000;
+  let event = |h: i64| json!({ "id": h.to_string(), "title": "Call", "kind": "event", "at": at(h), "end": at(h + 1) });
+  let data = |packages: serde_json::Value, today: i64| crate::data::read(&json!({
+    "at": at(0), "packages": packages, "tasks": { "today": today, "all": 9 }, "mail": [{ "id": "m", "title": "Acme" }], "study": { "due": 12 },
+    "events": [event(-3), event(0), event(2), event(30), { "id": "t", "title": "Lab", "kind": "task", "at": at(1), "end": at(1) }],
+    "orbit": { "habits": [{ "id": "h", "done": true }, { "id": "i" }] }
+  }));
+  let all = json!(["mail", "tasks", "trades", "financials", "observatory", "orbit"]);
+  a.today_data = data(all.clone(), 3);
+  assert_eq!([count(&a, "mail"), count(&a, "tasks"), count(&a, "trades"), count(&a, "observatory"), count(&a, "orbit"), count(&a, "calendar")].map(|b| b.map(|b| b.0)), [Some(1), Some(3), None, Some(12), Some(1), Some(2)]);
+  let some_left = count(&a, "tasks").unwrap().1;
+  a.today_data = data(all, 0);
+  let (n, done) = count(&a, "tasks").unwrap();
+  assert!(n == 9 && done != some_left);
+  a.today_data = data(json!(["tasks"]), 3);
+  assert_eq!(seen(&a).into_iter().map(|e| e.0).collect::<Vec<_>>(), ["tasks", "calendar"]);
+  a.today_data.at -= 3 * 86_400_000;
+  assert_eq!(count(&a, "tasks"), None);
 }
 
 #[test]

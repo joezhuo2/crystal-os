@@ -90,7 +90,7 @@ fn now(u: &mut Ui, a: &App, r: Rect) -> f32 {
         let at = c.take(ROW);
         let when = when::soon(e.at / 1000, a.now);
         let icon = if e.kind == "task" { '\u{E73A}' } else { '\u{E787}' };
-        let ink = u.t.accent;
+        let ink = u.t.text;
         let act = if e.kind == "task" { Act::OpenLuma("tasks") } else { Act::Open(Panel::Calendar) };
         row(u, a, &format!("next{i}"), at.pad2(0.0, -2.0), Front::Icon(icon, ink), &e.title, &when, act);
       }

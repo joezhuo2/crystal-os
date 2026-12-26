@@ -9,7 +9,7 @@ use serde_json::json;
 
 fn state_look(u: &Ui, status: &str) -> (char, Color, &'static str) {
   match status {
-    "working" | "thinking" => ('\u{E895}', u.t.accent, "Working"),
+    "working" | "thinking" => ('\u{E895}', u.t.text, "Working"),
     "approval" | "needs_permission" | "waiting" => ('\u{E7BA}', u.t.warn, "Needs you"),
     "error" => ('\u{E783}', u.t.bad, "Stopped"),
     _ => ('\u{E73E}', u.t.good, "Done"),
@@ -163,7 +163,7 @@ fn questions(u: &mut Ui, a: &App, c: &mut Col, id: &str, qs: &[Question], pick: 
         (false, true) => '\u{ECCB}',
         (false, false) => '\u{ECCA}',
       };
-      u.icon(icon, rect(r.x + S12, r.y, 16.0, r.h), 14.0, if on { u.t.accent } else { u.t.soft });
+      u.icon(icon, rect(r.x + S12, r.y, 16.0, r.h), 14.0, if on { u.t.text } else { u.t.soft });
       two_lines(u, r.after(S12 + 16.0 + S12).before(S12), label, more);
       u.hit(&k, r, pick(qi, label), Role::Toggle(on), label);
       oy += ROW + S4;
@@ -237,7 +237,7 @@ pub fn convert(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let size = bytes(i.files.iter().map(|f| f.size).sum());
       if i.skipped > 0 { format!("{size}, {} skipped", i.skipped) } else { size }
     }).unwrap_or_default();
-    row_to(u, a, "files", at, BUTTON, Front::Icon('\u{E8A5}', u.t.accent), &name, &more, Act::None);
+    row_to(u, a, "files", at, BUTTON, Front::Icon('\u{E8A5}', u.t.text), &name, &more, Act::None);
     u.button("clear", rect(at.r() - BUTTON, at.y + 4.0, BUTTON, BUTTON), b('\u{E711}', "Remove these files"), Act::ConvertClear);
     let Some(i) = &a.inspection else {
       let at = c.take(140.0);
@@ -305,7 +305,7 @@ pub fn stash(u: &mut Ui, a: &App, r: Rect) -> f32 {
       }
       let k = format!("st{}", i.id);
       let picture = i.files.first().map(|f| format!("file:{f}")).unwrap_or_default();
-      let front = if i.files.is_empty() { Front::Icon('\u{E8E9}', u.t.accent) } else { Front::Picture(&picture, '\u{E8A5}') };
+      let front = if i.files.is_empty() { Front::Icon('\u{E8E9}', u.t.text) } else { Front::Picture(&picture, '\u{E8A5}') };
       let mut acts = vec![];
       if !i.files.is_empty() {
         acts.push(('\u{E8AB}', "Convert", "convert"));
@@ -369,7 +369,7 @@ pub fn system(u: &mut Ui, a: &App, r: Rect) -> f32 {
     for (i, (icon, name, v)) in [('\u{E896}', "Download", s.net_down), ('\u{E898}', "Upload", s.net_up)].into_iter().enumerate() {
       u.card(at[i]);
       let x = at[i].pad2(S12, 0.0);
-      u.icon(icon, x.left(16.0), 13.0, u.t.accent);
+      u.icon(icon, x.left(16.0), 13.0, u.t.text);
       u.text(name, x.after(16.0 + S8), SMALL, u.t.soft);
       u.text(&format!("{}/s", bytes(v)), x, BODY.end(), u.t.text);
     }
@@ -539,7 +539,7 @@ pub fn focus(u: &mut Ui, a: &App, r: Rect) -> f32 {
       let at = c.take(ROW);
       let on = mine == Some(t.id.as_str());
       let act = Act::Luma(json!({ "type": "pomodoro-task", "task": if on { serde_json::Value::Null } else { json!({ "id": t.id, "title": t.title }) } }));
-      row(u, a, &format!("task{i}"), at, Front::Icon(if on { '\u{E73A}' } else { '\u{E739}' }, if on { u.t.accent } else { u.t.soft }), &t.title, "", act);
+      row(u, a, &format!("task{i}"), at, Front::Icon(if on { '\u{E73A}' } else { '\u{E739}' }, if on { u.t.text } else { u.t.soft }), &t.title, "", act);
     }
     section(u, &mut c, "Today");
     let at = c.take(20.0);

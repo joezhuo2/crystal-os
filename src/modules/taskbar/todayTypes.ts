@@ -83,6 +83,8 @@ export interface Today {
   money: TodayMoney | null;
   study: TodayStudy | null;
   gap: TodayGap | null;
+  tasks: { today: number; all: number } | null;
+  packages: string[];
   pages: TodayPage[];
 }
 

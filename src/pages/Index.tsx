@@ -210,7 +210,10 @@ const Index = () => {
   const View = views[viewTab];
   useHomeHotkey(() => setActiveTab("home"));
   useOpenTab((tab) => {
-    if (isModuleId(tab)) setActiveTab(tab);
+    const [page, section] = tab.split(":");
+    if (!isModuleId(page)) return;
+    if (section) appUi.setSettingsSection(section);
+    setActiveTab(page);
   });
   useDndHotkey();
   usePrivacyHotkey();

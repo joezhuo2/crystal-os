@@ -11,7 +11,13 @@ import { changeTaskbar, useTaskbar } from "./store";
 import { QUOTE_RANGES, type Stocks } from "./types";
 
 const ITEM_LABELS: Record<TaskbarItem, [string, string]> = {
-  weather: ["Weather", "Beside the calendar."],
+  mail: ["Mail", "Counts what needs you. This icon and the next five show only while their page is installed."],
+  tasks: ["Tasks", "Counts what is left today, or everything left once today is done."],
+  trades: ["Ledger", "Counts today's fills. Hover for today's result."],
+  financials: ["Vault", "Counts card payments due this week."],
+  observatory: ["Observatory", "Counts cards to review."],
+  orbit: ["Habits", "Counts what is left today."],
+  weather: ["Weather", "In the Luma pill."],
   cpu: ["CPU ring", "The inner ring is its temperature."],
   ram: ["RAM ring", ""],
   igpu: ["Integrated GPU ring", "Shown only when the PC has one."],
@@ -23,6 +29,7 @@ const ITEM_LABELS: Record<TaskbarItem, [string, string]> = {
   time: ["Screen time", "How long the app in front was used today."],
   wallpaper: ["Next wallpaper button", ""],
   clock: ["Clock", ""],
+  calendar: ["Calendar", "Counts the events left today."],
 };
 
 const PILL_LABELS: Record<keyof TaskbarConfig["pill"], string> = {

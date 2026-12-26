@@ -1,4 +1,4 @@
-export const TASKBAR_ITEMS = ["weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "github", "time", "wallpaper", "clock"] as const;
+export const TASKBAR_ITEMS = ["mail", "tasks", "trades", "financials", "observatory", "orbit", "weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "github", "time", "wallpaper", "clock", "calendar"] as const;
 export type TaskbarItem = (typeof TASKBAR_ITEMS)[number];
 
 export const DEFAULT_CONFIG = {
@@ -13,7 +13,7 @@ export const DEFAULT_CONFIG = {
   calm: false,
   pace: 1,
   middleCloses: false,
-  items: ["weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "clock"] as TaskbarItem[],
+  items: ["mail", "tasks", "trades", "financials", "observatory", "orbit", "weather", "cpu", "ram", "igpu", "gpu", "disk", "network", "limits", "clock", "calendar"] as TaskbarItem[],
   pill: {
     media: true,
     focus: true,
