@@ -300,6 +300,7 @@ pub fn top_processes() -> Vec<Process> {
   let Ok(mut p) = procs().lock() else {
     return Vec::new();
   };
+  let first = p.sys.processes().is_empty();
   p.sys.refresh_processes_specifics(
     ProcessesToUpdate::All,
     true,
@@ -325,7 +326,7 @@ pub fn top_processes() -> Vec<Process> {
         cpu: (proc.cpu_usage() / cores).clamp(0.0, 100.0),
         memory: proc.memory(),
         gpu: gpu.get(&pid).copied().unwrap_or(0.0),
-        disk: rate(io.read_bytes + io.written_bytes, secs),
+        disk: if first { 0 } else { rate(io.read_bytes + io.written_bytes, secs) },
         path: proc.exe().map(|e| e.to_string_lossy().into_owned()),
       }
     })

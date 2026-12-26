@@ -181,7 +181,7 @@ fn about_luma(a: &App, item: &str) -> Option<(char, String, Option<(i64, Mood)>)
   }
   let fresh = a.luma_up || when::local(d.at / 1000).day == a.today;
   let count = |n: usize, mood: Mood| Some((n as i64, mood)).filter(|_| n > 0 && fresh);
-  let rows = |head: String, list: Vec<String>| if fresh && !a.cfg.private { list.into_iter().take(3).fold(head, |s, l| s + "\n" + &l) } else { head };
+  let rows = |head: String, list: Vec<String>| if d.at == 0 { head.split('\t').next().unwrap_or_default().into() } else if fresh && !a.cfg.private { list.into_iter().take(3).fold(head, |s, l| s + "\n" + &l) } else { head };
   let day = |at: i64| when::local(at / 1000).day.number() - a.today.number();
   Some(match item {
     "mail" => ('\u{E715}', rows(format!("Courier\t{}", if d.mail.is_empty() { "Nothing needs you".into() } else { format!("{} for you", d.mail.len()) }), d.mail.iter().map(|m| format!("{}\t{}", m.title, m.kind)).collect()), count(d.mail.len(), Mood::Plain)),
@@ -322,8 +322,9 @@ pub fn plan(a: &App, g: &Gpu, screen: &Screen, w: f32, y: f32) -> Plan {
     let pieces = [pill + sum(e, Place::Pill), S8 + (n + 1) as f32 * cell, rings_wide(e), tray_wide(shown), S8 + sum(e, Place::End) + quick];
     pieces.iter().filter(|w| **w > 0.0).map(|w| w + GAP).sum::<f32>() - GAP
   };
-  if whole(cell, slots.len(), pill, &entries, seen.len()) > room {
-    pill = pill.min(240.0);
+  let over = whole(cell, slots.len(), pill, &entries, seen.len()) - room;
+  if over > 0.0 {
+    pill = (pill - over).max(pill.min(if show.buttons.is_empty() { PILL_LEAST } else { 240.0 }));
   }
   while whole(cell, slots.len(), pill, &entries, seen.len()) > room && !seen.is_empty() {
     seen.pop();
