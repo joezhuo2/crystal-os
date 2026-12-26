@@ -6,9 +6,6 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder, Windo
 
 const LABEL: &str = "command";
 
-/// Tells src/lite.tsx to render the box instead of the island.
-const MARKER: &str = "window.__CRYSTAL_COMMAND_BOX__ = true;";
-
 /// Shows the box, or hides it when it is already up.
 pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
   if let Some(window) = app.get_webview_window(LABEL) {
@@ -28,7 +25,6 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
   std::thread::spawn(move || {
     let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("lite.html".into()))
       .title("Luma command")
-      .initialization_script(MARKER)
       .additional_browser_args(crate::window::MAIN_BROWSER_ARGS)
       .inner_size(640.0, 84.0)
       .resizable(false)

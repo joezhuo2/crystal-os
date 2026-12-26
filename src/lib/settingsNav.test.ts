@@ -12,7 +12,7 @@ describe("buildSettingsNav", () => {
   it("drops desktop-only sections on the web", () => {
     const ids = buildSettingsNav({ desktop: false, has: () => true }).map((e) => e.id);
     expect(ids).not.toContain("startup");
-    expect(ids).not.toContain("island");
+    expect(ids).not.toContain("taskbar");
   });
 
   it("drops sections and sub sections whose module is uninstalled", () => {

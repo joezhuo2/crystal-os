@@ -61,7 +61,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            src-taskbar
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: cargo check
@@ -71,6 +73,12 @@ jobs:
       - name: cargo test
         working-directory: src-tauri
         run: cargo test --locked --no-default-features
+
+      - name: Taskbar tests
+        working-directory: src-taskbar
+        env:
+          LUMA_BAR_SOFTWARE: 1
+        run: cargo test --locked --profile fast
 
   # Playwright smoke test (e2e/smoke.spec.ts) against a throwaway local data
   # folder. Runs alongside `check`.

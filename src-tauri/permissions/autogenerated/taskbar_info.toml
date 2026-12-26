@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-taskbar-info"
+description = "Enables the taskbar_info command without any pre-configured scope."
+commands.allow = ["taskbar_info"]
+
+[[permission]]
+identifier = "deny-taskbar-info"
+description = "Denies the taskbar_info command without any pre-configured scope."
+commands.deny = ["taskbar_info"]

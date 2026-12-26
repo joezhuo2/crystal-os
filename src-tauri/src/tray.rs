@@ -1,4 +1,4 @@
-//! System tray: Show/Hide, the dynamic island, Settings, privacy, Do Not Disturb, updates, and Quit.
+//! System tray: Show/Hide, Settings, privacy, Do Not Disturb, updates, and Quit.
 //!
 //! The Pomodoro timer lives in the webview (`src/lib/pomodoro.ts`), which
 //! calls [`update_tray_pomodoro`] so the tooltip follows the store. Rust never
@@ -17,7 +17,6 @@ const PRIVACY_EVENT: &str = "tray://privacy";
 const INSTALL_UPDATE_EVENT: &str = "tray://install-update";
 
 const ID_SHOW_HIDE: &str = "show-hide";
-const ID_ISLAND: &str = "island";
 const ID_SETTINGS: &str = "settings";
 const ID_PRIVACY: &str = "privacy";
 const ID_DND: &str = "dnd";
@@ -49,7 +48,6 @@ pub struct TrayState<R: Runtime> {
 
 pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
   let show_hide = MenuItem::with_id(app, ID_SHOW_HIDE, "Show / Hide Luma", true, None::<&str>)?;
-  let island = MenuItem::with_id(app, ID_ISLAND, "Show / Hide dynamic island", true, None::<&str>)?;
   let settings = MenuItem::with_id(app, ID_SETTINGS, "Settings", true, None::<&str>)?;
   let privacy = MenuItem::with_id(app, ID_PRIVACY, "Toggle privacy mode", true, None::<&str>)?;
   let dnd = MenuItem::with_id(app, ID_DND, "Toggle Do Not Disturb", true, None::<&str>)?;
@@ -62,7 +60,6 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     app,
     &[
       &show_hide,
-      &island,
       &settings,
       &PredefinedMenuItem::separator(app)?,
       &privacy,
@@ -112,7 +109,6 @@ fn toggle_window<R: Runtime>(app: &AppHandle<R>) {
 fn handle_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
   match id {
     ID_SHOW_HIDE => toggle_window(app),
-    ID_ISLAND => crate::island::window::toggle_visibility(app),
     ID_SETTINGS => window::open_tab(app, "settings"),
     ID_PRIVACY => {
       let _ = app.emit(PRIVACY_EVENT, ());

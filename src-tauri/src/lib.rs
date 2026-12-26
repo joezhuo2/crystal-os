@@ -9,22 +9,23 @@ mod diagnostics;
 mod harness;
 mod hotkey;
 mod installer;
-mod island;
 mod legacy;
 mod portal;
 mod settings;
 mod setup;
 mod sidecar;
+mod taskbar;
 mod terminal;
 mod tray;
 mod updater;
 mod vault;
 mod window;
 
-/// Stops the processes the app spawned: shells, agents and the sidecar. Runs
+/// Stops the processes the app spawned: the taskbar, shells, agents and the sidecar. Runs
 /// on exit, and before an update's installer starts (src-tauri/src/updater.rs)
 /// so none of them holds a file the installer replaces.
 pub(crate) fn stop_children(app: &tauri::AppHandle) {
+  taskbar::stop(app);
   terminal::shutdown(app);
   harness::shutdown(app);
   sidecar::stop(app);
@@ -33,7 +34,7 @@ pub(crate) fn stop_children(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  legacy::migrate(&island::claude::config_dir());
+  legacy::migrate(&taskbar::claude::config_dir());
   let app = tauri::Builder::default()
     // Must be registered first. Opening the app while it already runs (for
     // example hidden in the tray after login) shows the existing window
@@ -46,7 +47,7 @@ pub fn run() {
           let apply = converter::entry::serial();
           if converter::is_active() {
             drop(apply);
-            converter::deliver_files(app, paths);
+            converter::deliver_files(paths);
             return;
           }
           converter::entry::hold(paths);
@@ -175,34 +176,15 @@ pub fn run() {
       sidecar::sidecar_ensure,
       setup::setup_env_status,
       setup::setup_write_env,
-      island::stats::island_stats,
-      island::stats::island_processes,
-      island::stats::island_end_process,
-      island::warnings::island_warnings,
-      island::claude::island_claude,
-      island::claude::island_claude_hooks,
-      island::claude::island_claude_decide,
-      island::claude::island_claude_send,
-      island::claude::island_claude_unqueue,
-      island::claude::island_claude_open,
-      island::quotes::island_quote,
-      island::quotes::island_stocks,
-      island::quotes::island_set_stocks,
-      island::window::island_enabled,
-      island::window::island_set_enabled,
-      island::window::island_set_expanded,
-      island::window::island_open_tab,
-      converter::commands::converter_inspect,
-      converter::commands::converter_estimate,
-      converter::commands::converter_start,
-      converter::commands::converter_cancel,
-      converter::commands::converter_state,
-      converter::commands::converter_dismiss,
-      converter::commands::converter_undo,
-      converter::commands::converter_reveal,
-      converter::commands::converter_copy,
-      converter::commands::converter_copy_error,
-      converter::commands::converter_open_log,
+      taskbar::taskbar_info,
+      taskbar::taskbar_set,
+      taskbar::taskbar_share,
+      taskbar::taskbar_reply,
+      taskbar::claude::taskbar_claude_hooks_installed,
+      taskbar::claude::taskbar_claude_hooks,
+      taskbar::quotes::stock_quote,
+      taskbar::quotes::stocks_get,
+      taskbar::quotes::stocks_set,
       converter::commands::converter_config,
       converter::commands::converter_set_config,
       converter::commands::converter_presets_export,
@@ -210,19 +192,16 @@ pub fn run() {
       converter::commands::converter_restore_presets,
       converter::commands::converter_tools,
       converter::commands::converter_install_tool,
-      converter::commands::converter_import_selection,
-      converter::commands::converter_import_clipboard,
-      converter::commands::converter_set_active,
     ])
     .setup(|_app| {
       hotkey::init(_app.handle());
       vault::init(_app.handle());
       autostart::init(_app.handle());
       portal::allow_main_geolocation(_app.handle());
-      island::window::init(_app.handle());
       converter::init(_app.handle());
       #[cfg(windows)]
       converter::entry::hold(converter::entry::paths_from_args(&std::env::args().collect::<Vec<_>>()));
+      taskbar::init(_app.handle());
 
       // The window starts hidden (tauri.conf.json). The login entry keeps it
       // in the tray; any other launch shows it.

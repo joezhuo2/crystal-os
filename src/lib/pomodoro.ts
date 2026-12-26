@@ -137,6 +137,7 @@ function tick() {
 
 export const pomodoro = {
   getState: () => state,
+  endsAt: () => endsAt,
 
   subscribe(listener: () => void) {
     listeners.add(listener);

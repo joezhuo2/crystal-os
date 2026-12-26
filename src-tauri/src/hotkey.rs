@@ -1,6 +1,6 @@
 //! Global hotkeys that work from any app.
 //!
-//! Eight actions, each with its own combo:
+//! Seven actions, each with its own combo:
 //! - [`HotkeyAction::Toggle`] shows and focuses the window, or hides it when
 //!   it already has focus.
 //! - [`HotkeyAction::Palette`] shows the window and focuses the command
@@ -11,9 +11,8 @@
 //!   the window.
 //! - [`HotkeyAction::Command`] shows or hides the command box, without
 //!   showing the window.
-//! - [`HotkeyAction::Island`] shows or hides the dynamic island.
 //! - [`HotkeyAction::ConvertSelection`] and [`HotkeyAction::ConvertClipboard`]
-//!   open the island's Convert tab with the Explorer selection or the
+//!   open the taskbar's Convert tab with the Explorer selection or the
 //!   clipboard. They have no default combo.
 //!
 //! The combos live in `settings.json` in the app config dir (next to
@@ -49,7 +48,6 @@ static PALETTE_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static HOME_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static DND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static COMMAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
-static ISLAND_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static CONVERT_SELECTION_ID: AtomicU32 = AtomicU32::new(NO_ID);
 static CONVERT_CLIPBOARD_ID: AtomicU32 = AtomicU32::new(NO_ID);
 
@@ -61,19 +59,17 @@ pub enum HotkeyAction {
   Home,
   Dnd,
   Command,
-  Island,
   ConvertSelection,
   ConvertClipboard,
 }
 
 impl HotkeyAction {
-  const ALL: [HotkeyAction; 8] = [
+  const ALL: [HotkeyAction; 7] = [
     HotkeyAction::Toggle,
     HotkeyAction::Palette,
     HotkeyAction::Home,
     HotkeyAction::Dnd,
     HotkeyAction::Command,
-    HotkeyAction::Island,
     HotkeyAction::ConvertSelection,
     HotkeyAction::ConvertClipboard,
   ];
@@ -85,7 +81,6 @@ impl HotkeyAction {
       HotkeyAction::Home => "Alt+Shift+KeyH",
       HotkeyAction::Dnd => "Alt+Shift+KeyD",
       HotkeyAction::Command => "Alt+Shift+KeyC",
-      HotkeyAction::Island => "Alt+Shift+KeyI",
       HotkeyAction::ConvertSelection | HotkeyAction::ConvertClipboard => "",
     }
   }
@@ -99,7 +94,6 @@ impl HotkeyAction {
       HotkeyAction::Home => "homeShortcut",
       HotkeyAction::Dnd => "dndShortcut",
       HotkeyAction::Command => "commandShortcut",
-      HotkeyAction::Island => "islandShortcut",
       HotkeyAction::ConvertSelection => "convertSelectionShortcut",
       HotkeyAction::ConvertClipboard => "convertClipboardShortcut",
     }
@@ -112,7 +106,6 @@ impl HotkeyAction {
       HotkeyAction::Home => "go to Home",
       HotkeyAction::Dnd => "turn Do Not Disturb on or off",
       HotkeyAction::Command => "open the command box",
-      HotkeyAction::Island => "show or hide the dynamic island",
       HotkeyAction::ConvertSelection => "convert the Explorer selection",
       HotkeyAction::ConvertClipboard => "convert the clipboard",
     }
@@ -125,7 +118,6 @@ impl HotkeyAction {
       HotkeyAction::Home => &HOME_ID,
       HotkeyAction::Dnd => &DND_ID,
       HotkeyAction::Command => &COMMAND_ID,
-      HotkeyAction::Island => &ISLAND_ID,
       HotkeyAction::ConvertSelection => &CONVERT_SELECTION_ID,
       HotkeyAction::ConvertClipboard => &CONVERT_CLIPBOARD_ID,
     }
@@ -155,7 +147,6 @@ pub struct HotkeyStatuses {
   home: HotkeyStatus,
   dnd: HotkeyStatus,
   command: HotkeyStatus,
-  island: HotkeyStatus,
   convert_selection: HotkeyStatus,
   convert_clipboard: HotkeyStatus,
 }
@@ -168,7 +159,6 @@ impl HotkeyStatuses {
       HotkeyAction::Home => &mut self.home,
       HotkeyAction::Dnd => &mut self.dnd,
       HotkeyAction::Command => &mut self.command,
-      HotkeyAction::Island => &mut self.island,
       HotkeyAction::ConvertSelection => &mut self.convert_selection,
       HotkeyAction::ConvertClipboard => &mut self.convert_clipboard,
     }
@@ -185,7 +175,6 @@ impl Default for HotkeyState {
       home: HotkeyStatus::unregistered(HotkeyAction::Home),
       dnd: HotkeyStatus::unregistered(HotkeyAction::Dnd),
       command: HotkeyStatus::unregistered(HotkeyAction::Command),
-      island: HotkeyStatus::unregistered(HotkeyAction::Island),
       convert_selection: HotkeyStatus::unregistered(HotkeyAction::ConvertSelection),
       convert_clipboard: HotkeyStatus::unregistered(HotkeyAction::ConvertClipboard),
     }))
@@ -245,15 +234,14 @@ fn open_home<R: Runtime>(app: &AppHandle<R>) {
 }
 
 #[cfg(windows)]
-fn convert_from<R: Runtime>(app: &AppHandle<R>, read: fn() -> Vec<std::path::PathBuf>) {
+fn convert_from(read: fn() -> Vec<std::path::PathBuf>) {
   if !crate::converter::is_active() {
     return;
   }
-  let app = app.clone();
   std::thread::spawn(move || {
     let paths = crate::converter::commands::with_ole(read);
     if !paths.is_empty() && crate::converter::is_active() {
-      crate::converter::deliver_files(&app, paths);
+      crate::converter::deliver_files(paths);
     }
   });
 }
@@ -275,14 +263,12 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         let _ = app.emit(TOGGLE_DND_EVENT, ());
       } else if id == COMMAND_ID.load(Ordering::SeqCst) {
         crate::command_box::toggle(app);
-      } else if id == ISLAND_ID.load(Ordering::SeqCst) {
-        crate::island::window::toggle_visibility(app);
       } else if id == CONVERT_SELECTION_ID.load(Ordering::SeqCst) {
         #[cfg(windows)]
-        convert_from(app, crate::converter::import::explorer_selection);
+        convert_from(crate::converter::import::explorer_selection);
       } else if id == CONVERT_CLIPBOARD_ID.load(Ordering::SeqCst) {
         #[cfg(windows)]
-        convert_from(app, crate::converter::import::clipboard);
+        convert_from(crate::converter::import::clipboard);
       }
     })
     .build()

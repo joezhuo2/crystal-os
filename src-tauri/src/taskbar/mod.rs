@@ -1,0 +1,306 @@
+#![cfg_attr(not(windows), allow(dead_code))]
+
+pub mod claude;
+pub mod link;
+pub mod quotes;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+use tauri::{AppHandle, Emitter, Manager};
+
+const FILE: &str = "taskbar.json";
+const ACTION_EVENT: &str = "taskbar://action";
+const CHANGED_EVENT: &str = "taskbar://changed";
+const ANSWER_WAIT: Duration = Duration::from_secs(20);
+const START_WAIT: Duration = Duration::from_secs(8);
+const BAR: &str = if cfg!(windows) { "luma-bar.exe" } else { "luma-bar" };
+
+type Answer = Result<Value, String>;
+
+static WRITE: Mutex<()> = Mutex::new(());
+static ASKED: Mutex<Option<HashMap<u64, mpsc::Sender<Answer>>>> = Mutex::new(None);
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Serialize)]
+pub struct Info {
+  supported: bool,
+  running: bool,
+  config: Map<String, Value>,
+}
+
+fn dir(app: &AppHandle) -> Result<PathBuf, String> {
+  app.path().app_config_dir().map_err(|e| e.to_string())
+}
+
+fn load(dir: &Path) -> Result<Map<String, Value>, String> {
+  match std::fs::read(dir.join(FILE)) {
+    Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
+    Err(e) => Err(format!("The taskbar settings could not be read: {e}")),
+  }
+}
+
+fn enabled(config: &Map<String, Value>) -> bool {
+  config.get("enabled") == Some(&Value::Bool(true))
+}
+
+fn merge(into: &mut Map<String, Value>, from: Map<String, Value>) {
+  for (key, value) in from {
+    match (into.get_mut(&key), value) {
+      (Some(Value::Object(old)), Value::Object(new)) => old.extend(new),
+      (_, value) => {
+        into.insert(key, value);
+      }
+    }
+  }
+}
+
+fn change(dir: &Path, changes: Map<String, Value>) -> Result<Map<String, Value>, String> {
+  let _one = WRITE.lock().unwrap_or_else(PoisonError::into_inner);
+  let mut config = load(dir)?;
+  merge(&mut config, changes);
+  let failed = |e: std::io::Error| format!("The taskbar settings could not be saved: {e}");
+  std::fs::create_dir_all(dir).map_err(failed)?;
+  let staging = dir.join("taskbar.luma.new");
+  std::fs::write(&staging, serde_json::to_vec_pretty(&config).map_err(|e| e.to_string())?).map_err(failed)?;
+  std::fs::rename(&staging, dir.join(FILE)).map_err(failed)?;
+  Ok(config)
+}
+
+fn info(app: &AppHandle) -> Result<Info, String> {
+  Ok(Info { supported: cfg!(windows), running: link::connected(), config: load(&dir(app)?)? })
+}
+
+fn bar() -> Result<PathBuf, String> {
+  let near = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name(BAR);
+  let mut places = vec![near];
+  if cfg!(debug_assertions) {
+    let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src-taskbar/target");
+    places.extend(["fast", "release", "debug"].map(|p| built.join(p).join(BAR)));
+  }
+  places.into_iter().find(|p| p.is_file()).ok_or_else(|| "The taskbar program is missing. Install Luma again.".into())
+}
+
+fn start(app: &AppHandle) -> Result<(), String> {
+  let bar = bar()?;
+  let (calls, moves) = (app.clone(), app.clone());
+  link::open(
+    &dir(app)?,
+    move |cmd, args, done| {
+      let app = calls.clone();
+      tauri::async_runtime::spawn(async move { done(run(app, cmd, args).await) });
+    },
+    move |here| moved(&moves, here),
+  )?;
+  claude::listen();
+  link::share("stocks", serde_json::to_value(quotes::saved(app)).unwrap_or_default());
+  crate::converter::activate(app, true);
+  let mut child = std::process::Command::new(bar).spawn().map_err(|e| format!("The taskbar could not start: {e}"))?;
+  let until = Instant::now() + START_WAIT;
+  while !link::connected() && Instant::now() < until {
+    if child.try_wait().ok().flatten().is_some_and(|s| !s.success()) {
+      return Err("The taskbar could not start on this PC. The Windows taskbar stays.".into());
+    }
+    std::thread::sleep(Duration::from_millis(50));
+  }
+  Ok(())
+}
+
+fn rest(app: &AppHandle) {
+  crate::converter::activate(app, false);
+  if let Ok(dir) = dir(app) {
+    link::close(&dir);
+  }
+}
+
+fn moved(app: &AppHandle, here: bool) {
+  if !here && !link::connected() {
+    claude::let_go();
+    if dir(app).and_then(|d| load(&d)).is_ok_and(|c| !enabled(&c)) {
+      rest(app);
+    }
+  }
+  let _ = app.emit(CHANGED_EVENT, ());
+}
+
+pub fn init(app: &AppHandle) {
+  if !cfg!(windows) || !dir(app).and_then(|d| load(&d)).is_ok_and(|c| enabled(&c)) {
+    return;
+  }
+  let app = app.clone();
+  std::thread::spawn(move || {
+    if let Err(err) = start(&app) {
+      log::error!("[taskbar] {err}");
+      rest(&app);
+    }
+  });
+}
+
+pub fn stop(app: &AppHandle) {
+  if !cfg!(windows) || !link::is_open() {
+    return;
+  }
+  if let Ok(bar) = bar() {
+    let _ = std::process::Command::new(bar).arg("--quit").status();
+  }
+  if let Ok(dir) = dir(app) {
+    link::close(&dir);
+  }
+}
+
+fn arg<T: DeserializeOwned>(args: &mut Value, key: &str) -> Result<T, String> {
+  let value = args.get_mut(key).map(Value::take).unwrap_or_default();
+  serde_json::from_value(value).map_err(|_| format!("Luma did not understand \"{key}\""))
+}
+
+fn out<T: Serialize>(result: Result<T, String>) -> Answer {
+  serde_json::to_value(result?).map_err(|e| e.to_string())
+}
+
+async fn run(app: AppHandle, cmd: String, mut args: Value) -> Answer {
+  let a = &mut args;
+  match cmd.as_str() {
+    "claude_decide" => out(claude::decide(arg(a, "request")?, arg(a, "allow")?, arg(a, "answers")?).await),
+    "claude_send" => out(claude::send(arg(a, "session")?, arg(a, "text")?).await),
+    "claude_unqueue" => out(claude::unqueue(arg(a, "session")?).await),
+    "claude_open" => out(claude::open(app, arg(a, "session")?).await),
+    "claude_hooks" => out(claude::taskbar_claude_hooks(arg(a, "install")?).await),
+    "quote" => out(quotes::stock_quote(arg(a, "symbol")?, arg(a, "range")?).await),
+    "set_stocks" => out(quotes::stocks_set(app, arg(a, "stocks")?).await),
+    "open_tab" => {
+      match arg::<String>(a, "tab")?.as_str() {
+        "" => crate::window::show(&app),
+        tab => crate::window::open_tab(&app, tab),
+      }
+      Ok(Value::Null)
+    }
+    "action" => {
+      let action: Value = arg(a, "action")?;
+      if action["type"] == "open" {
+        crate::window::show(&app);
+      }
+      tauri::async_runtime::spawn_blocking(move || ask(&app, action)).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(windows)]
+    "converter_browse" => {
+      use tauri_plugin_dialog::DialogExt;
+      let files = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_files()).await.map_err(|e| e.to_string())?;
+      let paths: Vec<_> = files.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect();
+      out(Ok(paths))
+    }
+    #[cfg(windows)]
+    _ => {
+      use crate::converter::commands as convert;
+      match cmd.as_str() {
+        "converter_inspect" => out(convert::inspect_files(app, arg(a, "paths")?).await),
+        "converter_start" => out(convert::start(arg(a, "paths")?, arg(a, "preset")?)),
+        "converter_cancel" => out(convert::cancel()),
+        "converter_dismiss" => out(convert::dismiss()),
+        "converter_undo" => out(convert::undo().await),
+        "converter_reveal" => out(convert::reveal(arg(a, "path")?)),
+        "converter_copy" => out(convert::copy(app, arg(a, "paths")?)),
+        _ => Err(format!("Luma does not know \"{cmd}\"")),
+      }
+    }
+    #[cfg(not(windows))]
+    _ => Err(format!("Luma does not know \"{cmd}\"")),
+  }
+}
+
+fn asked<T>(work: impl FnOnce(&mut HashMap<u64, mpsc::Sender<Answer>>) -> T) -> T {
+  work(ASKED.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default())
+}
+
+fn ask(app: &AppHandle, action: Value) -> Answer {
+  let id = NEXT.fetch_add(1, Ordering::Relaxed);
+  let (tx, rx) = mpsc::channel();
+  asked(|a| a.insert(id, tx));
+  let sent = app.emit_to("main", ACTION_EVENT, json!({ "id": id, "action": action })).map_err(|e| e.to_string());
+  let answer = sent.and_then(|()| rx.recv_timeout(ANSWER_WAIT).unwrap_or_else(|_| Err("Luma did not answer. Open it and try again.".into())));
+  asked(|a| a.remove(&id));
+  answer
+}
+
+#[tauri::command]
+pub async fn taskbar_info(app: AppHandle) -> Result<Info, String> {
+  info(&app)
+}
+
+#[tauri::command]
+pub async fn taskbar_set(app: AppHandle, changes: Map<String, Value>) -> Result<Info, String> {
+  if !cfg!(windows) {
+    return Err("The taskbar needs Windows.".into());
+  }
+  let on = changes.get("enabled") == Some(&Value::Bool(true));
+  let dir = dir(&app)?;
+  change(&dir, changes)?;
+  if on && !link::connected() {
+    let begun = app.clone();
+    if let Err(err) = tauri::async_runtime::spawn_blocking(move || start(&begun)).await.map_err(|e| e.to_string())? {
+      let _ = change(&dir, Map::from_iter([("enabled".to_string(), Value::Bool(false))]));
+      rest(&app);
+      return Err(err);
+    }
+  }
+  info(&app)
+}
+
+#[tauri::command]
+pub async fn taskbar_share(key: String, value: Value) -> Result<(), String> {
+  if !matches!(key.as_str(), "snapshot" | "today") {
+    return Err(format!("\"{key}\" is not shared from here"));
+  }
+  link::share(&key, value);
+  Ok(())
+}
+
+#[tauri::command]
+pub async fn taskbar_reply(id: u64, value: Option<Value>, error: Option<String>) {
+  if let Some(waiting) = asked(|a| a.remove(&id)) {
+    let _ = waiting.send(error.map_or(Ok(value.unwrap_or_default()), Err));
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn map(v: Value) -> Map<String, Value> {
+    serde_json::from_value(v).unwrap()
+  }
+
+  #[test]
+  fn a_change_keeps_what_it_does_not_name() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(!enabled(&load(dir.path()).unwrap()));
+    change(dir.path(), map(json!({ "enabled": true, "pins": ["a"], "takeover": { "start": true, "quick": true } }))).unwrap();
+    change(dir.path(), map(json!({ "hide": "always", "takeover": { "quick": false }, "pins": ["b"] }))).unwrap();
+    let now = load(dir.path()).unwrap();
+    assert!(enabled(&now));
+    assert_eq!(Value::Object(now), json!({ "enabled": true, "pins": ["b"], "takeover": { "start": true, "quick": false }, "hide": "always" }));
+  }
+
+  #[test]
+  fn damaged_settings_start_over_instead_of_failing() {
+    let dir = tempfile::tempdir().unwrap();
+    for text in ["", "{", "[]"] {
+      std::fs::write(dir.path().join(FILE), text).unwrap();
+      assert_eq!(load(dir.path()), Ok(Map::new()));
+    }
+  }
+
+  #[test]
+  fn missing_arguments_are_named() {
+    let mut args = json!({ "allow": true });
+    assert_eq!(arg::<bool>(&mut args, "allow"), Ok(true));
+    assert_eq!(arg::<Option<String>>(&mut args, "answers"), Ok(None));
+    assert!(arg::<u64>(&mut args, "request").unwrap_err().contains("request"));
+  }
+}

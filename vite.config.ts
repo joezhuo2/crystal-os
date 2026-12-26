@@ -15,8 +15,8 @@ import { dataApi } from "./server/data/plugin";
 import { localSessionApi } from "./server/auth/localSession";
 import { createLocalVerifier, createRequireUser } from "./server/auth/requireUser";
 
-const islandStaysOffMain = (): Plugin => ({
-  name: "island-stays-off-main",
+const liteStaysOffMain = (): Plugin => ({
+  name: "lite-stays-off-main",
   generateBundle(_, bundle) {
     const entry = (name: string) => Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry && c.name === name);
     const main = entry("main");
@@ -115,7 +115,7 @@ export default defineConfig(({ mode }) => {
         requireUser,
       ),
       mode === "development" && componentTagger(),
-      islandStaysOffMain(),
+      liteStaysOffMain(),
     ].filter(Boolean),
     resolve: {
       alias: {

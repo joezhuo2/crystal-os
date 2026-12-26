@@ -36,7 +36,7 @@ import VaultAutomation from "@/modules/financials/VaultAutomation";
 import OrbitReadyNotifier from "@/modules/orbit/OrbitReadyNotifier";
 import NotificationScheduler from "@/components/NotificationScheduler";
 import MailAutoFetch from "@/modules/mail/MailAutoFetch";
-import { IslandBridge } from "@/modules/island/bridge";
+import { TaskbarBridge } from "@/modules/taskbar/TaskbarBridge";
 import { useShortcut } from "@/hooks/useShortcut";
 import { stepTab } from "@/lib/stepTab";
 import { installedModules, useInstalledModules } from "@/lib/installedModules";
@@ -180,7 +180,7 @@ const GlobalOverlays = memo(function GlobalOverlays() {
       {has("financials") && <VaultAutomation />}
       <NotificationScheduler />
       {has("mail") && <MailAutoFetch />}
-      <IslandBridge />
+      <TaskbarBridge />
       <Suspense fallback={null}>
         <TaskFormOverlay />
         <TransactionFormOverlay />
@@ -210,7 +210,10 @@ const Index = () => {
   const View = views[viewTab];
   useHomeHotkey(() => setActiveTab("home"));
   useOpenTab((tab) => {
-    if (isModuleId(tab)) setActiveTab(tab);
+    const [page, section] = tab.split(":");
+    if (!isModuleId(page)) return;
+    if (section) appUi.setSettingsSection(section);
+    setActiveTab(page);
   });
   useDndHotkey();
   usePrivacyHotkey();

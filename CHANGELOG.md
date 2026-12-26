@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.22.0] - 2026-12-25 - A taskbar of Luma's own replaces the dynamic island.
+
+### Added
+
+- **A taskbar that replaces the Windows one.** Floating pieces of liquid glass with your apps, tray icons, usage rings with temperatures, AI plan limits, weather and a pill for Luma with counts for mail, tasks, fills, payments, cards and habits, which also shows whatever needs you: approvals, music, the timer, the next event. Panels over an app window are solid. Turn it on in **Settings → Taskbar**, where every ring, key and message has its own switch. The Windows taskbar comes back whenever this one is off, quits or crashes. Windows 11 only.
+- **Start, Alt+Tab, clipboard history and quick settings of its own**, on the usual Windows keys. Each key can be given back to Windows. Start finds every file on your drives, every Windows setting and words inside your documents.
+- **Hide while apps are open.** The taskbar hides while a window is open and returns when you point at the edge.
+- **Nova chats in the taskbar.** See, allow, deny and answer them there once Nova's status channel is on.
+- **Typed quick add.** `Lunch tomorrow at 1pm` in the taskbar's calendar adds the task at that time.
+
+### Changed
+
+- **Claude Code only waits for the taskbar while it runs.** A question no longer waits 30 seconds with nothing there to answer it.
+- **The Convert tab moved to the taskbar** and takes one format, edit or preset at a time. Combine several edits in a preset.
+
+### Removed
+
+- **The dynamic island**, its window, hotkey (`Alt+Shift+I`) and tray item. Its ring, sound and stock choices carry over to the taskbar. The taskbar stays off until you turn it on.
+
 ## [v0.21.24] - 2026-12-25 - Far less CPU for the island and moving backdrops.
 
 ### Changed

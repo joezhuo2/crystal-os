@@ -58,7 +58,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            src-taskbar
 
       - name: Decode code-signing certificate
         if: env.HAS_PFX == 'true'

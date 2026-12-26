@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stocks-set"
+description = "Enables the stocks_set command without any pre-configured scope."
+commands.allow = ["stocks_set"]
+
+[[permission]]
+identifier = "deny-stocks-set"
+description = "Denies the stocks_set command without any pre-configured scope."
+commands.deny = ["stocks_set"]

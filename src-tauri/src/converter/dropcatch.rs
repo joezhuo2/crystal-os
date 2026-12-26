@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_core::{implement, Ref};
 
 use super::config::Preset;
-use super::{entry, hook, import};
+use super::{hook, import};
 
 pub(super) const SHOW: u32 = WM_APP + 1;
 pub(super) const HIDE: u32 = WM_APP + 2;
@@ -215,10 +215,10 @@ impl IDropTarget_Impl for DropTarget_Impl {
       (Ok(data), Some(_)) => import::dropped_files(data),
       _ => Vec::new(),
     };
-    let start = preset.filter(|_| !files.is_empty()).zip(entry::app().cloned());
+    let start = preset.filter(|_| !files.is_empty());
     set_effect(effect, start.is_some());
-    if let Some((preset, app)) = start {
-      std::thread::spawn(move || super::start_preset(&app, files, preset));
+    if let Some(preset) = start {
+      std::thread::spawn(move || super::start_preset(files, preset));
     }
     Ok(())
   }

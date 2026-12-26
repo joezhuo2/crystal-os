@@ -33,13 +33,12 @@ pub mod tools;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::AppHandle;
 
 use config::{Config, Preset};
 
 const SETTINGS_KEY: &str = "converter";
 const BACKUP_KEY: &str = "converter.bak";
-const FILES_EVENT: &str = "converter://files";
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -51,7 +50,6 @@ pub fn init(app: &AppHandle) {
       config::set_dir(dir.join("converter"));
     }
     load_config(app);
-    entry::init(app);
     queue::spawn(app.clone());
   }
   #[cfg(not(windows))]
@@ -62,8 +60,23 @@ pub fn is_active() -> bool {
   ACTIVE.load(Ordering::SeqCst)
 }
 
-pub(crate) fn set_active(active: bool) {
-  ACTIVE.store(active, Ordering::SeqCst);
+pub fn activate(app: &AppHandle, active: bool) {
+  #[cfg(windows)]
+  {
+    let _apply = entry::serial();
+    ACTIVE.store(active, Ordering::SeqCst);
+    if active {
+      entry::apply(&load_config(app));
+      let held = entry::take_held();
+      if !held.is_empty() {
+        deliver_files(held);
+      }
+    } else {
+      entry::remove();
+    }
+  }
+  #[cfg(not(windows))]
+  let _ = (app, active);
 }
 
 pub(crate) fn shutdown() {
@@ -71,22 +84,20 @@ pub(crate) fn shutdown() {
   queue::shutdown();
 }
 
-pub fn deliver_files<R: Runtime>(app: &AppHandle<R>, paths: Vec<PathBuf>) {
-  let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
-  let _ = app.emit(FILES_EVENT, serde_json::json!({ "paths": paths }));
-  crate::island::window::pin_open(app);
+pub fn deliver_files(paths: Vec<PathBuf>) {
+  crate::taskbar::link::give_files(paths.iter().map(|p| p.to_string_lossy().into_owned()).collect());
 }
 
-pub fn start_preset(app: &AppHandle, paths: Vec<PathBuf>, preset: Preset) {
+pub fn start_preset(paths: Vec<PathBuf>, preset: Preset) {
   #[cfg(windows)]
   {
     let (files, category, _) = commands::pick(paths);
     if category.is_some_and(|c| preset.matches(c)) {
-      queue::start(app, files, preset);
+      queue::start(files, preset);
     }
   }
   #[cfg(not(windows))]
-  let _ = (app, paths, preset);
+  let _ = (paths, preset);
 }
 
 pub(crate) fn load_config(app: &AppHandle) -> Config {
@@ -143,61 +154,6 @@ pub mod commands {
   const NEEDS_WINDOWS: &str = "The converter needs Windows.";
 
   #[tauri::command]
-  pub async fn converter_inspect() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_estimate() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_start() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_cancel() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_state() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_dismiss() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_undo() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_reveal() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_copy() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_copy_error() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_open_log() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
   pub async fn converter_config() -> Result<(), String> {
     Err(NEEDS_WINDOWS.into())
   }
@@ -229,21 +185,6 @@ pub mod commands {
 
   #[tauri::command]
   pub async fn converter_install_tool() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_import_selection() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_import_clipboard() -> Result<(), String> {
-    Err(NEEDS_WINDOWS.into())
-  }
-
-  #[tauri::command]
-  pub async fn converter_set_active() -> Result<(), String> {
     Err(NEEDS_WINDOWS.into())
   }
 }

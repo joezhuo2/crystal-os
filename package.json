@@ -1,7 +1,7 @@
 {
   "name": "luma",
   "private": true,
-  "version": "0.21.24",
+  "version": "0.22.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,9 +17,10 @@
     "tauri": "tauri",
     "dev:desktop": "tauri dev",
     "build:sidecar": "node scripts/build-sidecar.mjs",
+    "build:taskbar": "node scripts/build-taskbar.mjs",
     "prune:bundles": "node scripts/prune-bundles.mjs",
-    "build:desktop": "npm run prune:bundles && npm run build:sidecar && tauri build --config src-tauri/tauri.bundle.conf.json",
-    "build:release": "npm run prune:bundles && npm run build:sidecar && tauri build --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.release.conf.json && node scripts/updater-manifest.mjs"
+    "build:desktop": "npm run prune:bundles && npm run build:sidecar && npm run build:taskbar && tauri build --config src-tauri/tauri.bundle.conf.json",
+    "build:release": "npm run prune:bundles && npm run build:sidecar && npm run build:taskbar && tauri build --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.release.conf.json && node scripts/updater-manifest.mjs"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",

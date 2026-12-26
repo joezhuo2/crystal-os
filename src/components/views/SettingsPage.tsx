@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { useAppActivity } from "@/lib/appActivity";
-import { IslandSettingsSection } from "@/modules/island/IslandSettingsSection";
-import { ConverterSettingsSection } from "@/modules/island/converter/ConverterSettingsSection";
-import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelTop, Power, Search, Settings, Sparkles, Trash2, Wallet, X } from "lucide-react";
+import { TaskbarSettingsSection } from "@/modules/taskbar/TaskbarSettingsSection";
+import { ConverterSettingsSection } from "@/modules/converter/ConverterSettingsSection";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Bot, Bug, CandlestickChart, ChevronDown, ClipboardCopy, CloudSun, Download, EyeOff, FolderOpen, Gauge, ImagePlus, Images, Keyboard, ListTodo, Mail, Orbit, Package, Telescope, Palette, PanelLeft, PanelBottom, Power, Search, Settings, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import { orbitStore, useOrbitStore } from "@/lib/orbitStore";
 import NebulaSettingsSection from "@/components/nebula/NebulaSettingsSection";
 import ObservatoryFolderInput, {
@@ -83,7 +83,7 @@ const SECTION_ICONS: Record<string, React.ElementType> = {
   modules: Package,
   navbar: PanelLeft,
   startup: Power,
-  island: PanelTop,
+  taskbar: PanelBottom,
   converter: ArrowLeftRight,
   ai: Bot,
   vault: FolderOpen,
@@ -213,7 +213,7 @@ function Row({ title, description, children }: { title: string; description: str
     >
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{description}</p>
+        {description && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
       </div>
       <div className="flex items-center gap-2 shrink-0">{children}</div>
     </div>
@@ -1081,7 +1081,7 @@ export default function SettingsPage() {
 
         <div className="min-w-0 flex-1 space-y-4">
         <Section id="shortcuts" icon={Keyboard} title="Keyboard shortcuts">
-          {(["toggle", "palette", "home", "dnd", "command", "island", "convertSelection", "convertClipboard"] as const).map((action) => {
+          {(["toggle", "palette", "home", "dnd", "command", "convertSelection", "convertClipboard"] as const).map((action) => {
             const status = hotkeys.statuses?.[action];
             if (!status) return null;
             return (
@@ -1127,8 +1127,8 @@ export default function SettingsPage() {
         )}
 
         {desktop && (
-          <Section id="island" icon={PanelTop} title="Dynamic island">
-            <IslandSettingsSection Row={Row} />
+          <Section id="taskbar" icon={PanelBottom} title="Taskbar">
+            <TaskbarSettingsSection Row={Row} />
           </Section>
         )}
 

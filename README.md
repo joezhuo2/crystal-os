@@ -4,15 +4,15 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-2357%20passing-brightgreen)
-![Version](https://img.shields.io/badge/version-0.21.24-6366F1)
+![Tests](https://img.shields.io/badge/tests-2286%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.22.0-6366F1)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > A personal dashboard for Windows: tasks, calendar, mail, money, trades, study, weather and your Obsidian notes, behind one glass interface and one command palette. Your data stays on your device.
 
 <p align="center"><img src="docs/images/luma-tour.avif" alt="A tour of Luma: The Pulse, The Engine, The Horizon, The Orbit, The Vault, The Ledger, The Courier, The Atmosphere, The Observatory, The Archive, The Portal and Settings" width="100%"></p>
 
-Current release: **v0.21.24** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current release: **v0.22.0** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 [Features](#-features) • [Install](#-install-windows) • [Quick start](#-quick-start) • [Screenshots](screenshots.md) • [Project structure](project-structure.md) • [Contributing](CONTRIBUTING.md) • [License](#-license)
 
@@ -39,7 +39,7 @@ Every page and setting is described in **[features.md](features.md)**, and pictu
 | **🎮 [The Arcade](features.md#the-arcade-daily-games)** | Daily games with streaks and scores |
 | **⌨️ [Terminal](features.md#terminal)** | PowerShell in tabs and split panes |
 
-Across the app: a [command palette](features.md#command-palette), [global hotkeys and a tray icon](features.md#desktop-app), a [dynamic island](features.md#dynamic-island), [notifications](features.md#notifications), [privacy mode](features.md#privacy-mode), and a switch to [uninstall any page](features.md#packages) you do not use.
+Across the app: a [command palette](features.md#command-palette), [global hotkeys and a tray icon](features.md#desktop-app), a [taskbar that replaces the Windows one](features.md#taskbar), [notifications](features.md#notifications), [privacy mode](features.md#privacy-mode), and a switch to [uninstall any page](features.md#packages) you do not use.
 
 > [!TIP]
 > Press `Alt+Shift+Space` anywhere in Windows to search everything, or type `add Buy milk` or `log 25 for Lunch`.

@@ -6,7 +6,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use windows::Win32::Foundation::HWND;
 
 use super::config::{self, Category, Config, OutputMode, Preset};
@@ -14,7 +14,6 @@ use super::convert::{self, Event, Job};
 use super::import;
 use super::sys::{self, Sound};
 
-const STATE_EVENT: &str = "converter://state";
 const THROTTLE: Duration = Duration::from_millis(100);
 const TOAST_AFTER: f64 = 10.0;
 const RECENT_MAX: usize = 8;
@@ -51,6 +50,7 @@ pub struct ResultView {
 }
 
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct ConverterState {
   phase: Phase,
   job: Option<JobView>,
@@ -124,8 +124,7 @@ pub(crate) fn target(preset: &Preset) -> String {
 
 pub(crate) fn owner(app: &AppHandle) -> HWND {
   app
-    .get_webview_window(crate::island::window::LABEL)
-    .or_else(|| app.get_webview_window("main"))
+    .get_webview_window("main")
     .and_then(|w| w.hwnd().ok())
     .unwrap_or_default()
 }
@@ -134,24 +133,19 @@ pub(crate) fn log_path() -> PathBuf {
   config::dir().join("last-error.txt")
 }
 
-fn update<T>(app: &AppHandle, change: impl FnOnce(&mut Queue) -> T) -> T {
+fn update<T>(change: impl FnOnce(&mut Queue) -> T) -> T {
   let mut guard = lock();
   let q = &mut *guard;
   let out = change(&mut *q);
   q.state.waiting = q.pending.len();
   q.state.recent = q.recent.iter().map(|p| text(p)).collect();
   q.state.can_undo = !q.last.is_empty();
-  crate::island::window::set_wide(q.state.phase != Phase::Idle);
-  let _ = app.emit(STATE_EVENT, q.state.clone());
+  crate::taskbar::link::share("converter", serde_json::to_value(&q.state).unwrap_or_default());
   out
 }
 
-pub fn state() -> ConverterState {
-  lock().state.clone()
-}
-
-pub fn start(app: &AppHandle, files: Vec<PathBuf>, preset: Preset) -> u64 {
-  let id = update(app, |q| {
+pub fn start(files: Vec<PathBuf>, preset: Preset) -> u64 {
+  let id = update(|q| {
     let id = q.next_id;
     q.next_id += 1;
     q.pending.push_back(Pending { id, files, preset });
@@ -176,8 +170,8 @@ pub fn shutdown() {
   }
 }
 
-pub fn dismiss(app: &AppHandle) {
-  update(app, |q| {
+pub fn dismiss() {
+  update(|q| {
     if matches!(q.state.phase, Phase::Done | Phase::Failed) {
       q.state.phase = Phase::Idle;
     }
@@ -185,10 +179,10 @@ pub fn dismiss(app: &AppHandle) {
   });
 }
 
-pub fn undo(app: &AppHandle) {
+pub fn undo() {
   let last = std::mem::take(&mut lock().last);
   sys::recycle(&last);
-  update(app, |q| q.recent.retain(|r| !last.contains(r)));
+  update(|q| q.recent.retain(|r| !last.contains(r)));
 }
 
 pub fn spawn(app: AppHandle) {
@@ -202,7 +196,7 @@ pub fn spawn(app: AppHandle) {
     };
     drop(q);
     if std::panic::catch_unwind(AssertUnwindSafe(|| run(&app, pending))).is_err() {
-      update(&app, |q| {
+      update(|q| {
         q.cancel = None;
         q.state.phase = Phase::Idle;
         q.state.job = None;
@@ -216,7 +210,7 @@ fn run(app: &AppHandle, pending: Pending) {
   let flag = Arc::new(AtomicBool::new(false));
   let started = Instant::now();
   let first = pending.files.first().map(|f| convert::file_name(f)).unwrap_or_default();
-  update(app, |q| {
+  update(|q| {
     q.cancel = Some(flag.clone());
     q.state.phase = Phase::Running;
     q.state.job = Some(JobView {
@@ -265,7 +259,7 @@ fn run(app: &AppHandle, pending: Pending) {
         return;
       }
       shown = Some(Instant::now());
-      update(app, |q| {
+      update(|q| {
         if let Some(job) = q.state.job.as_mut() {
           job.index = index;
           job.total = total;
@@ -281,7 +275,7 @@ fn run(app: &AppHandle, pending: Pending) {
       let total = failed.len().max(1);
       finish(app, &config, started, Vec::new(), failed, total);
     }
-    Event::Cancelled => update(app, |q| {
+    Event::Cancelled => update(|q| {
       q.cancel = None;
       q.state.phase = Phase::Idle;
       q.state.job = None;
@@ -316,10 +310,10 @@ fn finish(
   if config.sounds {
     sys::play(if ok { Sound::Done } else { Sound::Error });
   }
-  if seconds >= TOAST_AFTER && crate::island::window::is_hidden(app) {
+  if seconds >= TOAST_AFTER && !crate::taskbar::link::connected() {
     sys::toast(&message, error.as_deref().unwrap_or(""));
   }
-  update(app, |q| {
+  update(|q| {
     if ok {
       for output in outputs.iter().rev() {
         q.recent.retain(|r| r != output);

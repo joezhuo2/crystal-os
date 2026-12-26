@@ -4,7 +4,7 @@ Everything Luma does, page by page. For a short overview and how to install it, 
 
 **Pages:** [The Pulse](#the-pulse-home) · [The Orbit](#the-orbit-reviews-and-habits) · [The Engine](#the-engine-tasks) · [The Horizon](#the-horizon-google-calendar) · [The Courier](#the-courier-mail) · [The Vault](#the-vault-money) · [The Ledger](#the-ledger-trades) · [The Atmosphere](#the-atmosphere-weather) · [The Archive](#the-archive-obsidian-vault) · [The Observatory](#the-observatory-study) · [The Nebula](#the-nebula-coding-agent) · [The Portal](#the-portal-web-apps) · [The Arcade](#the-arcade-daily-games) · [Terminal](#terminal) · [Settings](#settings)
 
-**Across the app:** [Desktop app](#desktop-app) · [Dynamic island](#dynamic-island) · [Command palette](#command-palette) · [Quick Add](#quick-add) · [Notifications](#notifications) · [Performance](#performance) · [Privacy mode](#privacy-mode) · [Offline queue](#offline-queue) · [Theming and layout](#theming-and-layout)
+**Across the app:** [Desktop app](#desktop-app) · [Taskbar](#taskbar) · [Command palette](#command-palette) · [Quick Add](#quick-add) · [Notifications](#notifications) · [Performance](#performance) · [Privacy mode](#privacy-mode) · [Offline queue](#offline-queue) · [Theming and layout](#theming-and-layout)
 
 ---
 
@@ -577,7 +577,6 @@ Six combos work from any app:
 - `Alt+Shift+H` shows Luma if it is hidden and opens the Home page; if the window is already open it just switches to Home, from any tab. Saved as `homeShortcut`.
 - `Alt+Shift+D` turns Do Not Disturb on or off without showing Luma. A toast confirms it while the window is focused; from another app a desktop notification does, even as DND turns on. Saved as `dndShortcut`.
 - `Alt+Shift+C` opens the **command box**: a one-line box over whichever app is in front, without showing Luma. `task buy milk` adds a task for today, `focus 25` starts a 25-minute focus (`focus` alone uses the current length), and anything else (or `note …`) is appended to `Inbox.md` in the vault. Enter runs it and the box says what happened; Esc, or clicking away, closes it. Luma has to be running and signed in. Saved as `commandShortcut`.
-- `Alt+Shift+I` hides the dynamic island, or brings it back, without taking focus from the app you are in. It does nothing while the island is turned off, and a hidden island comes back the next time Luma starts. Saved as `islandShortcut`.
 
 Change any of them with **Change** in Settings. All are saved in `%APPDATA%\com.luma.desktop\settings.json`, and no two can share a combo. If another app already owns one, Luma still starts and shows a toast.
 
@@ -598,7 +597,6 @@ The hotkeys only work while Luma is running, so the app stays running in the tra
 Luma adds a star icon to the system tray (a monochrome template icon in the macOS menu bar). Left-click it on Windows to show or hide the window; right-click for the menu:
 
 - **Show / Hide Luma**
-- **Show / Hide dynamic island** — the same as `Alt+Shift+I`.
 - **Settings** — shows the window on the Settings page.
 - **Toggle privacy mode**
 - **Toggle Do Not Disturb** — the same as `Alt+Shift+D`.
@@ -609,36 +607,63 @@ The tray tooltip shows the Pomodoro countdown. The timer lives in `src/lib/pomod
 
 ---
 
-## Dynamic island
+## Taskbar
 
-An optional second window (desktop): a small pill at the top centre of the primary screen that stays above other apps. Turn it on in **Settings → Dynamic island**, where each pill item, tab, warning and sound has its own switch. It is off by default.
+A taskbar of Luma's own that replaces the Windows one (Windows 11, off by default). Turn it on in **Settings → Taskbar**. Every ring, item, key and pill message there has its own switch. The bar is made of floating pieces of liquid glass that bend the wallpaper behind them, with as little frost as the text needs. A piece or panel that lies over an app window is a solid card instead.
 
-- **Pill.** CPU, RAM and GPU rings, the focus timer while it runs, an orb for the most urgent Claude Code session (amber with a count when one needs you), a pinned stock, and short live messages such as "Break time". The pill ignores clicks; hover it to open the panel, and move away to close it. While it is open, drag the pill to move the island; the position is saved as `islandPosition` in `settings.json`. Click the orb to open that chat in Claude Desktop.
-- **Home.** A row of icons opens any installed page in Luma. Below it: the next event or task, Claude sessions, the running timer, the pinned stock and recent messages.
-- **Claude.** Two Claude Code session cards per page when both fit without scrolling, otherwise one; drop files on a card to add their paths to the message. Each card shows: status, current tool and activity, subagents, time working and waiting, tools used, files edited and context use. A chime plays when a session finishes, needs approval or hits an error; the speaker button mutes them. Click a card to open the chat in Claude Desktop (`claude --desktop --resume`, falling back to a `claude://resume` link). The card and the Home tab answer permission requests (**Allow** / **Deny**) and Claude's questions; the hook waits 30 seconds for an answer, then Claude's own prompt takes over. Messages typed in the card are queued and reach Claude at its next tool call, prompt or stop; the card lists each waiting message, then shows the last one as sent. Tracking needs Claude Code hooks, installed from the **Install hooks** button (they post to `127.0.0.1:47641`, and are refreshed when Luma starts).
-- **System.** Usage rings, temperatures, disks, network and battery, and the top processes by CPU, memory, GPU, disk or network, with search. Each row has an End button that asks once more, then ends every process with that name (`island_end_process`); Windows system processes and Luma's own processes are refused.
-- **Stocks.** A watchlist with price, change and a graph over 1 day to all time. Pin one ticker to the pill. The watchlist is also saved as `islandStocks` in `settings.json` and restored if WebView storage loses it.
-- **Focus.** The Pomodoro timer: click the time while paused to type minutes, search for the task it counts toward, and start, reset or skip.
-- **Notes.** Append a tagged note to a vault file. Drop a PDF, PNG or JPG on the tab to attach it: on Save the main window copies it into an `attachments` folder beside the note (`import_vault_file`) and embeds it.
+**The Windows taskbar always comes back.** It returns when you turn the Luma taskbar off, when Luma quits, and when the bar crashes or is ended: a second small process watches the bar and restores it. `luma-bar.exe --restore` does the same by hand.
 
-The island window cannot read the main window's data, so the main window sends it snapshots and runs its actions (`src/modules/island/bridge.tsx`). The Rust side is in `src-tauri/src/island/`. It does not hide for fullscreen apps; use `Alt+Shift+I`.
+- **Pill.** Luma's own icons, each with a count: mail that needs you, tasks left today (green with everything left once today is done), today's fills, card payments due this week, cards to review and habits left. An icon shows only while its page is installed, and a click opens that page. The weather is to their right. On the left the pill shows the most urgent thing, if any: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, an event in the next 15 minutes, an exam in the next two weeks, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
+- **Apps.** Pinned and open apps. Drag to reorder, drag an app from Start or an open one between the pins to pin it there, hover for live previews, middle click for a new window (or to close, by choice), `Win+1` to `Win+9`.
+- **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep, and its ring hides until it has been awake for 10 seconds.
+- **AI plan.** Your limits from Nova: 5 hours inside, 7 days outside. Click for the next login, right-click for all. A JSON file can add limits of your own.
+- **Tray.** The icons of the notification area, with a panel for hidden ones. Windows' own volume, network and battery icons are left out, since **Status** has them.
+- **Status.** Wi-Fi, volume, battery, the clock, and a calendar icon that counts the events left today. Click the first three for quick settings: Wi-Fi (its arrow opens the list of networks), Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
 
-The island is built to cost little while it is only a pill: it refreshes system stats every 5 seconds and warnings every 15 seconds while collapsed (2 and 5 seconds while open), stops refreshing while hidden, reads disk space at most every 90 seconds, and gets Claude Code activity pushed from the hook listener instead of asking for it. The island and the command box load a small page of their own (`lite.html`, `src/lite.tsx`) rather than the whole app.
+**Hiding.** The bar moves away for fullscreen apps. With **Hide while apps are open** it also hides while any window is open on that screen; point at the edge to show it. An empty desktop always shows it.
+
+**Main panel tabs**
+
+- **Now.** Music with seek and controls, the next events and the timer.
+- **Luma.** Today's result and fills, mail that needs you, card payments and budgets, habits and mood, the next exam and a review card, and a task that fits the free time before the next event.
+- **Agents.** Claude Code sessions and Nova chats, with **Allow** and **Deny**, answers to questions, messages that wait for the next step, and file drop. A chat that Nova and the Claude Code hooks both report shows once. Hooks hold a question for 30 seconds, and only while the taskbar runs; then Claude's own prompt takes over. Nova chats need the status channel, off by default in Nova's settings.
+- **Convert.** See [Converter](#converter).
+- **System.** Usage, temperatures, disks, network and battery, and the top processes with a two-step End. Windows' and Luma's own processes are refused.
+- **Stocks, Focus, Notes.** The watchlist with graphs, the timer with its task and focus mode, and tagged notes into the vault with attachments. With no file name a note goes into today's daily note.
+- **Stash.** Files and text to keep at hand: drop them in, drag them out, or send them to the vault, a task, Convert or Claude.
+
+**Keys.** Each can be given back to Windows.
+
+- `Win` opens Start: apps, Steam games, sums, the web, short commands (`task`, `note`, `timer 25`) and Luma's pages, tasks and notes. It also finds every setting in Windows Settings, Control Panel and Windows Security (`desktop icon`, `environment var`), every file and folder on the built-in drives by name or by folder and name (`luma bar.rs`), and words inside the documents that Windows indexes. The list of files is made 30 seconds after the bar first starts and again when Start opens or closes and the list is over an hour old; your own files come before those of Windows and programs. Right-click an app for its menu, which leaves Start open.
+- `Alt+Tab` shows live windows. Type to filter, press a number to jump, `Delete` closes one.
+- `Win+V` is the clipboard history: search, pictures, filters, pinned entries, and paste in place. Copies marked private by password managers are never kept.
+- `Win+A` opens quick settings.
+
+**Calendar quick add** reads a day and time at the end of the text: `Lunch tomorrow at 1pm`, `Call mom friday 9:30`. Without a time the task gets 9:00.
+
+**Screenshots** land in the pill, ready to drag, zoom or draw on.
+
+The bar is a native program (`src-taskbar/`, `luma-bar.exe`), not a web page. It redraws only when something changes. Luma sends it data over a connection that never leaves the PC, protected by a token only your Windows account can read (`src-tauri/src/taskbar/link.rs`). If Luma crashes the bar keeps working, minus the parts that need Luma's data. Its settings are in `taskbar.json` in the config folder.
+
+**Limits**
+
+- Windows 11 only. It starts with Luma, so the Windows taskbar shows for a moment after signing in.
+- GitHub shows reviews and issues, not a contribution count.
 
 ---
 
 ## Converter
 
-The island's **Convert** tab converts and edits files with ffmpeg and a few other tools. Windows only. Its options are in **Settings → Converter**. Files never leave your PC.
+The taskbar's **Convert** tab converts and edits files with ffmpeg and a few other tools. Windows only. Its options are in **Settings → Converter**. Files never leave your PC.
 
 **Starting a job**
 
-- Drag a file over the collapsed pill: the island opens on Convert with the drop box lit. Drop it there, or use **Browse**. To drop on another tab (Notes or a Claude card), hold the file over that tab's button for a moment: the island switches to it, and you drop there.
+- Drag a file onto the taskbar's pill and drop it in the Convert tab, or use **Browse**.
 - Right-click a file in Explorer and pick Convert with Luma. Off by default; **Settings → Converter** turns it on. It runs the app with `--convert "<path>"`.
 - Two hotkeys, both unset until you set them in **Settings → Keyboard shortcuts**: **Convert the Explorer selection** and **Convert the clipboard** (copied files, a copied image, or a copied image URL).
 - While you drag files, a preset's quick key starts that preset at once.
 
-The tab reads the type from the file's first bytes. For a mixed batch it uses the most common type and leaves the rest. Pick **Convert** or **Edit**, pick a format and any number of edits (several can be combined into one job), set any options, check the estimate (`~7.2 MB`, `~960x540`) and press **Start**.
+The tab reads the type from the file's first bytes. For a mixed batch it uses the most common type and leaves the rest. Pick **Convert** or **Edit**, pick a format, an edit or one of your presets, and press **Start**. To combine several edits, make a preset for them.
 
 | Kind | Convert to or edit |
 |------|--------------------|
@@ -655,19 +680,18 @@ The tab reads the type from the file's first bytes. For a mixed batch it uses th
 
 **Queue.** A job started while another runs waits its turn. The pill shows how many are waiting. Cancel a job any time.
 
-**Progress.** After **Start** the panel closes and the pill widens to show a ring with the stage, percent, time left and speed. When the job ends the ring becomes a check with the result (`report.pdf saved`, `4 of 5 done, 1 failed`), then the pill shrinks. A failed job shows a short reason, **Copy error** and **Open log**, and stays until you open and close the island or press **Dismiss**. Jobs of 10 seconds or more also send a Windows notification while the island is hidden. The PC stays awake during a job and ffmpeg runs at below-normal priority.
+**Progress.** The pill shows the progress, then the result (`report.pdf saved`, `4 of 5 done, 1 failed`) with a button to show the file. The Convert tab keeps the result, with the reason when a job failed, until you press **Clear**. Jobs of 10 seconds or more also send a Windows notification when the taskbar is not running. The PC stays awake during a job and ffmpeg runs at below-normal priority.
 
-**Where output goes.** Next to the original, or in a folder you pick (**Save to**); images copied from the clipboard go to Pictures. A name that exists gets a number, never overwritten. **Replace original** (off by default) moves the original to the Recycle Bin after a success. Done offers **Show in folder**, **Copy to clipboard** (or **Copy when done**) and **Undo last conversion**; the empty tab lists the last 8 outputs from this session.
+**Where output goes.** Next to the original, or in a folder you pick (**Save to**); images copied from the clipboard go to Pictures. A name that exists gets a number, never overwritten. **Replace original** (off by default) moves the original to the Recycle Bin after a success. The result offers **Show the file**, **Copy** (or **Copy when done**) and **Undo**.
 
-**Other options.** Hardware encoding, parallel files for images and audio, sounds, the Done delay, and the whisper model.
+**Other options.** Hardware encoding, parallel files for images and audio, sounds, and the whisper model.
 
 **Tools.** ffmpeg is not bundled. It is found on PATH or installed on demand with winget, as are LibreOffice (documents) and Ghostscript (PDF compression). whisper.cpp and its model (SRT) are downloaded with a checksum check. rembg (remove background) is installed with pip in a terminal window. A tile that needs a missing tool says so, for example "Needs ffmpeg". **Settings → Converter** lists each tool with an Install button.
 
 **Limits**
 
 - Windows only.
-- Dragging an image straight out of a browser onto the island is not supported; copy the image and use the clipboard hotkey.
-- If the island is off, nothing opens the Convert tab; turn it on in **Settings → Dynamic island**.
+- It needs the taskbar: turn it on in **Settings → Taskbar**.
 
 ---
 
@@ -749,7 +773,7 @@ What to say and when lives in `src/lib/notifications.ts` (pure, tested); `src/co
 - **Cache calendar events** (on by default, not part of Performance mode). The last Google Calendar events fetched are kept in `localStorage` (`luma:calendar-events-cache`, the 12 most recent ranges), so The Horizon, Home and reminders show them at once on launch while fresh ones load. Off, or disconnecting, deletes the saved copy. The Horizon's **Reconnect** button (next to Disconnect) checks the connection and reloads every event from Google.
 - **Still button borders** (not part of Performance mode). The light circling the border of default-theme buttons holds still. Still backdrops stops it too.
 - **No card glow** (not part of Performance mode). Default-theme cards stop lighting up around the cursor, and the pointer listener stops writing the glow position.
-- **Smooth scrolling** (off by default, not part of Performance mode). The mouse wheel eases each scroll to its stop, in the main window and the island, at the same speed on any refresh rate (`src/lib/smoothScrollAll.ts`). It stays off while the system asks for reduced motion; the Terminal and Portal apps always scroll natively.
+- **Smooth scrolling** (off by default, not part of Performance mode). The mouse wheel eases each scroll to its stop, in the main window, at the same speed on any refresh rate (`src/lib/smoothScrollAll.ts`). It stays off while the system asks for reduced motion; the Terminal and Portal apps always scroll natively.
 - **Unload the command box when closed** (desktop, not part of Performance mode). The command box window is closed each time it is dismissed instead of staying loaded, which frees its memory; it then opens a moment slower.
 - **Portal unload delay** (desktop), in seconds: see **Keep loaded in background** above. Arcade games always use it.
 

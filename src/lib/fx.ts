@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTransactions, type Transaction } from "@/contexts/AppContext";
-import { islandApi } from "@/modules/island/api";
+import { taskbarApi } from "@/modules/taskbar/api";
 import { isDesktop } from "@/lib/platform";
 import { usdPerCad } from "@/lib/tradeLedger";
 
@@ -15,7 +15,7 @@ export const txCurrency = (t: Pick<Transaction, "currency">): Currency => t.curr
 export function useUsdCad(): number {
   const { data } = useQuery({
     queryKey: ["fx", "USDCAD=X"],
-    queryFn: async () => (await islandApi.quote("USDCAD=X", "1d")).price,
+    queryFn: async () => (await taskbarApi.quote("USDCAD=X", "1d")).price,
     enabled: isDesktop(),
     retry: false,
     staleTime: 6 * 60 * 60_000,

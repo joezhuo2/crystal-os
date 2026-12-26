@@ -11,6 +11,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { targetTriple } from "./target-triple.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "server-dist");
@@ -18,27 +19,6 @@ const binDir = path.join(root, "src-tauri", "binaries");
 const bundle = path.join(outDir, "crystal-api.cjs");
 const blob = path.join(outDir, "crystal-api.blob");
 const seaConfig = path.join(outDir, "sea-config.json");
-
-/** Rust host triple, e.g. x86_64-pc-windows-msvc. Falls back for machines without rustc. */
-function targetTriple() {
-  try {
-    const out = execFileSync("rustc", ["-vV"], { encoding: "utf-8" });
-    const host = out.match(/^host: (\S+)$/m)?.[1];
-    if (host) return host;
-  } catch {
-    /* rustc not installed: derive from Node below */
-  }
-  const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
-  const platform = {
-    win32: "pc-windows-msvc",
-    darwin: "apple-darwin",
-    linux: "unknown-linux-gnu",
-  }[process.platform];
-  if (!arch || !platform) {
-    throw new Error(`Unsupported platform ${process.platform}/${process.arch}`);
-  }
-  return `${arch}-${platform}`;
-}
 
 mkdirSync(outDir, { recursive: true });
 mkdirSync(binDir, { recursive: true });

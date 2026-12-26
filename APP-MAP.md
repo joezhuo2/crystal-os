@@ -11,7 +11,7 @@ Tab names in the UI differ from ids: Pulse=home, Orbit=orbit, Engine=tasks, Hori
 | Surface | Entry | Root component |
 |---|---|---|
 | Main window | `index.html` -> `src/main.tsx` | `src/App.tsx` -> `src/pages/Index.tsx` |
-| Dynamic island window | `lite.html` -> `src/lite.tsx` | `src/modules/island/IslandApp.tsx` (`IslandApp`) |
+| Taskbar (its own program) | `src-taskbar/src/main.rs` | `src-taskbar/src/run.rs` (`Host`), section 17 |
 | Converter engine, queue, commands, Explorer menu, drag catch | `src-tauri/src/converter/` (`mod.rs`, `queue.rs`, `commands.rs`, `entry.rs`, `hook.rs`, `dropcatch.rs`, and the engine: `convert.rs`, `formats.rs`, `config.rs`, `tools.rs`, `archive.rs`, `pdfmerge.rs`, `markdown.rs`, `ocr.rs`, `import.rs`, `sys.rs`) |
 | Converter hotkeys (Explorer selection, clipboard) | `src-tauri/src/hotkey.rs` |
 | Command box window | `lite.html` -> `src/lite.tsx` (flag `__CRYSTAL_COMMAND_BOX__`) | `src/components/CommandBox.tsx` (`CommandBox`) |
@@ -346,7 +346,7 @@ Refresh in the header is an icon-only `IconButton` with a themed tooltip. Every 
 +-----------------+--------------------------------+
 ```
 
-Section ids: shortcuts, keymap, modules, navbar, startup, island, converter, ai, vault, nebula, engine, notifications, orbit, ledger, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
+Section ids: shortcuts, keymap, modules, navbar, startup, taskbar, converter, ai, vault, nebula, engine, notifications, orbit, ledger, observatory, mail, atmosphere, theme, backgrounds, privacy, performance, install, diagnostics.
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
@@ -359,39 +359,43 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, converter, ai,
 | Notifications | Reminders, DND | `src/components/views/SettingsPage.tsx` | `EventLeadInput`, `TestNotificationButton` |
 | Install & update | Updater/installers | `src/components/views/InstallerSection.tsx` | file |
 | Category editor | Finance categories; row and new-category colour open the themed picker popover | `src/components/views/CategoryManager.tsx`, `src/components/ui/color-picker.tsx` | `FinancialRow`, `ColorSwatchButton` |
-| Island settings | Island block | `src/modules/island/IslandSettingsSection.tsx` | file |
-| Converter settings | Converter block: output, options, tools, presets | `src/modules/island/converter/ConverterSettingsSection.tsx`, `src/modules/island/converter/PresetEditor.tsx` | `ConverterSettingsSection`, `PresetEditor` |
+| Taskbar settings | Master switch, hiding, a switch per ring and item, look, keys, pill, stocks, Claude hooks | `src/modules/taskbar/TaskbarSettingsSection.tsx` | `TaskbarSettingsSection` |
+| Converter settings | Converter block: output, options, tools, presets | `src/modules/converter/ConverterSettingsSection.tsx`, `src/modules/converter/PresetEditor.tsx` | `ConverterSettingsSection`, `PresetEditor` |
 | Observatory / Nebula blocks | Own settings | `src/modules/observatory/ObservatorySettingsSection.tsx`, `src/components/nebula/NebulaSettingsSection.tsx` | files |
 | Global shortcut dialog | Open-search hotkey | `src/components/HotkeySettingsDialog.tsx` | file |
 | API keys dialog | Key entry | `src/components/SetupKeysDialog.tsx` | file |
 
-## 17. Dynamic island (separate window)
+## 17. Taskbar (separate program, Rust, `src-taskbar/`)
+
+Bottom or top of every screen. It draws itself; no web page is involved.
 
 ```
- collapsed:  [Orb | Pill text/sparkline]
- expanded:   +--------------------------------+
-             | tabs: Home Claude System Stocks Focus Notes Convert |
-             | active tab panel               |
-             +--------------------------------+
+ [pill (chats, music ...) | mail tasks ledger vault cards habits | weather]  [apps]  [rings | AI plan]  [tray]  [Wi-Fi volume battery | clock | calendar]
+                      | click
+                      v
+ +------------------------------------------------------------+
+ | Now  Luma  Agents  Convert  System  Stocks  Focus  Notes  Stash |
+ | active tab                                                 |
+ +------------------------------------------------------------+
 ```
 
 | Region | What you see | File | Component/function |
 |---|---|---|---|
-| Frame, collapse/expand, tab strip | Whole island | `src/modules/island/IslandApp.tsx` | `IslandApp`, `Island`, `TABS` |
-| Collapsed pill | Pill and orb | `src/modules/island/Pill.tsx`, `src/modules/island/Orb.tsx` | `Pill`, `Orb` |
-| Home tab | Overview | `src/modules/island/tabs/HomeTab.tsx` | `HomeTab` |
-| Claude tab | Sessions, hooks install | `src/modules/island/tabs/ClaudeTab.tsx` | `ClaudeTab`, `SessionCard` |
-| Claude controls | Approve/deny buttons | `src/modules/island/ClaudeControls.tsx` | file |
-| System tab | CPU/RAM rings, processes | `src/modules/island/tabs/SystemTab.tsx` | `SystemTab`, `StatRings`, `Processes` |
-| Stocks tab | Tickers | `src/modules/island/tabs/StocksTab.tsx` | `StocksTab` |
-| Focus tab | Timer | `src/modules/island/tabs/FocusTab.tsx` | `FocusTab` |
-| Notes tab | Quick notes | `src/modules/island/tabs/NotesTab.tsx` | `NotesTab` |
-| Convert tab | Drop box, file chips, Convert/Edit tiles, options, queue, recent files | `src/modules/island/tabs/ConvertTab.tsx` | `ConvertTab` |
-| Pill converter segment | Progress ring, then a check and the result text; widens the pill | `src/modules/island/converter/PillConverter.tsx`, `src/modules/island/Pill.tsx` | `PillConverter`, `Pill` |
-| Converter primitives | Animated icons, progress check, state hook, time and size text | `src/modules/island/converter/icons.tsx`, `ProgressCheck.tsx`, `useConverter.ts`, `compose.ts`, `format.ts`, `api.ts`, `types.ts` | file names |
-| Rings, sparkline, warning icon | Primitives | `src/modules/island/Rings.tsx`, `Sparkline.tsx`, `WarningIcon.tsx` | file names |
-| Data feed | Provider | `src/modules/island/IslandDataProvider.tsx` | `IslandDataProvider` |
-| Main-window bridge | Pushes calendar/focus to island | `src/modules/island/bridge.tsx` | `IslandBridge` |
+| Pieces of the bar | Weather, pill, app icons, tray icons, rings, AI plan, status, clock | `src-taskbar/src/views/bar.rs` | `plan`, `draw`, `plan_rings` |
+| What the pill shows | One thing at a time, the most urgent first | `src-taskbar/src/pill.rs` | `pick`, `mode` |
+| Luma's icons and the calendar icon | Counts on mail, tasks, Ledger, Vault, review cards, habits and today's events | `src-taskbar/src/views/bar.rs` | `about_luma`, `badge` |
+| Main panel, Now tab | Music, next events, timer | `src-taskbar/src/views/home.rs` | `draw`, `media` |
+| Luma tab | Ledger, Courier, cards, Orbit, Observatory, free time | `src-taskbar/src/views/luma.rs` | `draw` |
+| Agents tab | Claude Code and Nova chats, approvals, questions | `src-taskbar/src/views/tabs.rs` | `agents` |
+| Convert, Stash, System, Stocks, Focus and Notes tabs | One function each | `src-taskbar/src/views/tabs.rs` | `convert`, `stash`, `system`, `stocks`, `focus`, `notes` |
+| Start | Apps, search, sums, short commands | `src-taskbar/src/views/start.rs`, `src-taskbar/src/search.rs` (files: `sys/files.rs`, `sys/find.rs`; settings: `sys/settings.rs`) | `draw` |
+| Clipboard history | Search, filters, pinned | `src-taskbar/src/views/clips.rs` | `draw` |
+| Quick settings | Wi-Fi, Bluetooth, sound, brightness, power, night light, colour picker | `src-taskbar/src/views/quick.rs` | `draw` |
+| Small panels | Weather, calendar with quick add, GitHub, screen time, AI limits, wallpaper | `src-taskbar/src/views/small.rs` | `weather`, `calendar`, `github`, `time`, `limits`, `wallpaper` |
+| Alt+Tab, window previews, menus, hidden tray icons, screenshot card | Over the bar | `src-taskbar/src/views/over.rs` | `switcher`, `preview`, `menu`, `overflow`, `shot` |
+| Buttons, fields, lists, tooltips | Shared parts | `src-taskbar/src/ui.rs`, `src-taskbar/src/theme.rs` | `Ui` |
+| Liquid glass | The bent, frosted wallpaper | `src-taskbar/src/lens.rs` | file |
+| Data from Luma | Snapshot, today, actions | `src/modules/taskbar/bridge.tsx`, `src/modules/taskbar/useToday.ts` | `Bridge`, `useToday` |
 
 ## 18. Command palette, command box, quick add
 
@@ -430,8 +434,10 @@ Section ids: shortcuts, keymap, modules, navbar, startup, island, converter, ai,
 
 | Behaviour | File |
 |---|---|
-| Island window shape, position, show/hide | `src-tauri/src/island/window.rs` |
-| Island Claude sessions, system stats, warnings, quotes | `src-tauri/src/island/claude.rs`, `stats.rs`, `warnings.rs`, `quotes.rs` |
+| Taskbar start and stop, link to it | `src-tauri/src/taskbar/mod.rs`, `link.rs` |
+| Windows taskbar hidden and restored, keys taken over | `src-taskbar/src/guard.rs`, `dock.rs`, `keys.rs` |
+| Claude Code sessions, stock quotes | `src-tauri/src/taskbar/claude.rs`, `quotes.rs` |
+| System stats, warnings, tray icons, sound, network, notifications | `src-taskbar/src/sys/` |
 | Command box window | `src-tauri/src/command_box.rs` |
 | Tray icon and menu | `src-tauri/src/tray.rs` |
 | Portal embedded webviews | `src-tauri/src/portal.rs` |

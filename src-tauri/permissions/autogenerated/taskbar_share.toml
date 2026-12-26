@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-taskbar-share"
+description = "Enables the taskbar_share command without any pre-configured scope."
+commands.allow = ["taskbar_share"]
+
+[[permission]]
+identifier = "deny-taskbar-share"
+description = "Denies the taskbar_share command without any pre-configured scope."
+commands.deny = ["taskbar_share"]

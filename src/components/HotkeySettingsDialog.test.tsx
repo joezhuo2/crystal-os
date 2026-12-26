@@ -4,7 +4,7 @@ import HotkeySettingsDialog from "./HotkeySettingsDialog";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-function renderDialog(action: "island" | "convertSelection", accelerator: string) {
+function renderDialog(action: "dnd" | "convertSelection", accelerator: string) {
   const setAccelerator = vi.fn().mockResolvedValue(undefined);
   render(
     <HotkeySettingsDialog
@@ -34,7 +34,7 @@ describe("HotkeySettingsDialog", () => {
   });
 
   it("resets a combo with a default to that default", () => {
-    renderDialog("island", "Alt+Shift+KeyJ");
-    expect(screen.getByRole("button", { name: "Reset to Alt + Shift + I" })).toBeEnabled();
+    renderDialog("dnd", "Alt+Shift+KeyJ");
+    expect(screen.getByRole("button", { name: "Reset to Alt + Shift + D" })).toBeEnabled();
   });
 });

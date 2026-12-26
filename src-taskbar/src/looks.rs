@@ -1,0 +1,484 @@
+use crate::act::{Act, Field, Panel, Tab, TABS};
+use crate::app::{App, Open, Slot, Work};
+use crate::canvas::{Gpu, Image};
+use crate::geom::rect;
+use crate::lens::Scene;
+use crate::pane::Pane;
+use crate::sys::{self, pictures, windows as win};
+use crate::theme::{hex, Theme};
+use serde_json::json;
+use std::rc::Rc;
+use windows::Win32::Foundation::{HWND, RECT};
+
+fn wallpaper(w: usize, h: usize, light: bool) -> Vec<u8> {
+  let mut px = vec![255u8; w * h * 4];
+  for y in 0..h {
+    for x in 0..w {
+      let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
+      let s = ((u * 9.0 + (v * 7.0).sin()).sin() * 0.5 + 0.5) * if light { 1.0 } else { 0.7 };
+      let edge = if ((x + y) / 46) % 5 == 0 { 0.35 } else { 0.0 };
+      let i = (y * w + x) * 4;
+      let base = if light { 0.45 } else { 0.05 };
+      let c = |k: f32| ((base + s * k + edge).clamp(0.0, 1.0) * 255.0) as u8;
+      (px[i], px[i + 1], px[i + 2]) = (c(0.55 + 0.3 * v), c(0.25 + 0.2 * u), c(0.6 * u));
+    }
+  }
+  px
+}
+
+pub fn demo(dir: &std::path::Path, long: bool) -> App {
+  let mut a = App::new(Work::quiet(), dir.join("a"), dir.join("b"));
+  let now = a.now * 1000;
+  let name = |s: &str| if long { format!("{s} {}", "with a very long name that never seems to stop ".repeat(4)) } else { s.to_string() };
+  a.cfg.items = crate::config::ITEMS.map(String::from).to_vec();
+  a.luma_up = true;
+  if long {
+    a.set_text(Field::NoteText, &"A longer note that wraps over the edge of the area\nand has many lines\n".repeat(5));
+  }
+  a.nova_up = true;
+  for (i, n) in ["Explorer", "Visual Studio Code", "Nova", "Spotify", "Discord", "Chrome", "Steam"].iter().enumerate() {
+    let id = format!("C:\\{n}.exe");
+    a.installed.push(sys::apps::App { id: id.clone(), name: name(n) });
+    let windows: Vec<isize> = (0..[1, 2, 1, 0, 1, 3, 0][i]).map(|k| (i * 10 + k + 1) as isize).collect();
+    for w in &windows {
+      a.windows.push(win::Win { id: *w, title: name(&format!("{n} window {w}")), app: id.clone(), exe: id.clone(), screen: 1, minimized: false });
+    }
+    a.slots.push(Slot { id, name: name(n), windows, pinned: i < 5 });
+  }
+  a.front = 11;
+  a.loud.insert(41);
+  a.preview = Some("C:\\Chrome.exe".into());
+  a.networks = long;
+  a.net = sys::net::Net { wifi: Some(true), bluetooth: Some(true), online: true, wired: false, ssid: name("Home"), signal: 80, networks: ["Home", "Cafe", "eduroam"].iter().enumerate().map(|(i, s)| sys::net::Wifi { ssid: name(s), signal: 90 - i as u32 * 30, secure: i != 1, known: i == 0, current: i == 0 }).collect(), devices: vec![name("Headphones")], failed: String::new() };
+  a.sound = sys::audio::Sound { volume: 0.42, muted: false, mic_muted: Some(false), outputs: vec![sys::audio::Output { id: "1".into(), name: name("Speakers"), current: true }, sys::audio::Output { id: "2".into(), name: name("Headphones"), current: false }], apps: vec![sys::audio::AppSound { pid: 5, exe: "C:\\Spotify.exe".into(), volume: 0.8, muted: false }] };
+  a.light = sys::light::Light { screens: vec![("Built-in screen".into(), 0.6)], power: Some(sys::light::Power::Balanced) };
+  a.load = sys::load::Load { cpu: 0.23, ram: 0.81, down: 1_250_000, up: 90_000 };
+  a.loads = (0..60).map(|i| sys::load::Load { cpu: ((i as f32 / 6.0).sin() + 1.2) / 3.0, ram: 0.7 + i as f32 / 500.0, down: 0, up: 0 }).collect();
+  a.on(crate::app::Msg::Luma(crate::link::Event::Line(json!({ "type": "state", "key": "stocks", "value": { "tickers": ["NVDA", "AAPL", "VFV.TO"], "pinnedTicker": "NVDA", "quoteRange": "1d" } }))));
+  for (s, p, c) in [("NVDA", 187.2, 1.84), ("AAPL", 244.1, -0.62)] {
+    a.quotes.insert((s.into(), "1d".into()), crate::data::Quote { symbol: s.into(), range: "1d".into(), price: p, change_pct: c, points: (0..40).map(|i| p + (i as f64 / 4.0).sin() * 3.0 + c * i as f64 / 9.0).collect(), at: a.now, ..Default::default() });
+  }
+  a.luma = crate::data::read(&json!({
+    "pomodoro": { "phase": "focus", "running": false, "remaining": 1500, "workDuration": 1500, "breakDuration": 300, "task": null },
+    "focusTodaySeconds": 5400, "focusTodaySessions": 3, "vaultReady": true, "noteTags": ["school", "idea", "work", "trading"],
+    "upcoming": [{ "kind": "event", "id": "1", "title": name("ECE 250 lecture"), "at": now + 600_000, "end": now + 4_200_000 }, { "kind": "task", "id": "2", "title": name("Send the report"), "at": now + 90_000_000 }],
+    "tasks": [{ "id": "a", "title": name("Finish the lab") }, { "id": "b", "title": "Read chapter 4" }]
+  }));
+  a.claude = crate::data::read(&json!({ "hooksInstalled": true, "sessions": [
+    { "id": "s1", "project": "luma", "title": name("Build the taskbar"), "status": "working", "activity": "Editing run.rs", "statusSince": now - 65_000, "contextPct": 41, "agents": [{ "id": "g", "name": "Explore", "task": name("Find callers"), "state": "working", "tool": "Grep" }], "queued": ["then run the tests"] },
+    { "id": "s2", "project": "nova", "title": "Release", "status": "approval", "statusSince": now - 5_000, "pending": { "id": 7, "kind": "permission", "tool": "Bash", "detail": name("git push origin main"), "questions": [] } }
+  ] }));
+  a.picked_session = Some("s1".into());
+  a.chats = crate::data::list(&json!([
+    { "id": "c1", "title": name("Fix number width"), "project": "nova", "provider": "claude", "model": "Opus 5.6", "status": "needs_permission", "changed_at": now / 1000 - 100, "pending": { "request": "r1", "kind": "question", "tool": "", "summary": "", "questions": [{ "question": name("Which way?"), "header": "Way", "multi": false, "options": [{ "label": "Left", "description": name("The short way") }, { "label": "Right", "description": "" }] }] } },
+    { "id": "c2", "title": "Look at logs", "project": "", "provider": "codex", "model": "GPT", "status": "done", "changed_at": now / 1000 - 7000 }
+  ]));
+  a.nova_limits = crate::data::list(&json!([{ "provider": "claude", "login": "Personal", "windows": [{ "label": "5h", "used": 0.62, "resets_at": a.now + 4000 }, { "label": "7d", "used": 0.93, "resets_at": a.now + 200_000 }] }, { "provider": "codex", "login": "Work", "windows": [{ "label": "7d", "used": 0.1, "resets_at": null }] }]));
+  let day = |n: i64| (a.today.plus(n).start() + 36_000) * 1000;
+  let events: Vec<_> = (0..12).map(|i| json!({ "id": i.to_string(), "title": name("Lecture"), "at": day(i * 2 - 4), "end": day(i * 2 - 4) + 3_600_000, "kind": "event" })).collect();
+  a.today_data = crate::data::read(&json!({
+    "at": now, "events": events, "tasks": { "today": 4, "all": 23 },
+    "weather": { "place": "Markham", "temp": -3.0, "condition": "Light snow", "icon": "snow", "feels": -9.0, "humidity": 71, "wind": "NW 20", "hours": (0..9).map(|i| json!({ "at": now + i * 3_600_000, "temp": -3 - i, "icon": "snow", "rain": i * 10 })).collect::<Vec<_>>(), "days": (0..6).map(|i| json!({ "name": a.today.plus(i).written("dddd"), "high": i, "low": -i - 4, "icon": "partly", "rain": i * 15 })).collect::<Vec<_>>() },
+    "github": { "unread": 3, "today": 5, "days": (0..182).map(|i| (i * 7 % 11) as i64 - 3).map(|v| v.max(0)).collect::<Vec<_>>(), "items": [{ "title": name("Crash on start"), "repo": "joezhuo2/nova", "url": "https://github.com", "kind": "issue" }] },
+    "ledger": { "pl": 212.4, "currency": "USD", "symbols": [{ "symbol": "NVDA", "pl": 98.1 }], "fills": [{ "id": "f1", "text": name("Bought 10 NVDA"), "at": now - 60_000 }] },
+    "mail": [{ "id": "m1", "title": name("Interview with Acme"), "detail": "Reply by Friday", "kind": "interview", "at": now }],
+    "money": { "currency": "CAD", "cards": [{ "name": name("Visa"), "amount": 412.2, "due": day(2) }], "budgets": [{ "name": name("Food"), "used": 0.84 }, { "name": "Fun", "used": 1.1 }] },
+    "study": { "exam": { "name": name("MATH 119 final"), "at": day(3) }, "due": 12, "quiz": { "id": "q", "front": "What does the chain rule say?", "back": "d/dx f(g(x)) = f'(g(x)) g'(x)" } },
+    "orbit": { "mood": 4, "habits": [{ "id": "h1", "name": name("Read"), "done": true, "streak": 6 }, { "id": "h2", "name": "Gym", "done": false, "streak": 0 }] },
+    "gap": { "until": now + 5_400_000, "task": { "id": "t", "title": name("Finish the lab"), "minutes": 45 } }
+  }));
+  a.notes = (0..4).map(|i| sys::notes::Note { id: i, app: "x".into(), app_name: "Discord".into(), title: name("Alex"), body: name("are you coming tonight?"), at: a.now - 60 * i as i64 }).collect();
+  a.playing = Some(sys::media::Playing { app: "x".into(), title: name("Weightless"), artist: name("Marconi Union"), playing: true, at: 74.0, length: 480.0, taken: std::time::Instant::now(), can_seek: true, can_next: true, can_back: true });
+  a.wave = [0.3, 0.7, 1.0, 0.6, 0.2];
+  a.stats = Some(sys::stats::Stats { cpu: 23.0, cpu_temp: Some(61.0), cpu_mhz: Some(3400), ram: 81.0, ram_used: 13 << 30, ram_total: 16 << 30, gpus: vec![sys::stats::Card { name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(), kind: "discrete".into(), usage: 12.0, temp: Some(48.0), vram_used: Some(2 << 30), vram_total: Some(8 << 30), asleep: false }, sys::stats::Card { name: "AMD Radeon 780M".into(), kind: "integrated".into(), usage: 78.0, temp: Some(70.0), vram_used: Some(1 << 30), vram_total: None, asleep: false }], disk_active: Some(34.0), disks: vec![sys::stats::Disk { name: "C:".into(), mount: "C:\\".into(), used: 380 << 30, total: 476 << 30 }], net_down: 1_250_000, net_up: 90_000, ..Default::default() });
+  a.processes = (0..20).map(|i| sys::stats::Process { name: name(&format!("app{i}")), count: i % 4 + 1, cpu: 20.0 / (i + 1) as f32, memory: (900 << 20) / (i + 1) as u64, ..Default::default() }).collect();
+  for i in 0..9 {
+    let what = if i == 2 { sys::clip::What::Files { files: vec![format!("C:\\{}.pdf", name("report"))] } } else { sys::clip::What::Text { text: if i == 1 { "#4f8cff".into() } else { name(&format!("copied text {i}")) } } };
+    a.clips.add(i, a.now - i as i64 * 400, "C:\\Chrome.exe".into(), what);
+  }
+  a.saved.put(a.now, vec!["C:\\notes\\report.pdf".into()], String::new());
+  a.saved.put(a.now, vec![], name("a link to keep"));
+  a.converter = crate::data::read(&json!({ "phase": "running", "waiting": 2, "job": { "id": 1, "name": name("holiday.mov"), "target": "MP4", "index": 1, "total": 3, "fraction": 0.4 } }));
+  a.convert_files = vec![format!("C:\\{}.png", name("photo"))];
+  a.inspection = Some(crate::data::read(&json!({ "files": [{ "path": "x", "name": "x", "size": 2_400_000 }], "choices": (0..7).map(|i| json!({ "id": i.to_string(), "kind": if i < 5 { "convert" } else { "modify" }, "preset": { "name": name(["JPG", "WebP", "PDF", "ICO", "AVIF", "Half size", "Remove background"][i]) }, "needs": if i == 4 { json!("ffmpeg") } else { json!(null) } })).collect::<Vec<_>>() })));
+  a.convert_pick = Some(1);
+  a.tray = (0..5).map(|i| sys::tray::Tray { key: format!("9:{i}"), id: i, tip: name("Updater"), ..Default::default() }).collect();
+  a.clock.front(Some("C:\\Chrome.exe".into()), a.now - 4000, &a.today.key(), 0);
+  a.clock.front(Some("C:\\Nova.exe".into()), a.now - 900, &a.today.key(), 0);
+  a.clock.settle(a.now, &a.today.key(), 0);
+  a.walls = (Some("C:\\1.jpg".into()), (0..14).map(|i| format!("C:\\{i}.jpg")).collect());
+  a.app_menu("C:\\Chrome.exe");
+  let px = wallpaper(1280, 800, false);
+  a.shot = Some(crate::app::Shot { path: "C:\\s.png".into(), image: Rc::new(Image::new(1280, 800, px).unwrap()), lines: vec![(vec![(100.0, 100.0), (400.0, 300.0), (700.0, 200.0)], 0)], drawing: true, zoom: 1.0, pan: (0.0, 0.0), colour: 0 });
+  a
+}
+
+pub fn picture(gpu: &Gpu, a: &App, t: Theme, size: (i32, i32), scale: f32, light: bool, prepare: impl FnOnce(&mut Pane)) -> (Pane, Image) {
+  let area = RECT { left: 0, top: 0, right: size.0, bottom: size.1 };
+  let place = RECT { top: (size.1 - (760.0 * scale) as i32).max(0), ..area };
+  let screen = win::Screen { id: 1, area, work: area, scale, main: true };
+  let mut p = Pane::new(screen, HWND::default(), HWND::default(), place);
+  let px = wallpaper(size.0 as usize, size.1 as usize, light);
+  p.set_scene(Scene { w: size.0 as usize, h: size.1 as usize, bgra: px.clone() });
+  prepare(&mut p);
+  let (w, h) = (size.0 as u32, (place.bottom - place.top) as u32);
+  let cut = px[(place.top as usize * w as usize * 4)..].to_vec();
+  let back = Rc::new(Image::new(w, h, cut).unwrap());
+  let mut out = vec![];
+  for _ in 0..7 {
+    p.memory.anims.reduced = true;
+    p.memory.anims.begin(0.1);
+    p.memory.hits.clear();
+    p.memory.thumbs.clear();
+    out = gpu.picture(w, h, scale, |c| {
+      c.image(&back, rect(0.0, 0.0, w as f32 / scale, h as f32 / scale), 0.0, 1.0, false);
+      p.paint(gpu, a, t, c);
+    }).unwrap();
+    p.memory.anims.end();
+  }
+  (p, Image::new(w, h, out).unwrap())
+}
+
+fn themes() -> [(&'static str, Theme, bool); 3] {
+  [("dark", Theme::new(true, false, hex(0x4f8cff)), false), ("light", Theme::new(false, false, hex(0x0067c0)), true), ("contrast", Theme::new(true, true, hex(0x1aebff)), false)]
+}
+
+fn panels() -> Vec<(String, Panel, Tab)> {
+  let mut all: Vec<_> = TABS.iter().map(|(t, _, n)| (format!("home-{}", n.to_lowercase()), Panel::Home, *t)).collect();
+  all.extend([Panel::Start, Panel::Clips, Panel::Quick, Panel::Weather, Panel::Calendar, Panel::Github, Panel::Time, Panel::Limits, Panel::Wallpaper, Panel::Switcher, Panel::Menu, Panel::Preview, Panel::Shot, Panel::Overflow].map(|p| (format!("{p:?}").to_lowercase(), p, Tab::Now)));
+  all
+}
+
+const RINGS: [&str; 7] = ["cpu", "ram", "igpu", "gpu", "disk", "network", "limits"];
+
+fn hover(p: &mut Pane, ring: &str) {
+  p.memory.hot = Some(format!("bar/{ring}"));
+  p.tip = Some(crate::pane::Tip { key: format!("bar/{ring}"), text: "\n".into(), at: rect(700.0, p.size().1 - 40.0, 30.0, 40.0), since: std::time::Instant::now(), left: None });
+  p.tip_shown = true;
+}
+
+#[test]
+fn the_bar_runs_from_luma_to_the_calendar() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let mut a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let (p, _) = picture(&gpu, &a, t, (1920, 1080), 1.0, false, |_| {});
+  let at = |k: &str| p.memory.hits.iter().find(|h| h.key == format!("bar/{k}")).unwrap_or_else(|| panic!("{k}")).at.x;
+  let order = ["pill", "mail", "tasks", "weather", "start", "cpu", "limits", "quick", "clock", "calendar"].map(at);
+  assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+  assert_eq!(p.memory.hits.iter().filter(|h| h.key.starts_with("bar/limits")).count(), 1);
+  let gpu_ring = |a: &App| crate::views::bar::entries(a, &gpu).iter().any(|e| e.key == "gpu");
+  assert!(gpu_ring(&a));
+  a.stats.as_mut().unwrap().gpus.iter_mut().filter(|g| g.kind == "discrete").for_each(|g| g.asleep = true);
+  assert!(!gpu_ring(&a));
+  let shown = |a: &App| a.limit_shown().map(|(l, _)| l.provider.clone()).unwrap();
+  assert_eq!(shown(&a), "claude");
+  a.act(Act::NextLimit);
+  assert_eq!(shown(&a), "codex");
+  assert_eq!(a.saved.limit.as_deref(), Some("codex:Work"));
+  a.act(Act::NextLimit);
+  assert_eq!(shown(&a), "claude");
+}
+
+#[test]
+fn hovering_a_ring_tells_its_details() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  for (ring, has) in RINGS.iter().zip([&["CPU\t23%", "Temperature\t61°", "Speed\t3.4 GHz"][..], &["RAM\t81%", "In use\t13.0 GB of 16.0 GB"], &["Integrated GPU\t78%", "Temperature\t70°"], &["GPU\t12%", "Temperature\t48°", "Memory\t2.0 GB of 8.0 GB"], &["Disk\t34% active", "C:\t96.0 GB free of 476 GB"], &["Down\t1.2 MB/s"], &["Claude\tPersonal", "62% used"]]) {
+    let (p, _) = picture(&gpu, &a, t, (1920, 1080), 1.25, false, |p| hover(p, ring));
+    let text = &p.tip.as_ref().unwrap().text;
+    for x in has {
+      assert!(text.contains(x), "{ring}: {x:?} not in {text:?}");
+    }
+  }
+}
+
+#[test]
+#[ignore]
+fn save_every_look() {
+  sys::com_worker();
+  let out = std::path::PathBuf::from(std::env::var_os("LUMA_LOOKS").expect("LUMA_LOOKS names a folder"));
+  let only = std::env::var("LUMA_LOOK").unwrap_or_default();
+  std::fs::create_dir_all(&out).unwrap();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  for (theme, t, light) in themes() {
+    for (kind, size, scale) in [("full", (1920, 1080), 1.25f32), ("small", (1366, 768), 1.5)] {
+      for (name, panel, tab) in panels() {
+        let file = format!("{theme}-{kind}-{name}.png");
+        if !file.contains(&only) {
+          continue;
+        }
+        let mut a = demo(dir.path(), kind == "small");
+        a.tab = tab;
+        a.open = Some(Open { panel, screen: 1, from: "pill".into(), at: (panel == Panel::Menu).then_some((300.0, 500.0)) });
+        let (_, i) = picture(&gpu, &a, t, size, scale, light, |_| {});
+        pictures::save_png(&out.join(file), &i).unwrap();
+      }
+      for ring in RINGS {
+        let file = format!("{theme}-{kind}-ring-{ring}.png");
+        if file.contains(&only) {
+          let a = demo(dir.path(), kind == "small");
+          let (_, i) = picture(&gpu, &a, t, size, scale, light, |p| hover(p, ring));
+          pictures::save_png(&out.join(file), &i).unwrap();
+        }
+      }
+    }
+  }
+}
+
+#[test]
+fn panels_survive_every_frame_of_opening_and_closing() {
+  sys::com_worker();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 800, bottom: 480 };
+  for windows in [0, 1, 40] {
+    let mut a = if windows == 1 { App::new(Work::quiet(), dir.path().join("c"), dir.path().join("d")) } else { demo(dir.path(), true) };
+    a.windows = (0..windows).map(|i| win::Win { id: i + 1, title: format!("Window {i}"), app: format!("a{i}"), exe: String::new(), screen: 1, minimized: false }).collect();
+    a.recent = a.windows.iter().map(|w| w.id).collect();
+    for (_, panel, tab) in panels() {
+      let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+      p.set_scene(Scene::flat(800, 480, [40, 40, 40]));
+      (a.tab, a.pick) = (tab, windows.max(1) as usize - 1);
+      for frame in 0..24 {
+        a.open = (frame < 16).then(|| Open { panel, screen: 1, from: "pill".into(), at: None });
+        p.memory.anims.pace = 1.0;
+        p.memory.anims.begin(0.03);
+        p.memory.hits.clear();
+        p.memory.thumbs.clear();
+        gpu.picture(800, 480, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+        p.memory.anims.end();
+      }
+    }
+  }
+}
+
+#[test]
+fn every_panel_draws_and_stays_inside() {
+  sys::com_worker();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  for (name, panel, tab) in panels() {
+    for full in [true, false] {
+      let mut a = if full { demo(dir.path(), true) } else { App::new(Work::quiet(), dir.path().join("c"), dir.path().join("d")) };
+      a.tab = tab;
+      a.open = Some(Open { panel, screen: 1, from: "pill".into(), at: None });
+      let (p, _) = picture(&gpu, &a, t, (1280, 720), 1.5, false, |_| {});
+      let (w, h) = p.size();
+      assert!(p.panel_at[0].w > 0.0, "{name} never opened");
+      for r in p.pieces.iter().chain([&p.panel_at[0]]) {
+        assert!(r.x >= 0.0 && r.r() <= w + 0.5 && r.y >= 0.0 && r.b() <= h + 0.5, "{name} full {full}: {r:?} outside {w} by {h}");
+      }
+      assert!(p.memory.hits.iter().filter(|h| h.on && h.role != crate::ui::Role::Still).all(|h| !h.name.is_empty()), "{name}: a control has no name");
+      let mut keys: Vec<&String> = p.memory.hits.iter().map(|h| &h.key).collect();
+      keys.sort();
+      keys.windows(2).for_each(|k| assert_ne!(k[0], k[1], "{name}: two controls share a key"));
+      assert!(p.memory.scrolls.get(&format!("{panel:?}/panel")).is_some_and(|s| s.full > 0.0), "{name} full {full}: nothing drawn");
+      let field = p.memory.hits.iter().find(|h| h.act == Act::Edit(Field::Start));
+      assert_eq!(field.is_some(), panel == Panel::Start);
+    }
+  }
+}
+
+#[test]
+fn luma_icons_count_what_is_left_and_follow_the_installed_pages() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let mut a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
+  a.now = a.today.start() + 12 * 3600;
+  assert_eq!(crate::pill::pick(&a).key, "luma");
+  let seen = |a: &App| -> Vec<(String, Option<(i64, crate::app::Mood)>)> { crate::views::bar::entries(a, &gpu).into_iter().filter(|e| crate::views::bar::LUMA.contains(&e.key.as_str()) || e.key == "calendar").map(|e| (e.key, e.badge)).collect() };
+  let count = |a: &App, k: &str| seen(a).into_iter().find(|e| e.0 == k).unwrap().1;
+  assert_eq!(seen(&a).len(), 7);
+  assert!(seen(&a).iter().all(|e| e.1.is_none()));
+  let at = |h: i64| (a.now + h * 3600) * 1000;
+  let event = |h: i64| json!({ "id": h.to_string(), "title": "Call", "kind": "event", "at": at(h), "end": at(h + 1) });
+  let data = |packages: serde_json::Value, today: i64| crate::data::read(&json!({
+    "at": at(0), "packages": packages, "tasks": { "today": today, "all": 9 }, "mail": [{ "id": "m", "title": "Acme" }], "study": { "due": 12 },
+    "events": [event(-3), event(0), event(2), event(30), { "id": "t", "title": "Lab", "kind": "task", "at": at(1), "end": at(1) }],
+    "orbit": { "habits": [{ "id": "h", "done": true }, { "id": "i" }] }
+  }));
+  let all = json!(["mail", "tasks", "trades", "financials", "observatory", "orbit"]);
+  a.today_data = data(all.clone(), 3);
+  assert_eq!([count(&a, "mail"), count(&a, "tasks"), count(&a, "trades"), count(&a, "observatory"), count(&a, "orbit"), count(&a, "calendar")].map(|b| b.map(|b| b.0)), [Some(1), Some(3), None, Some(12), Some(1), Some(2)]);
+  let some_left = count(&a, "tasks").unwrap().1;
+  a.today_data = data(all, 0);
+  let (n, done) = count(&a, "tasks").unwrap();
+  assert!(n == 9 && done != some_left);
+  a.today_data = data(json!(["tasks"]), 3);
+  assert_eq!(seen(&a).into_iter().map(|e| e.0).collect::<Vec<_>>(), ["tasks", "calendar"]);
+  a.today_data.at -= 3 * 86_400_000;
+  assert_eq!(count(&a, "tasks"), None);
+}
+
+#[test]
+fn a_chrome_profile_is_chrome() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = App::new(Work::quiet(), dir.path().join("a"), dir.path().join("b"));
+  a.installed = [("Chrome", "Google Chrome"), ("Chrome.Apps.Mail", "Mail")].map(|(id, name)| sys::apps::App { id: id.into(), name: name.into() }).to_vec();
+  assert_eq!(a.known_app("Chrome.UserData.Profile2"), Some("Chrome"));
+  assert_eq!(a.known_app("chrome.apps.mail"), Some("Chrome.Apps.Mail"));
+  assert_eq!(a.known_app("ChromeBeta"), None);
+  assert_eq!(a.known_app("C:\\Chrome.exe"), None);
+}
+
+#[test]
+fn a_tip_travels_to_the_next_piece_and_leaves_after_a_moment() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let a = demo(dir.path(), false);
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let (mut p, _) = picture(&gpu, &a, t, (1920, 1080), 1.0, false, |p| hover(p, "cpu"));
+  let frame = |p: &mut Pane| {
+    (p.memory.anims.pace, p.memory.anims.reduced) = (1.0, false);
+    p.memory.anims.begin(0.03);
+    p.memory.hits.clear();
+    gpu.picture(1920, p.size().1 as u32, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+    p.memory.anims.end();
+  };
+  let from = p.memory.anims.value("tip~x").unwrap();
+  p.leave_tip();
+  assert!(p.tip.is_some() && p.next_tip().is_some());
+  hover(&mut p, "limits");
+  frame(&mut p);
+  frame(&mut p);
+  let on_the_way = p.memory.anims.value("tip~x").unwrap();
+  (0..20).for_each(|_| frame(&mut p));
+  let there = p.memory.anims.value("tip~x").unwrap();
+  assert!(from < on_the_way && on_the_way < there, "{from} {on_the_way} {there}");
+  p.leave_tip();
+  p.tip.as_mut().unwrap().left = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(1));
+  (0..20).for_each(|_| frame(&mut p));
+  assert!(p.tip.is_none() && !p.tip_shown);
+}
+
+#[test]
+fn a_panel_over_an_app_is_solid_and_glass_over_the_desktop() {
+  sys::com_worker();
+  let (gpu, dir) = (Gpu::new().unwrap(), tempfile::tempdir().unwrap());
+  let mut a = demo(dir.path(), false);
+  a.open = Some(Open { panel: Panel::Quick, screen: 1, from: "quick".into(), at: None });
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+  let corner = |apps: Vec<crate::geom::Rect>| {
+    let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+    p.set_scene(Scene::flat(1920, 1080, [250, 250, 250]));
+    let mut px = vec![];
+    for _ in 0..60 {
+      p.memory.anims.pace = 1.0;
+      p.memory.anims.begin(0.03);
+      p.memory.hits.clear();
+      px = gpu.picture(1920, 1080, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+      p.memory.anims.end();
+      p.apps.clone_from(&apps);
+    }
+    let at = (p.panel_at[0].x as usize + 6, p.panel_at[0].mid().1 as usize);
+    px[(at.1 * 1920 + at.0) * 4]
+  };
+  assert!(corner(vec![]) > 40);
+  assert_eq!(corner(vec![rect(0.0, 0.0, 1920.0, 1032.0)]), 0x16);
+  assert!(corner(vec![rect(0.0, 0.0, 300.0, 300.0)]) > 40);
+}
+
+#[test]
+fn the_wheel_moves_the_open_list_and_not_one_from_an_earlier_panel() {
+  sys::com_worker();
+  let gpu = Gpu::new().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let t = Theme::new(true, false, hex(0x4f8cff));
+  let area = RECT { left: 0, top: 0, right: 1000, bottom: 700 };
+  let mut a = demo(dir.path(), true);
+  a.installed = (0..80).map(|i| sys::apps::App { id: format!("a{i}"), name: format!("App {i}"), ..a.installed[0].clone() }).collect();
+  let mut p = Pane::new(win::Screen { id: 1, area, work: area, scale: 1.0, main: true }, HWND::default(), HWND::default(), area);
+  p.set_scene(Scene::flat(1000, 700, [40, 40, 40]));
+  let mut open = |p: &mut Pane, panel| {
+    a.open = Some(Open { panel, screen: 1, from: "quick".into(), at: None });
+    for _ in 0..60 {
+      p.memory.anims.pace = 1.0;
+      p.memory.anims.begin(0.03);
+      p.memory.hits.clear();
+      gpu.picture(1000, 700, 1.0, |c| p.paint(&gpu, &a, t, c)).unwrap();
+      p.memory.anims.end();
+    }
+  };
+  open(&mut p, Panel::Quick);
+  open(&mut p, Panel::Start);
+  let list = p.memory.scrolls["Start/home"].at;
+  assert!(p.memory.scrolls["Start/home"].full > list.h + 100.0);
+  for x in 0..10 {
+    for y in 0..10 {
+      let before = p.memory.scrolls["Start/home"].to;
+      let by = if before > 0.0 { 40.0 } else { -40.0 };
+      p.scroll_by((list.x + 1.0 + x as f32 * list.w / 10.0, list.y + 1.0 + y as f32 * list.h / 10.0), by);
+      assert_ne!(p.memory.scrolls["Start/home"].to, before, "nothing moved at {x}, {y}");
+    }
+  }
+}
+
+#[test]
+fn an_app_carried_onto_the_bar_is_pinned_where_it_is_dropped() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = App::new(Work::quiet(), dir.path().join("c"), dir.path().join("d"));
+  a.cfg.pins = Some(vec!["one".into(), "two".into()]);
+  a.carried = Some(crate::app::Carried { id: "new".into(), at: (50.0, 5.0), to: None, screen: 1 });
+  assert!(a.slots_on(1).iter().all(|s| s.id != "new"));
+  a.put_down();
+  assert_eq!(a.pins(), ["one", "two"]);
+  a.carried = Some(crate::app::Carried { id: "new".into(), at: (50.0, 5.0), to: Some(0), screen: 1 });
+  assert_eq!(a.slots_on(1).first().map(|s| (s.id.as_str(), s.pinned)), Some(("new", true)));
+  assert_eq!(a.held("new"), Some(50.0));
+  a.put_down();
+  assert_eq!(a.pins(), ["new", "one", "two"]);
+  a.carried = Some(crate::app::Carried { id: "TWO".into(), at: (50.0, 5.0), to: Some(1), screen: 1 });
+  a.put_down();
+  assert_eq!(a.pins(), ["new", "TWO", "one"]);
+}
+
+#[test]
+fn windows_own_volume_network_and_battery_icons_stay_out_of_the_tray() {
+  for n in ["73", "74", "75"] {
+    assert!(sys::tray::doubled(&format!("{n}ae2078e323294282c1e41cb67d5b9c")));
+  }
+  assert!(!sys::tray::doubled("78ae2078e323294282c1e41cb67d5b9c"));
+  assert!(!sys::tray::doubled("66958:1"));
+}
+
+#[test]
+fn a_right_click_menu_opens_over_the_app_search_and_leaves_it_open() {
+  let dir = tempfile::tempdir().unwrap();
+  let gpu = Gpu::new().unwrap();
+  let mut a = demo(dir.path(), false);
+  a.show(Panel::Start, 1, "start", None);
+  a.pick = 2;
+  a.app_menu("C:\\Chrome.exe");
+  a.show(Panel::Menu, 1, "Start/t0", Some((600.0, 300.0)));
+  assert!(a.is_open(Panel::Start) && a.top() == Some(Panel::Menu) && a.pick == 2);
+  let (p, _) = picture(&gpu, &a, Theme::new(true, false, hex(0x4f8cff)), (1920, 1080), 1.25, false, |_| {});
+  assert!(p.panel_at.iter().all(|r| r.w > 0.0));
+  assert!(p.under((620.0, 280.0)).is_some_and(|h| h.key.starts_with("Menu/")));
+  a.back();
+  assert!(a.top() == Some(Panel::Start));
+  a.show(Panel::Menu, 1, "bar/app:x", Some((600.0, 700.0)));
+  assert!(a.is_open(Panel::Menu) && a.over.is_none());
+  a.back();
+  assert!(a.top().is_none());
+}
+
+#[test]
+fn the_window_switcher_is_one_card_wide_for_one_window() {
+  let dir = tempfile::tempdir().unwrap();
+  let mut a = demo(dir.path(), false);
+  let one = a.windows[0].clone();
+  a.windows = vec![one.clone()];
+  a.recent = vec![one.id];
+  let narrow = crate::views::over::switcher_width(&a, 1920.0);
+  a.windows.push(win::Win { id: one.id + 1000, ..one.clone() });
+  a.recent.push(one.id + 1000);
+  assert!(crate::views::over::switcher_width(&a, 1920.0) > narrow * 1.8);
+}
