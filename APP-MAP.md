@@ -388,7 +388,7 @@ Bottom or top of every screen. It draws itself; no web page is involved.
 | Luma tab | Ledger, Courier, cards, Orbit, Observatory, free time | `src-taskbar/src/views/luma.rs` | `draw` |
 | Agents tab | Claude Code and Nova chats, approvals, questions | `src-taskbar/src/views/tabs.rs` | `agents` |
 | Convert, Stash, System, Stocks, Focus and Notes tabs | One function each | `src-taskbar/src/views/tabs.rs` | `convert`, `stash`, `system`, `stocks`, `focus`, `notes` |
-| Start | Apps, search, sums, short commands | `src-taskbar/src/views/start.rs`, `src-taskbar/src/search.rs` | `draw` |
+| Start | Apps, search, sums, short commands | `src-taskbar/src/views/start.rs`, `src-taskbar/src/search.rs` (files: `sys/files.rs`, `sys/find.rs`; settings: `sys/settings.rs`) | `draw` |
 | Clipboard history | Search, filters, pinned | `src-taskbar/src/views/clips.rs` | `draw` |
 | Quick settings | Wi-Fi, Bluetooth, sound, brightness, power, night light, colour picker | `src-taskbar/src/views/quick.rs` | `draw` |
 | Small panels | Weather, calendar with quick add, GitHub, screen time, AI limits, wallpaper | `src-taskbar/src/views/small.rs` | `weather`, `calendar`, `github`, `time`, `limits`, `wallpaper` |

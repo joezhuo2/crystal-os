@@ -615,7 +615,7 @@ A taskbar of Luma's own that replaces the Windows one (Windows 11, off by defaul
 
 - **Pill.** Luma's own icons, each with a count: mail that needs you, tasks left today (green with everything left once today is done), today's fills, card payments due this week, cards to review and habits left. An icon shows only while its page is installed, and a click opens that page. The weather is to their right. On the left the pill shows the most urgent thing, if any: an approval or question from Claude Code or Nova, a login code, music with a live wave, the timer, an event in the next 15 minutes, an exam in the next two weeks, a running conversion, a pinned stock, volume changes, and the microphone or camera while in use. Click it for the main panel.
 - **Apps.** Pinned and open apps. Drag to reorder, drag an app from Start or an open one between the pins to pin it there, hover for live previews, middle click for a new window (or to close, by choice), `Win+1` to `Win+9`.
-- **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep, and its ring hides until it wakes.
+- **Rings.** CPU, integrated GPU and GPU with their temperature as the inner ring, then RAM, disk and network. Hover one for the numbers. A sleeping GPU is left asleep, and its ring hides until it has been awake for 10 seconds.
 - **AI plan.** Your limits from Nova: 5 hours inside, 7 days outside. Click for the next login, right-click for all. A JSON file can add limits of your own.
 - **Tray.** The icons of the notification area, with a panel for hidden ones. Windows' own volume, network and battery icons are left out, since **Status** has them.
 - **Status.** Wi-Fi, volume, battery, the clock, and a calendar icon that counts the events left today. Click the first three for quick settings: Wi-Fi (its arrow opens the list of networks), Bluetooth, sound output, volume per app, brightness, power mode, night light and a colour picker.
@@ -634,7 +634,7 @@ A taskbar of Luma's own that replaces the Windows one (Windows 11, off by defaul
 
 **Keys.** Each can be given back to Windows.
 
-- `Win` opens Start: apps, Steam games, Windows settings, files, sums, the web, short commands (`task`, `note`, `focus 25`) and Luma's pages, tasks and notes.
+- `Win` opens Start: apps, Steam games, sums, the web, short commands (`task`, `note`, `timer 25`) and Luma's pages, tasks and notes. It also finds every setting in Windows Settings, Control Panel and Windows Security (`desktop icon`, `environment var`), every file and folder on the built-in drives by name or by folder and name (`luma bar.rs`), and words inside the documents that Windows indexes. The list of files is made 30 seconds after the bar first starts and again when Start opens or closes and the list is over an hour old; your own files come before those of Windows and programs. Right-click an app for its menu, which leaves Start open.
 - `Alt+Tab` shows live windows. Type to filter, press a number to jump, `Delete` closes one.
 - `Win+V` is the clipboard history: search, pictures, filters, pinned entries, and paste in place. Copies marked private by password managers are never kept.
 - `Win+A` opens quick settings.

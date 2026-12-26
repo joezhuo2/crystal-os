@@ -6,7 +6,7 @@ use crate::edit::Edit;
 use crate::keys::Pressed;
 use crate::link::{Event, Link};
 use crate::store::{file_name, Saved};
-use crate::sys::{apps, audio, clip, find, light, load, media, net, notes, pictures, stats, timing, tray, wallpaper, warnings, windows as win};
+use crate::sys::{apps, audio, clip, find, light, load, media, net, notes, pictures, settings, stats, timing, tray, wallpaper, warnings, windows as win};
 use crate::{search, when};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -34,6 +34,7 @@ pub enum Msg {
   Installed(Vec<apps::App>, Vec<apps::App>),
   Picture(String, Option<Image>),
   Found(String, Vec<find::Found>),
+  Settings(Vec<settings::Setting>),
   Clip(clip::What, String),
   Colour(u32),
   Scene(isize, u64, crate::lens::Scene),
@@ -187,6 +188,7 @@ pub struct App {
   pub games: Vec<apps::App>,
   pub found: (String, Vec<find::Found>),
   pub hits: Vec<search::Hit>,
+  pub settings: Vec<settings::Setting>,
   pub pick: usize,
 
   pub pictures: HashMap<String, Option<Rc<Image>>>,
@@ -292,7 +294,7 @@ impl App {
       cfg, dir, work, wants: vec![], now, today: when::local(now).day,
       screens: vec![], windows: vec![], front: 0, loud: HashSet::new(), slots: vec![], recent: vec![],
       open: None, over: None, tab: Tab::Now, fields, menu: vec![], menu_pick: usize::MAX, preview: None, saved,
-      installed: vec![], games: vec![], found: Default::default(), hits: vec![], pick: 0,
+      installed: vec![], games: vec![], found: Default::default(), hits: vec![], settings: vec![], pick: 0,
       pictures: HashMap::new(), asked: RefCell::default(),
       playing: None, cover: None, wave: [0.0; 5], sound: Default::default(), net: Default::default(), light: Default::default(), notes: vec![], notes_denied: false, tray: vec![],
       load: Default::default(), loads: vec![], stats: None, peek: false, tray_shown: Default::default(), net_peak: NET_FLOOR, processes: vec![], sort: 0, ending: None, health: vec![], battery: None, disks: vec![], mic: vec![], camera: vec![],
@@ -707,6 +709,10 @@ impl App {
     if self.installed.is_empty() {
       self.reload_apps();
     }
+    if self.settings.is_empty() {
+      let post = self.work.post.clone();
+      crate::sys::worker("settings", move || post.send(Msg::Settings(settings::all())));
+    }
     self.typed(Field::Start);
   }
 
@@ -746,7 +752,7 @@ impl App {
   fn search(&mut self) {
     let find = self.text(Field::Start).to_string();
     let files = if self.found.0 == find.trim() { &self.found.1[..] } else { &[] };
-    self.hits = search::look(&find, &search::Shelf { apps: &self.installed, games: &self.games, used: &self.saved.used, files, pages: &self.today_data.pages, luma: self.luma_up });
+    self.hits = search::look(&find, &search::Shelf { apps: &self.installed, games: &self.games, used: &self.saved.used, files, settings: &self.settings, pages: &self.today_data.pages, luma: self.luma_up });
   }
 
   pub fn clips_shown(&self) -> Vec<&clip::Clip> {
@@ -1681,6 +1687,10 @@ impl App {
           self.asked.borrow_mut().clear();
         }
         self.pictures.insert(k, i.map(Rc::new));
+      }
+      Msg::Settings(list) => {
+        self.settings = list;
+        self.search();
       }
       Msg::Found(words, list) => {
         self.found = (words, list);

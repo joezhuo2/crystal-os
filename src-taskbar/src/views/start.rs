@@ -39,6 +39,11 @@ fn found(u: &mut Ui, a: &App, r: Rect) {
         hit.drag = Some(Drag::Pin(app.clone()));
       }
     }
+    if crate::sys::files::FIRST.load(std::sync::atomic::Ordering::Relaxed) {
+      let at = rect(r.x + S12, c.y, r.w - S24, 32.0);
+      c.skip(32.0 + S4);
+      u.text("Listing every file for the first time. More results come soon.", at, SMALL, u.t.soft);
+    }
     (c.y - r.y - S4).max(0.0)
   });
 }

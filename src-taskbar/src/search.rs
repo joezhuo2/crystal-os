@@ -1,6 +1,7 @@
 use crate::act::Act;
 use crate::sys::apps::App as Installed;
 use crate::sys::find::Found;
+use crate::sys::settings::Setting;
 use crate::{data::Page, sums};
 use serde_json::json;
 use std::collections::HashMap;
@@ -93,6 +94,7 @@ pub struct Shelf<'a> {
   pub games: &'a [Installed],
   pub used: &'a HashMap<String, u32>,
   pub files: &'a [Found],
+  pub settings: &'a [Setting],
   pub pages: &'a [Page],
   pub luma: bool,
 }
@@ -119,6 +121,15 @@ pub fn look(find: &str, s: &Shelf) -> Vec<Hit> {
     out.extend(list.iter().filter_map(|a| Some(score(&a.name, find)).filter(|n| *n > 0).map(|n| (n + 60 + used(&a.id), app_hit(a, kind)))));
   }
   out.extend(SETTINGS.iter().filter_map(|(name, page)| Some(score(name, find)).filter(|n| *n > 100).map(|n| (n - 40, plain(*name, "Windows settings", '\u{E713}', Act::Url(format!("ms-settings:{page}")))))));
+  let low = find.to_lowercase();
+  out.extend(s.settings.iter().filter(|x| !SETTINGS.iter().any(|k| k.0.eq_ignore_ascii_case(&x.name))).filter_map(|x| {
+    let n = match score(&x.name, find) {
+      n if n > 100 => n - 50,
+      _ if low.chars().count() > 2 && low.split_whitespace().all(|w| x.words.contains(&format!(" {w}")) || x.name.to_lowercase().split(' ').any(|p| p.starts_with(w))) => 200,
+      _ => return None,
+    };
+    Some((n, plain(x.name.clone(), if matches!(x.act, Act::Run(_)) { "Control Panel" } else { "Windows settings" }, '\u{E713}', x.act.clone())))
+  }));
   if s.luma {
     out.extend(s.pages.iter().filter_map(|p| {
       let n = score(&p.name, find);
@@ -132,9 +143,9 @@ pub fn look(find: &str, s: &Shelf) -> Vec<Hit> {
   }
   out.sort_by_key(|h| -h.0);
   let mut out: Vec<Hit> = out.into_iter().map(|h| h.1).take(14).collect();
-  out.extend(s.files.iter().take(8).map(|f| Hit {
+  out.extend(s.files.iter().map(|f| Hit {
     title: f.name.clone(),
-    detail: std::path::Path::new(&f.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+    detail: std::path::Path::new(&f.path).parent().map(|p| if f.inside { format!("In the text, {}", p.display()) } else { p.display().to_string() }).unwrap_or_default(),
     picture: Some(format!("file:{}", f.path)),
     icon: '\u{E8A5}',
     act: Act::Url(f.path.clone()),
@@ -159,11 +170,15 @@ mod tests {
     Installed { id: id.into(), name: name.into() }
   }
 
+  fn setting(name: &str, words: &str) -> Setting {
+    Setting { name: name.into(), words: words.into(), act: Act::Run("x".into()) }
+  }
+
   fn first(find: &str) -> Hit {
     let apps = [app("code", "Visual Studio Code"), app("vs", "Visual Studio 2026"), app("calc", "Calculator"), app("nova", "Nova")];
     let games = [app("steam://rungameid/620", "Portal 2")];
     let used = HashMap::from([("code".to_string(), 40)]);
-    look(find, &Shelf { apps: &apps, games: &games, used: &used, files: &[], pages: &[], luma: true }).remove(0)
+    look(find, &Shelf { apps: &apps, games: &games, used: &used, files: &[], settings: &[setting("Desktop icon settings", " show hide recycle bin"), setting("Edit the system environment variables", " path")], pages: &[], luma: true }).remove(0)
   }
 
   #[test]
@@ -173,6 +188,9 @@ mod tests {
     assert_eq!(first("nov").act, Act::App("nova".into()));
     assert_eq!(first("portal").act, Act::Url("steam://rungameid/620".into()));
     assert_eq!(first("wi-fi").act, Act::Url("ms-settings:network-wifi".into()));
+    for (find, name) in [("desktop icon", "Desktop icon settings"), ("recycle bin", "Desktop icon settings"), ("environment var", "Edit the system environment variables")] {
+      assert_eq!(first(find).title, name);
+    }
     assert_eq!(first("12*12").title, "144");
     assert_eq!(first("timer 25").title, "25 minute timer");
     assert_eq!(first(">ping 1.1.1.1").act, Act::Run("ping 1.1.1.1".into()));

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **A taskbar that replaces the Windows one.** Floating pieces of liquid glass with your apps, tray icons, usage rings with temperatures, AI plan limits, weather and a pill for Luma with counts for mail, tasks, fills, payments, cards and habits, which also shows whatever needs you: approvals, music, the timer, the next event. Panels over an app window are solid. Turn it on in **Settings → Taskbar**, where every ring, key and message has its own switch. The Windows taskbar comes back whenever this one is off, quits or crashes. Windows 11 only.
-- **Start, Alt+Tab, clipboard history and quick settings of its own**, on the usual Windows keys. Each key can be given back to Windows.
+- **Start, Alt+Tab, clipboard history and quick settings of its own**, on the usual Windows keys. Each key can be given back to Windows. Start finds every file on your drives, every Windows setting and words inside your documents.
 - **Hide while apps are open.** The taskbar hides while a window is open and returns when you point at the edge.
 - **Nova chats in the taskbar.** See, allow, deny and answer them there once Nova's status channel is on.
 - **Typed quick add.** `Lunch tomorrow at 1pm` in the taskbar's calendar adds the task at that time.

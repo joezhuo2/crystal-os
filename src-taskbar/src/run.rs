@@ -252,7 +252,7 @@ pub fn running() -> Option<HWND> {
   unsafe { FindWindowW(MAIN, None) }.ok().filter(|w| !w.is_invalid())
 }
 
-pub fn work(post: &Post, dir: &std::path::Path) -> Work {
+pub fn work(post: &Post, dir: &std::path::Path, cache: &std::path::Path) -> Work {
   let (p, q) = (post.clone(), post.clone());
   let (ask, asks) = channel::<String>();
   let shots = app::shots_dir();
@@ -284,7 +284,7 @@ pub fn work(post: &Post, dir: &std::path::Path) -> Work {
     net: net::start(post.with(Msg::Net)),
     light: light::start(post.with(Msg::Light)),
     load: load::start(post.with(Msg::Load)),
-    find: find::start(move |w, l| p.send(Msg::Found(w, l))),
+    find: find::start(cache.join("files.list"), move |w, l| p.send(Msg::Found(w, l))),
     pictures: ask,
     luma: Some(Link::new(dir.join("taskbar-link.json"), q.with(Msg::Luma))),
     nova: Some(nova_link),
@@ -323,7 +323,7 @@ impl Host {
         SetWinEventHook(from, to, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
       }
     }
-    let work = work(&post, &dir);
+    let work = work(&post, &dir, &config::cache_dir());
     let mut a = App::new(work, dir, config::cache_dir());
     if trial {
       a.cfg.takeover = Default::default();
