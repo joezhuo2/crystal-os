@@ -165,7 +165,7 @@ fn cached_disks(cache: &mut DiskCache, now: Instant, load: impl FnOnce() -> Vec<
   }
 }
 
-fn disks() -> Vec<Disk> {
+pub fn disks() -> Vec<Disk> {
   let mut out: Vec<Disk> =
     Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing().with_storage())
       .iter()
@@ -185,7 +185,7 @@ fn disks() -> Vec<Disk> {
 }
 
 #[cfg(windows)]
-fn battery() -> Option<Battery> {
+pub fn battery() -> Option<Battery> {
   use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
   const NO_BATTERY: u8 = 128;
   const CHARGING: u8 = 8;
@@ -200,7 +200,7 @@ fn battery() -> Option<Battery> {
 }
 
 #[cfg(not(windows))]
-fn battery() -> Option<Battery> {
+pub fn battery() -> Option<Battery> {
   None
 }
 
