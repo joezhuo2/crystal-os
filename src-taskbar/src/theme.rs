@@ -58,7 +58,8 @@ impl Theme {
   pub fn new(dark: bool, high_contrast: bool, accent: Color) -> Theme {
     let ground = if dark { hex(0x1c1c1f) } else { hex(0xf4f4f6) };
     let ink = if dark { WHITE } else { BLACK };
-    let mut accent = accent;
+    let text = if high_contrast || dark { ink } else { hex(0x17171b) };
+    let mut accent = if high_contrast { accent } else { text };
     for _ in 0..24 {
       if contrast(accent, ground) >= 4.5 {
         break;
@@ -67,7 +68,6 @@ impl Theme {
     }
     let on_accent = if contrast(accent, BLACK) > contrast(accent, WHITE) { hex(0x0d0d10) } else { WHITE };
     let (soft, quiet) = if high_contrast { (1.0, 1.0) } else if dark { (0.72, 0.54) } else { (0.70, 0.58) };
-    let text = if high_contrast || dark { ink } else { hex(0x17171b) };
     Theme {
       dark,
       high_contrast,
@@ -95,10 +95,11 @@ mod tests {
 
   #[test]
   fn accents_are_made_readable() {
+    assert_eq!(Theme::new(true, false, hex(0x0078d4)).accent, WHITE);
     for dark in [true, false] {
       let ground = if dark { hex(0x1c1c1f) } else { hex(0xf4f4f6) };
       for c in [0x000000, 0xffffff, 0x0078d4, 0xffee00, 0x202060, 0x808080] {
-        let t = Theme::new(dark, false, hex(c));
+        let t = Theme::new(dark, true, hex(c));
         assert!(contrast(t.accent, ground) >= 4.5, "{c:06x} {dark}");
         assert!(contrast(t.accent, t.on_accent) >= 4.5, "{c:06x} {dark}");
       }
